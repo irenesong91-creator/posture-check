@@ -52,6 +52,9 @@
   .ex input{padding:10px 8px;font-size:14.5px}
   .ex input.n{text-align:center;padding:10px 2px}
   .ex .del{background:transparent;color:var(--muted);border:1px solid var(--line);padding:0;min-height:44px;font-size:18px;line-height:1}
+  .exbar{display:flex;align-items:flex-end;justify-content:space-between;margin:14px 0 6px}
+  .exbar label.f{margin:0}
+  .add{background:var(--accent);color:#11140a;min-height:36px;padding:6px 14px;font-size:13.5px;border-radius:99px}
   #msg{font-size:13px;color:var(--muted);margin-top:10px;min-height:18px;text-align:center}
 </style>
 </head>
@@ -70,7 +73,7 @@
         <button class="ghost sm" data-view="1.5708">옆</button>
         <button class="ghost sm" data-view="3.1416">뒤</button>
       </div>
-      <div class="hint">손가락으로 끌어서 돌려볼 수 있어요</div>
+      <div class="hint">근육을 누르면 그 부위가 선택돼요 · 끌면 회전</div>
       <div class="hint" style="font-size:10.5px;opacity:.7">3D 모델: Z-Anatomy (CC BY-SA 4.0) · BodyParts3D (CC BY-SA 2.1 JP)</div>
     </div>
 
@@ -84,10 +87,9 @@
       <label class="f">운동 부위</label>
       <div class="chips" id="chips"></div>
 
-      <label class="f">진행한 운동</label>
+      <div class="exbar"><label class="f">진행한 운동</label><button class="add" id="addBtn" type="button">+ 추가</button></div>
       <div class="ex-head"><span>이름</span><span>무게(kg)</span><span>횟수</span><span>세트</span><span></span></div>
       <div id="rows"></div>
-      <button class="ghost" id="addBtn" style="width:100%">+ 운동 추가</button>
 
       <label class="f" for="feedback">피드백</label>
       <textarea id="feedback" placeholder="오늘 수업에서 좋았던 점, 다음 수업까지 신경 쓸 점"></textarea>
@@ -217,14 +219,41 @@ function frame(){
 }
 frame();
 let drag = null;
-stage.addEventListener("pointerdown", e => { drag = {x:e.clientX, y:e.clientY}; targetY = null; stage.style.cursor = "grabbing"; try{ stage.setPointerCapture(e.pointerId); }catch(_){} });
+let downAt = null;
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function pickPart(e){
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  body.updateMatrixWorld(true); ray.setFromCamera(ndc, camera);
+  const hits = ray.intersectObject(body, true);
+  if (!hits.length) return null;
+  const keyOf = m => PARTS.map(p => p.key).find(k => muscleMat[k] === m) || null;
+  // 맨 앞에 닿은 것이 뼈나 얇은 덮개 근육이면, 바로 뒤(3cm 이내)의 부위 근육을 고른다
+  for (const hit of hits){
+    if (hit.distance - hits[0].distance > 0.03) break;
+    const k = keyOf(hit.object.material); if (k) return k;
+  }
+  return null;
+}
+function togglePart(key, turn){
+  const i = state.parts.indexOf(key); if (i < 0) state.parts.push(key); else state.parts.splice(i, 1);
+  if (i < 0 && turn){ targetY = (key === "back") ? Math.PI - .35 : (key === "legs" ? .5 : .35); rotX = 0; }
+  renderChips(); paint(); save();
+}
+stage.addEventListener("pointerdown", e => { downAt = {x:e.clientX, y:e.clientY, t:performance.now()}; drag = {x:e.clientX, y:e.clientY}; targetY = null; stage.style.cursor = "grabbing"; try{ stage.setPointerCapture(e.pointerId); }catch(_){} });
 stage.addEventListener("pointermove", e => {
   if (!drag) return;
   rotY += (e.clientX - drag.x) * .011; rotX = Math.max(-.35, Math.min(.35, rotX + (e.clientY - drag.y) * .005));
   drag = {x:e.clientX, y:e.clientY};
 });
 const end = () => { drag = null; stage.style.cursor = "grab"; };
-stage.addEventListener("pointerup", end); stage.addEventListener("pointercancel", end);
+stage.addEventListener("pointerup", e => {
+  const d = downAt; downAt = null; end();
+  if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8 && performance.now() - d.t < 600){
+    const k = pickPart(e); if (k) togglePart(k, false);
+  }
+});
+stage.addEventListener("pointercancel", () => { downAt = null; end(); });
 document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => { targetY = parseFloat(b.dataset.view); rotX = 0; }));
 
 function paint(){
@@ -252,10 +281,7 @@ function renderChips(){
     b.setAttribute("aria-pressed", state.parts.includes(p.key));
     b.appendChild(document.createElement("i")); b.appendChild(document.createTextNode(p.name));
     b.addEventListener("click", () => {
-      const i = state.parts.indexOf(p.key); if (i < 0) state.parts.push(p.key); else state.parts.splice(i, 1);
-      // 방금 고른 부위가 잘 보이는 쪽으로 돌린다
-      if (i < 0) { targetY = (p.key === "back") ? Math.PI - .35 : (p.key === "legs" ? .5 : .35); rotX = 0; }
-      renderChips(); paint(); save();
+      togglePart(p.key, true);
     });
     box.appendChild(b);
   });
