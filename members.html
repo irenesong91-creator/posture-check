@@ -48,24 +48,23 @@
   .pushb[data-st="off"],.pushb[data-st="denied"]{background:#e5484d;border-color:#e5484d;color:#fff}
   .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .hidden{display:none!important}
-  .brow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);color:var(--text);text-decoration:none;font-size:14.5px}
-  .brow b{flex:none;font-weight:700}
-  .brow span{margin-left:auto;color:var(--muted);font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
-  .brow i{font-style:normal;color:var(--muted)}
-  .bsec{font-size:12.5px;font-weight:700;color:var(--muted);margin:14px 0 2px;display:flex;gap:6px;align-items:center}
-  .bsec em{font-style:normal;background:var(--accent);color:#10130a;border-radius:999px;padding:0 7px;font-size:11.5px}
+  .folder .chips{margin-left:auto;display:flex;flex-direction:column;gap:4px;align-items:flex-end;flex:none}
+  .chip{font-style:normal;font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap}
+  .chip.fb{background:var(--accent);color:#10130a}
+  .chip.nw{background:#2f6fed;color:#fff}
   .folder{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:transparent;color:var(--text);
     border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;justify-content:flex-start;min-height:60px}
   .folder svg{flex:none;color:var(--accent)}
   .folder b{font-size:15.5px;display:block}
   .folder small{color:var(--muted);font-size:12.5px;font-weight:500}
-  .folder .go{margin-left:auto;color:var(--muted);font-size:18px}
+  .folder .go{color:var(--muted);font-size:18px}
   .item{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
   .item:first-child{border-top:0}
   .item .main{flex:1;min-width:0}
   .item .t{font-weight:700;font-size:14px}
   .item .d{color:var(--muted);font-size:12.5px;margin-top:2px;line-height:1.45}
   #msg,#amsg,#pmsg{font-size:13px;min-height:18px;margin-top:10px;color:var(--muted)}
+  #msg:empty{display:none}
   .err{color:var(--bad)!important}
   .okc{color:var(--good)!important}
 </style>
@@ -114,7 +113,6 @@
       </form>
       <div id="msg"></div>
     </div>
-    <div class="card hidden" id="board"></div>
     <div id="folders"></div>
     <div class="muted" style="margin-top:16px;font-size:12.5px;text-align:center"><a href="privacy.html" style="color:inherit">개인정보 처리방침</a></div>
   </div>
@@ -204,7 +202,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11290036"></script>
+<script src="app.js?v=11290039"></script>
 <script>
 (function(){
   "use strict";
@@ -266,48 +264,36 @@
 
   // ---------- 오늘 볼 것 ----------
   function ymd(d){ return d.getFullYear() + "-" + ("0"+(d.getMonth()+1)).slice(-2) + "-" + ("0"+d.getDate()).slice(-2); }
+  // 폴더 줄마다 이번 주 목표 진행과 확인할 것(피드백 대기, 새 기록)을 작게 붙인다
+  var rowEls = {};
   function renderBoard(list){
-    var box = $("board"); box.textContent = ""; box.classList.toggle("hidden", !list.length);
     if (!list.length) return;
-    box.appendChild(el("h2", null, "오늘 볼 것")); var wait = el("div", "muted", "불러오는 중…"); box.appendChild(wait);
     var now = new Date(), d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     var from = new Date(d0); from.setDate(from.getDate() - 2);
     var ws = new Date(d0); ws.setDate(ws.getDate() - ((ws.getDay() + 6) % 7));             // 이번 주 월요일
     var recent = Date.now() - 48 * 3600e3, since = new Date(Math.min(+ws, recent));
     App.board(ymd(from), ymd(ws), since.toISOString()).then(function(b){
-      wait.remove();
       var by = {}; list.forEach(function(m){ by[m.id] = m; });
-      var any = false;
-      function sec(title, rows){
-        if (!rows.length) return; any = true;
-        var h = el("div", "bsec", title); h.appendChild(el("em", null, String(rows.length))); box.appendChild(h);
-        rows.forEach(function(r){ var a = el("a", "brow"); a.href = r.href; a.appendChild(el("b", null, r.name)); if (r.mid) a.appendChild(el("i", null, r.mid)); a.appendChild(el("span", null, r.right)); box.appendChild(a); });
-      }
-      var link = function(id, extra){ return "diet.html?m=" + encodeURIComponent(id) + (extra || ""); };
-      // 1) 식사는 올라왔는데 피드백이 없는 날
       var fb = {}; b.fb.forEach(function(r){ fb[r.member_id + "|" + r.day] = 1; });
-      var cnt = {}; b.meals.forEach(function(r){ var k = r.member_id + "|" + r.eaten_on; if (by[r.member_id] && !fb[k]) cnt[k] = (cnt[k] || 0) + 1; });
-      sec("피드백 기다리는 식단", Object.keys(cnt).sort(function(x, y){ return y.split("|")[1] < x.split("|")[1] ? -1 : 1; }).map(function(k){
-        var p = k.split("|"); return {name:by[p[0]].name, mid:p[1].slice(5).replace("-", "."), right:"식사 " + cnt[k] + "건", href:link(p[0], "&d=" + p[1])};
-      }));
-      // 2) 이번 주 목표 (같은 날 여러 번은 1회)
-      var les = {}, slf = {};
+      var wait = {}; b.meals.forEach(function(r){ if (by[r.member_id] && !fb[r.member_id + "|" + r.eaten_on]) (wait[r.member_id] = wait[r.member_id] || {})[r.eaten_on] = 1; });
+      var les = {}, slf = {}, news = {};
       b.programs.forEach(function(r){ (les[r.member_id] = les[r.member_id] || {})[r.workout_date] = 1; });
-      b.logs.forEach(function(r){ var t = new Date(r.done_at); if (+t >= +ws) (slf[r.member_id] = slf[r.member_id] || {})[ymd(t)] = 1; });
-      sec("이번 주 목표가 남은 회원", list.map(function(m){
-        var gl = m.lesson_per_week || 0, gs = m.self_per_week || 0, nl = Object.keys(les[m.id] || {}).length, ns = Object.keys(slf[m.id] || {}).length;
-        if ((!gl || nl >= gl) && (!gs || ns >= gs)) return null;
-        var parts = []; if (gl) parts.push("수업 " + nl + "/" + gl); if (gs) parts.push("개인운동 " + ns + "/" + gs);
-        return {name:m.name, right:parts.join(" · "), href:link(m.id)};
-      }).filter(Boolean));
-      // 3) 최근 2일 동안 회원이 올린 것
-      var news = [];
-      b.logs.forEach(function(r){ var m = by[r.member_id]; if (m && r.created_by !== m.trainer_id && +new Date(r.done_at) >= recent) news.push({t:+new Date(r.done_at), name:m.name, mid:"개인운동 인증", href:link(m.id, "&tab=self")}); });
-      b.inbody.forEach(function(r){ var m = by[r.member_id]; if (m && r.created_by !== m.trainer_id && +new Date(r.created_at) >= recent) news.push({t:+new Date(r.created_at), name:m.name, mid:"인바디 기록", href:link(m.id, "&tab=inbody")}); });
-      news.sort(function(x, y){ return y.t - x.t; });
-      sec("새로 올라온 기록", news.slice(0, 12).map(function(n){ var d = new Date(n.t); n.right = (d.getMonth()+1) + "." + d.getDate() + " " + ("0"+d.getHours()).slice(-2) + ":" + ("0"+d.getMinutes()).slice(-2); return n; }));
-      if (!any) box.appendChild(el("div", "muted", "지금 확인할 것이 없어요."));
-    }, function(e){ wait.textContent = "불러오지 못했어요. " + ((e && e.message) || ""); });
+      b.logs.forEach(function(r){
+        var m = by[r.member_id], t = new Date(r.done_at); if (!m) return;
+        if (+t >= +ws) (slf[m.id] = slf[m.id] || {})[ymd(t)] = 1;
+        if (r.created_by !== m.trainer_id && +t >= recent) news[m.id] = (news[m.id] || 0) + 1;
+      });
+      b.inbody.forEach(function(r){ var m = by[r.member_id]; if (m && r.created_by !== m.trainer_id && +new Date(r.created_at) >= recent) news[m.id] = (news[m.id] || 0) + 1; });
+      list.forEach(function(m){
+        var r = rowEls[m.id]; if (!r) return;
+        var gl = m.lesson_per_week || 0, gs = m.self_per_week || 0, nl = Object.keys(les[m.id] || {}).length, ns = Object.keys(slf[m.id] || {}).length, parts = [];
+        if (gl) parts.push("수업 " + nl + "/" + gl); if (gs) parts.push("개인운동 " + ns + "/" + gs);
+        if (parts.length){ r.sub.textContent = "이번 주 " + parts.join(" · "); if ((!gl || nl >= gl) && (!gs || ns >= gs)) r.sub.style.color = "var(--good)"; }
+        var nw = Object.keys(wait[m.id] || {}).length;
+        if (nw){ var c1 = el("em", "chip fb", "피드백 " + nw); c1.title = "식사는 올라왔는데 피드백이 없는 날 (최근 3일)"; r.chips.appendChild(c1); }
+        if (news[m.id]){ var c2 = el("em", "chip nw", "새 기록 " + news[m.id]); c2.title = "최근 2일 동안 회원이 올린 개인운동 인증·인바디"; r.chips.appendChild(c2); }
+      });
+    }, function(){});
   }
   App.wirePush($("pushBtn"), $("pushMsg"), {on:"알림 켜짐", off:"알림 꺼짐"});
   (function(){
@@ -326,16 +312,19 @@
     cur = null; show("listView");
     var box = $("folders"); box.textContent = ""; box.appendChild(el("div", "muted", "불러오는 중…"));
     App.listMembers().then(function(list){
-      box.textContent = ""; renderBoard(list);
+      box.textContent = ""; rowEls = {};
       if (!list.length){ box.appendChild(el("div", "muted", "아직 회원이 없어요. 위에서 이름을 적고 추가해 보세요.")); return; }
       list.forEach(function(m){
         var b = el("button", "folder"); b.type = "button";
         b.insertAdjacentHTML("beforeend", '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h3.6c.7 0 1.3.3 1.8.8L12.5 6.5h6A2.5 2.5 0 0 1 21 9v8.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>');
         var t = el("span"); t.appendChild(el("b", null, m.name)); t.appendChild(el("small", null, m.goal || "운동 목적 미입력"));
-        b.appendChild(t); b.appendChild(el("span", "go", "›"));
+        var chips = el("span", "chips");
+        b.appendChild(t); b.appendChild(chips); b.appendChild(el("span", "go", "›"));
+        rowEls[m.id] = {sub:t.querySelector("small"), chips:chips};
         b.addEventListener("click", function(){ openMember(m.id); });
         box.appendChild(b);
       });
+      renderBoard(list);
     }, function(err){ box.textContent = ""; box.appendChild(el("div", "muted err", korErr(err))); });
   }
   $("addForm").addEventListener("submit", function(e){
