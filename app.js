@@ -211,9 +211,10 @@
       try{ return need().functions.invoke("push", {body:{action:"send", member_id:memberId, kind:kind, day:day || null}}).then(function(){}, function(){}); }
       catch(e){ return Promise.resolve(); }
     },
-    wirePush: function(btn, msg){
+    wirePush: function(btn, msg, labels){
       function paint(st){
-        btn.dataset.st = st; btn.textContent = st === "on" ? "알림 켜짐 · 끄기" : "알림 켜기";
+        btn.dataset.st = st; btn.textContent = st === "on" ? ((labels && labels.on) || "알림 켜짐 · 끄기") : ((labels && labels.off) || "알림 켜기");
+        btn.setAttribute("aria-pressed", st === "on");
         if (st === "unsupported") msg.textContent = /iPhone|iPad|iPod/.test(navigator.userAgent) ? "아이폰은 홈 화면에 추가한 앱에서 열어야 알림을 켤 수 있어요." : "이 브라우저에서는 알림을 켤 수 없어요. Chrome에서 열어주세요.";
         else if (st === "denied") msg.textContent = "알림이 차단되어 있어요. 휴대폰 설정에서 이 앱의 알림을 허용해 주세요.";
       }

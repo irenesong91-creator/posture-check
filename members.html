@@ -42,6 +42,10 @@
   dl.prof dt{color:var(--muted);font-size:12.5px;font-weight:600;white-space:nowrap;padding-top:1px}
   dl.prof dd{margin:0;line-height:1.5;word-break:keep-all;white-space:pre-wrap}
   .grow{flex:1;min-width:0}
+  .head{gap:6px}
+  .pushb{background:transparent;border:1px solid var(--line);color:var(--muted);flex:none}
+  .pushb[data-st="on"]{background:#2f6fed;border-color:#2f6fed;color:#fff}
+  .pushb[data-st="off"],.pushb[data-st="denied"]{background:#e5484d;border-color:#e5484d;color:#fff}
   .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .hidden{display:none!important}
   .brow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);color:var(--text);text-decoration:none;font-size:14.5px}
@@ -96,9 +100,13 @@
   <!-- 회원 목록 -->
   <div id="listView" class="hidden">
     <div class="head">
-      <h1>회원 폴더</h1>
+      <h1 style="flex:1;min-width:0">회원 폴더</h1>
+      <button class="sm pushb" id="pushBtn" type="button">알림</button>
+      <button class="danger sm" id="quitBtn" type="button">탈퇴</button>
       <button class="ghost sm" id="logoutBtn">로그아웃</button>
     </div>
+    <div id="pushMsg" class="muted" style="font-size:12.5px;text-align:right"></div>
+    <div id="qmsg" class="muted" style="font-size:12.5px;text-align:right;margin-bottom:8px"></div>
     <div class="card">
       <form id="addForm" class="row">
         <input id="newName" type="text" maxlength="40" placeholder="새 회원 이름" autocomplete="off" required>
@@ -108,17 +116,7 @@
     </div>
     <div class="card hidden" id="board"></div>
     <div id="folders"></div>
-    <div class="card" style="margin-top:14px">
-      <h2>알림 · 계정</h2>
-      <div class="muted" style="margin-top:4px">회원이 식사, 개인운동, 인바디를 올리면 알림으로 알려드려요.</div>
-      <button class="ghost" id="pushBtn" type="button" style="width:100%;margin-top:10px">알림 켜기</button>
-      <div id="pushMsg" class="muted" style="min-height:18px;margin-top:6px"></div>
-      <div class="row" style="margin-top:8px">
-        <a class="btn ghost" href="privacy.html">개인정보 처리방침</a>
-        <button class="danger" id="quitBtn" type="button">탈퇴</button>
-      </div>
-      <div id="qmsg" class="muted" style="min-height:18px;margin-top:6px"></div>
-    </div>
+    <div class="muted" style="margin-top:16px;font-size:12.5px;text-align:center"><a href="privacy.html" style="color:inherit">개인정보 처리방침</a></div>
   </div>
 
   <!-- 회원 폴더 안 -->
@@ -206,7 +204,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11290033"></script>
+<script src="app.js?v=11290036"></script>
 <script>
 (function(){
   "use strict";
@@ -311,7 +309,7 @@
       if (!any) box.appendChild(el("div", "muted", "지금 확인할 것이 없어요."));
     }, function(e){ wait.textContent = "불러오지 못했어요. " + ((e && e.message) || ""); });
   }
-  App.wirePush($("pushBtn"), $("pushMsg"));
+  App.wirePush($("pushBtn"), $("pushMsg"), {on:"알림 켜짐", off:"알림 꺼짐"});
   (function(){
     var b = $("quitBtn"), armed = false, t = null, msg = $("qmsg");
     b.addEventListener("click", function(){
