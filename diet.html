@@ -8,9 +8,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="HH">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="icon" type="image/png" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-title" content="HH 회원">
+<link rel="apple-touch-icon" href="icons/m-apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/m-icon-192.png">
 <title>식단 기록</title>
 <style>
   :root{ --bg:#0e1013; --panel:#171a1f; --line:#262b33; --text:#eef1f4; --muted:#8b94a1; --accent:#c8f251;
@@ -402,8 +402,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11290051"></script>
-<script src="foods.js?v=11290051"></script>
+<script src="app.js?v=11290055"></script>
+<script src="foods.js?v=11290055"></script>
 <script>
 (function(){
   "use strict";
@@ -1287,16 +1287,15 @@
   });
   $("declineBtn").addEventListener("click", function(){ out(); });
   App.wirePush($("pushBtn"), $("pmsg"));
-  (function(){
-    var b = $("quitBtn"), armed = false, t = null;
-    b.addEventListener("click", function(){
-      if (!armed){ armed = true; b.textContent = "한 번 더 누르면 탈퇴"; say("qmsg", "탈퇴하면 내 식단, 개인운동 인증, 인바디 기록과 사진이 모두 지워지고 되돌릴 수 없어요.", "var(--carb)");
-        t = setTimeout(function(){ armed = false; b.textContent = "탈퇴"; say("qmsg", ""); }, 6000); return; }
-      clearTimeout(t); b.disabled = true; say("qmsg", "탈퇴 처리 중…");
+  $("quitBtn").addEventListener("click", function(){
+    var b = this; if (b.disabled) return;
+    App.confirmQuit("탈퇴하면 내 식단, 개인운동 인증, 인바디 기록과 사진이 모두 지워지고 되돌릴 수 없어요.").then(function(yes){
+      if (!yes) return;
+      b.disabled = true; say("qmsg", "탈퇴 처리 중…");
       App.deleteAccount().then(function(){ location.href = here(); },
-        function(e){ b.disabled = false; armed = false; b.textContent = "탈퇴"; say("qmsg", errText(e), "var(--bad)"); });
+        function(e){ b.disabled = false; say("qmsg", errText(e), "var(--bad)"); });
     });
-  })();
+  });
   (function init(){
     var qs = new URLSearchParams(location.search), invite = qs.get("invite"), mid = qs.get("m");
     try{ if (invite) localStorage.setItem(INV, invite); else invite = localStorage.getItem(INV); }catch(e){}

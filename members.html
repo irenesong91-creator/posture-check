@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="HH">
+<meta name="apple-mobile-web-app-title" content="HH 트레이너">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <title>회원 폴더</title>
@@ -205,7 +205,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11290051"></script>
+<script src="app.js?v=11290055"></script>
 <script>
 (function(){
   "use strict";
@@ -299,16 +299,15 @@
     }, function(){});
   }
   App.wirePush($("pushBtn"), $("pushMsg"), {on:"알림 켜짐", off:"알림 꺼짐"});
-  (function(){
-    var b = $("quitBtn"), armed = false, t = null, msg = $("qmsg");
-    b.addEventListener("click", function(){
-      if (!armed){ armed = true; b.textContent = "한 번 더 누르면 탈퇴"; msg.textContent = "탈퇴하면 모든 회원 폴더와 기록, 사진이 지워지고 되돌릴 수 없어요.";
-        t = setTimeout(function(){ armed = false; b.textContent = "탈퇴"; msg.textContent = ""; }, 6000); return; }
-      clearTimeout(t); b.disabled = true; msg.textContent = "탈퇴 처리 중…";
+  $("quitBtn").addEventListener("click", function(){
+    var b = this, msg = $("qmsg"); if (b.disabled) return;
+    App.confirmQuit("탈퇴하면 모든 회원 폴더와 기록, 사진이 지워지고 되돌릴 수 없어요.").then(function(yes){
+      if (!yes) return;
+      b.disabled = true; msg.textContent = "탈퇴 처리 중…";
       App.deleteAccount().then(function(){ location.href = location.pathname; },
-        function(e){ b.disabled = false; armed = false; b.textContent = "탈퇴"; msg.textContent = (e && e.message) || "탈퇴하지 못했어요."; });
+        function(e){ b.disabled = false; msg.textContent = (e && e.message) || "탈퇴하지 못했어요."; });
     });
-  })();
+  });
 
   // ---------- 회원 목록 ----------
   function openList(){

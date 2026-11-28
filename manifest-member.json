@@ -1,8 +1,8 @@
 {
  "id": "hh-member",
- "name": "HH · Healthy Life, Happy Workout",
- "short_name": "HH",
- "description": "HH [Healthy Life, Happy Workout]",
+ "name": "HH 회원",
+ "short_name": "HH 회원",
+ "description": "HH [Healthy Life, Happy Workout] 회원용",
  "lang": "ko",
  "start_url": "diet.html",
  "scope": "./",
@@ -12,17 +12,17 @@
  "theme_color": "#0e1013",
  "icons": [
   {
-   "src": "icons/icon-192.png",
+   "src": "icons/m-icon-192.png",
    "sizes": "192x192",
    "type": "image/png"
   },
   {
-   "src": "icons/icon-512.png",
+   "src": "icons/m-icon-512.png",
    "sizes": "512x512",
    "type": "image/png"
   },
   {
-   "src": "icons/maskable-512.png",
+   "src": "icons/m-maskable-512.png",
    "sizes": "512x512",
    "type": "image/png",
    "purpose": "maskable"

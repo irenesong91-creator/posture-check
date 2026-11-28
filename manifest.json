@@ -2,7 +2,7 @@
  "id": "hh-trainer",
  "name": "HH 트레이너",
  "short_name": "HH 트레이너",
- "description": "HH [Healthy Life, Happy Workout]",
+ "description": "HH [Healthy Life, Happy Workout] 트레이너용",
  "lang": "ko",
  "start_url": "members.html",
  "scope": "./",

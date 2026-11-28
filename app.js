@@ -216,6 +216,26 @@
       try{ return need().functions.invoke("push", {body:{action:"send", member_id:memberId, kind:kind, day:day || null}}).then(function(){}, function(){}); }
       catch(e){ return Promise.resolve(); }
     },
+    // 탈퇴처럼 되돌릴 수 없는 일을 한 번 더 묻는 안내창. [탈퇴]를 누르면 true.
+    confirmQuit: function(detail){
+      return new Promise(function(res){
+        var back = document.createElement("div");
+        back.style.cssText = "position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:24px";
+        var box = document.createElement("div"); box.setAttribute("role", "alertdialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-labelledby", "qTitle");
+        box.style.cssText = "width:100%;max-width:340px;background:#1d2127;border:1px solid #2f3540;border-radius:16px;padding:20px;color:#eef1f4;box-shadow:0 12px 40px rgba(0,0,0,.6)";
+        var h = document.createElement("div"); h.id = "qTitle"; h.textContent = "정말로 탈퇴하시겠습니까?"; h.style.cssText = "font-size:17px;font-weight:800;margin-bottom:8px";
+        var p = document.createElement("div"); p.textContent = detail; p.style.cssText = "font-size:14px;line-height:1.6;color:#b9c0ca;margin-bottom:18px";
+        var row = document.createElement("div"); row.style.cssText = "display:flex;gap:8px";
+        var no = document.createElement("button"); no.type = "button"; no.textContent = "취소"; no.style.cssText = "flex:1;background:#2a2f38;color:#eef1f4;border:0;border-radius:12px;padding:12px;font-weight:700;font-size:15px";
+        var yes = document.createElement("button"); yes.type = "button"; yes.textContent = "탈퇴"; yes.style.cssText = "flex:1;background:#e5484d;color:#fff;border:0;border-radius:12px;padding:12px;font-weight:700;font-size:15px";
+        function close(v){ document.removeEventListener("keydown", key); back.remove(); res(v); }
+        function key(e){ if (e.key === "Escape") close(false); }
+        no.addEventListener("click", function(){ close(false); }); yes.addEventListener("click", function(){ close(true); });
+        back.addEventListener("click", function(e){ if (e.target === back) close(false); }); document.addEventListener("keydown", key);
+        row.appendChild(no); row.appendChild(yes); box.appendChild(h); box.appendChild(p); box.appendChild(row); back.appendChild(box); document.body.appendChild(back);
+        no.focus();                                           // 기본 선택은 취소
+      });
+    },
     wirePush: function(btn, msg, labels){
       function paint(st){
         btn.dataset.st = st; btn.textContent = st === "on" ? ((labels && labels.on) || "알림 켜짐 · 끄기") : ((labels && labels.off) || "알림 켜기");
