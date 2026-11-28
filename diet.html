@@ -165,7 +165,7 @@
     <ul style="margin:0 0 12px;padding-left:18px;line-height:1.7;font-size:14px">
       <li>식사 기록과 식사 사진</li>
       <li>개인운동 인증 사진과 메모</li>
-      <li>인바디 수치와 결과지 사진</li>
+      <li>인바디 수치와 결과지 사진 (「자동으로 읽기」를 누르면 사진이 AI 판독 서비스로 전송됩니다)</li>
       <li>카카오 계정 식별 정보 (로그인용)</li>
     </ul>
     <div class="muted" style="margin-bottom:12px">이 정보는 <b style="color:var(--text)">회원님 본인과 담당 트레이너만</b> 볼 수 있고, 언제든 탈퇴하면 삭제됩니다. 자세한 내용은 <a href="privacy.html" style="color:var(--accent)">개인정보 처리방침</a>에 있습니다.</div>
@@ -244,6 +244,8 @@
         <label class="f">결과지 사진</label>
         <div class="btn ghost pick" style="width:100%">사진 찍기 · 선택<input type="file" id="ibPhoto" accept="image/*" aria-label="인바디 결과지 사진"></div>
         <img id="ibPrev" class="hidden" alt="선택한 인바디 결과지" style="width:100%;border-radius:10px;margin-top:8px">
+        <button class="ghost hidden" id="ibRead" type="button" style="width:100%;margin-top:8px">사진에서 수치 자동으로 읽기</button>
+        <div id="rmsg" class="muted" style="min-height:18px;margin-top:6px"></div>
         <div class="ibgrid">
           <div><label class="f" for="ibWeight">체중 (kg)</label><input id="ibWeight" type="number" inputmode="decimal" step="0.1" min="0"></div>
           <div><label class="f" for="ibSmm">골격근량 (kg)</label><input id="ibSmm" type="number" inputmode="decimal" step="0.1" min="0"></div>
@@ -344,8 +346,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11290010"></script>
-<script src="foods.js?v=11290010"></script>
+<script src="app.js?v=11290017"></script>
+<script src="foods.js?v=11290017"></script>
 <script>
 (function(){
   "use strict";
@@ -865,10 +867,23 @@
       c.toBlob(function(b){
         ibBlob = b; if (!b){ say("imsg", "사진을 처리하지 못했어요.", "var(--bad)"); return; }
         var p = $("ibPrev"); p.src = URL.createObjectURL(b); p.classList.remove("hidden"); say("imsg", "");
+        $("ibRead").classList.remove("hidden"); say("rmsg", "");
       }, "image/jpeg", 0.85);
     };
     im.onerror = function(){ URL.revokeObjectURL(url); say("imsg", "사진을 열 수 없어요. 다른 사진으로 시도해 주세요.", "var(--bad)"); };
     im.src = url;
+  });
+  $("ibRead").addEventListener("click", function(){
+    if (!ibBlob || ibBusy) return;
+    var b = this, blob = ibBlob; b.disabled = true; say("rmsg", "사진을 읽는 중… (10초쯤 걸려요)");
+    App.readInbody(blob).then(function(v){
+      if (ibBlob !== blob) return;
+      var map = {weight:"ibWeight", smm:"ibSmm", fat_mass:"ibFat", fat_pct:"ibPct", bmi:"ibBmi", bmr:"ibBmr", score:"ibScore"}, n = 0;
+      Object.keys(map).forEach(function(k){ if (v[k] != null){ $(map[k]).value = v[k]; n++; } });
+      if (v.measured_on && v.measured_on <= today()) $("ibDate").value = v.measured_on;
+      if (n) say("rmsg", n + "개 항목을 채웠어요. 자동으로 읽은 값이라 틀릴 수 있으니, 용지와 비교해 확인한 뒤 저장해 주세요.", "var(--carb)");
+      else say("rmsg", "읽을 수 있는 수치가 없었어요. 직접 적어주세요.", "var(--carb)");
+    }, function(e){ say("rmsg", errText(e), "var(--bad)"); }).then(function(){ b.disabled = false; });
   });
   $("ibSave").addEventListener("click", function(){
     if (ibBusy) return;
@@ -882,6 +897,7 @@
     var up = ibBlob ? App.uploadPhoto(member.id + "/ib-" + id + ".jpg", ibBlob).then(function(){ row.photo_path = member.id + "/ib-" + id + ".jpg"; }) : Promise.resolve();
     up.then(function(){ return App.addInbody(row); }).then(function(r){
       App.notify(member.id, "inbody");
+      $("ibRead").classList.add("hidden"); say("rmsg", "");
       ibBusy = false; ibBlob = null; $("ibPhoto").value = ""; $("ibPrev").classList.add("hidden");
       ["ibWeight","ibSmm","ibFat","ibPct","ibBmi","ibBmr","ibScore"].forEach(function(k){ $(k).value = ""; });
       say("imsg", "기록을 저장했어요.", "var(--good)"); ibOpen = r && r.id; loadInbody().then(function(){ $("inbodyPane").scrollIntoView({behavior:"smooth", block:"start"}); });

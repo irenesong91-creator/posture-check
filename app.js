@@ -129,6 +129,20 @@
       return need().storage.from("meal-photos").remove([rec.photo_path]).then(del, del);
     },
 
+    // 인바디 결과지 사진에서 수치를 읽는다 (서버에 AI 키가 등록되어 있을 때만 동작)
+    readInbody: function(blob){
+      return new Promise(function(res, rej){ var fr = new FileReader(); fr.onload = function(){ res(String(fr.result).split(",")[1] || ""); }; fr.onerror = rej; fr.readAsDataURL(blob); })
+        .then(function(b64img){ return need().functions.invoke("inbody-read", {body:{image:b64img}}); })
+        .then(function(r){
+          var d = r && r.data;
+          if (!d || r.error) throw new Error("사진을 읽지 못했어요. 잠시 뒤 다시 시도하거나 직접 적어주세요.");
+          if (d.error) throw new Error({not_configured:"자동 읽기가 아직 설정되지 않았어요. 수치를 직접 적어주세요.", bad_key:"자동 읽기 키가 올바르지 않아요. 트레이너에게 알려주세요.",
+            billing_or_request:"자동 읽기를 쓸 수 없는 상태예요(크레딧 또는 설정 확인 필요). 수치를 직접 적어주세요.", not_inbody:"인바디 결과지로 보이지 않아요. 용지 전체가 나오게 다시 찍어주세요.",
+            unreadable:"수치를 읽지 못했어요. 밝은 곳에서 용지 전체가 나오게 다시 찍어주세요."}[d.error] || "사진을 읽지 못했어요. 직접 적어주세요.");
+          return d.values || {};
+        });
+    },
+
     // ---------- 자주 먹는 음식 ----------
     recentItems: function(memberId, fromYmd){
       return need().from("meals").select("items,eaten_on").eq("member_id", memberId).gte("eaten_on", fromYmd).order("eaten_on").limit(300).then(ok);
