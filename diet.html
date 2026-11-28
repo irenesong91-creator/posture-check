@@ -146,7 +146,12 @@
     </div>
 
     <div class="card" id="goalCard">
-      <h2>주간 목표</h2>
+      <div class="row">
+        <h2 class="grow">주간 목표</h2>
+        <button class="ghost sm" id="goalPrev" type="button" aria-label="이전 달">‹</button>
+        <b id="goalMonth" style="min-width:92px;text-align:center;font-size:14px"></b>
+        <button class="ghost sm" id="goalNext" type="button" aria-label="다음 달">›</button>
+      </div>
       <div class="muted" id="goalLead" style="margin-top:6px"></div>
       <div id="goalRows" style="margin-top:8px"></div>
     </div>
@@ -245,8 +250,8 @@
 </div>
 
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=11282324"></script>
-<script src="foods.js?v=11282324"></script>
+<script src="app.js?v=11282328"></script>
+<script src="foods.js?v=11282328"></script>
 <script>
 (function(){
   "use strict";
@@ -577,39 +582,60 @@
   // ---------- 주간 목표: 수업은 저장된 수업 기록, 개인운동은 인증으로 센다 (월~일, 하루에 여러 번은 1회) ----------
   function ymd(d){ return d.getFullYear() + "-" + ("0"+(d.getMonth()+1)).slice(-2) + "-" + ("0"+d.getDate()).slice(-2); }
   function weekStart(d){ var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
-  var WEEKS = 5;
-  function stat(n, goal, over){
+  var WEEK_NAME = ["첫째 주", "둘째 주", "셋째 주", "넷째 주", "다섯째 주"];
+  var goalMonth = null;                 // 보고 있는 달의 1일
+  // future: 아직 오지 않은 주, over: 이미 끝난 주
+  function stat(n, goal, over, future){
     var s = el("span", "st");
+    if (future){ s.className = "st off"; s.textContent = future === "before" ? "등록 전" : "예정"; return s; }
     if (!goal){ s.className = "st off"; s.textContent = n + "회 · 목표 없음"; return s; }
     var ok = n >= goal, cls = ok ? "ok" : over ? "no" : "ing";
     s.className = "st " + cls; var i = document.createElement("i"); i.textContent = ok ? "✓" : over ? "✕" : "…";
     i.setAttribute("aria-label", ok ? "달성" : over ? "미달성" : "진행 중");
     s.appendChild(i); s.appendChild(document.createTextNode(n + " / " + goal + "회")); return s;
   }
+  // 그 달에 속한 주: 월요일이 그 달에 들어 있는 주(월~일). 달마다 4주 또는 5주가 된다.
+  function weeksOf(first){
+    var out = [], d = new Date(first.getFullYear(), first.getMonth(), 1);
+    while (d.getDay() !== 1) d.setDate(d.getDate() + 1);
+    while (d.getMonth() === first.getMonth()){ out.push(new Date(d)); d.setDate(d.getDate() + 7); }
+    return out;
+  }
   function loadGoals(){
-    var box = $("goalRows"), m = member, start = weekStart(new Date()); start.setDate(start.getDate() - 7 * (WEEKS - 1));
+    var box = $("goalRows"), m = member, now = new Date(), thisWeek = weekStart(now).getTime();
+    if (!goalMonth) goalMonth = new Date(thisWeek).getDate() <= now.getDate() || new Date(thisWeek).getMonth() === now.getMonth()
+      ? new Date(new Date(thisWeek).getFullYear(), new Date(thisWeek).getMonth(), 1) : new Date(now.getFullYear(), now.getMonth(), 1);
+    var month = goalMonth, weeks = weeksOf(month);
+    var from = weeks[0], to = new Date(weeks[weeks.length - 1]); to.setDate(to.getDate() + 7);     // to는 마지막 주 다음 월요일
+    var last = new Date(to); last.setDate(last.getDate() - 1);
+    $("goalMonth").textContent = month.getFullYear() + "년 " + (month.getMonth() + 1) + "월";
+    $("goalNext").disabled = month.getFullYear() === new Date(thisWeek).getFullYear() && month.getMonth() === new Date(thisWeek).getMonth();
+    $("goalNext").style.opacity = $("goalNext").disabled ? ".35" : "";
     $("goalLead").textContent = "수업 " + (m.lesson_per_week ? "주 " + m.lesson_per_week + "회" : "목표 없음") + " · 개인운동 " + (m.self_per_week ? "주 " + m.self_per_week + "회" : "목표 없음");
-    return Promise.all([App.listPrograms(m.id), App.listWorkoutLogs(m.id, start.toISOString())]).then(function(r){
-      if (member !== m) return;
+    return Promise.all([App.listProgramDays(m.id, ymd(from), ymd(last)), App.listWorkoutTimes(m.id, from.toISOString(), to.toISOString())]).then(function(r){
+      if (member !== m || goalMonth !== month) return;
       var lessonDays = {}, selfDays = {};
       (r[0] || []).forEach(function(p){ lessonDays[String(p.workout_date)] = 1; });
       (r[1] || []).forEach(function(l){ selfDays[ymd(new Date(l.done_at))] = 1; });
       box.textContent = "";
       var head = el("div", "wk h"); ["주", "수업", "개인운동"].forEach(function(t){ head.appendChild(el("span", null, t)); }); box.appendChild(head);
-      var thisWeek = weekStart(new Date());
-      for (var w = 0; w < WEEKS; w++){
-        var s = new Date(thisWeek); s.setDate(s.getDate() - 7 * w);
+      weeks.forEach(function(s, idx){
         var e = new Date(s); e.setDate(e.getDate() + 6);
         var nl = 0, ns = 0;
         for (var d = 0; d < 7; d++){ var x = new Date(s); x.setDate(x.getDate() + d); var k = ymd(x); if (lessonDays[k]) nl++; if (selfDays[k]) ns++; }
+        var over = s.getTime() < thisWeek, future = s.getTime() > thisWeek;
+        // 회원 폴더가 만들어지기 전에 끝난 주는 미달성으로 치지 않는다
+        if (m.created_at && e.getTime() + 86400000 <= new Date(m.created_at).getTime()) future = "before";
         var row = el("div", "wk"), wc = el("div", "w");
-        wc.appendChild(el("b", null, w === 0 ? "이번 주" : w === 1 ? "지난주" : w + "주 전"));
+        wc.appendChild(el("b", null, WEEK_NAME[idx] + (!over && !future ? " · 이번 주" : "")));
         wc.appendChild(el("small", null, (s.getMonth()+1) + "." + s.getDate() + " ~ " + (e.getMonth()+1) + "." + e.getDate()));
-        row.appendChild(wc); row.appendChild(stat(nl, m.lesson_per_week, w > 0)); row.appendChild(stat(ns, m.self_per_week, w > 0));
+        row.appendChild(wc); row.appendChild(stat(nl, m.lesson_per_week, over, future)); row.appendChild(stat(ns, m.self_per_week, over, future));
         box.appendChild(row);
-      }
+      });
     }, function(e){ box.textContent = ""; box.appendChild(el("div", "none", errText(e))); });
   }
+  $("goalPrev").addEventListener("click", function(){ if (!goalMonth) return; goalMonth = new Date(goalMonth.getFullYear(), goalMonth.getMonth() - 1, 1); loadGoals(); });
+  $("goalNext").addEventListener("click", function(){ if (!goalMonth || this.disabled) return; goalMonth = new Date(goalMonth.getFullYear(), goalMonth.getMonth() + 1, 1); loadGoals(); });
 
   // ---------- 개인운동 인증 ----------
   var selfBlob = null, selfBusy = false;

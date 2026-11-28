@@ -98,6 +98,13 @@
       return need().from("workout_logs").select("id,done_at,photo_path,note").eq("member_id", memberId).gte("done_at", sinceIso)
         .order("done_at", {ascending:false}).limit(120).then(ok);
     },
+    // 기간 안의 수업 날짜와 인증 시각만 가볍게 가져온다 (주간 목표 계산용)
+    listProgramDays: function(memberId, fromYmd, toYmd){
+      return need().from("programs").select("workout_date").eq("member_id", memberId).gte("workout_date", fromYmd).lte("workout_date", toYmd).limit(400).then(ok);
+    },
+    listWorkoutTimes: function(memberId, fromIso, toIso){
+      return need().from("workout_logs").select("done_at").eq("member_id", memberId).gte("done_at", fromIso).lt("done_at", toIso).limit(400).then(ok);
+    },
     addWorkoutLog: function(row){ return need().from("workout_logs").insert(row).select("id").single().then(ok); },
     deleteWorkoutLog: function(log){
       var del = function(){ return need().from("workout_logs").delete().eq("id", log.id).then(ok); };
