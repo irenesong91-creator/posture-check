@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>식단 기록</title>
+<style>
+  :root{ --bg:#0e1013; --panel:#171a1f; --line:#262b33; --text:#eef1f4; --muted:#8b94a1; --accent:#c8f251;
+         --bad:#f2675a; --good:#5ad28c; --carb:#f5a742; --prot:#4f8df7; --fat:#b07cf7; }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:640px;margin:0 auto;padding:16px 16px 64px}
+  nav{display:flex;gap:6px;margin-bottom:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px}
+  nav a{flex:1;text-align:center;padding:11px 8px;border-radius:10px;color:var(--muted);text-decoration:none;font-weight:700;font-size:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+  h1{font-size:20px;margin:0;letter-spacing:-.02em}
+  h2{font-size:15px;margin:0}
+  .muted{color:var(--muted);font-size:13px;line-height:1.55}
+  .hidden{display:none!important}
+  button,.btn{font:inherit;border:0;border-radius:10px;padding:11px 14px;font-weight:700;font-size:14px;cursor:pointer;min-height:46px;
+    display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+  .primary{background:var(--accent);color:#11140a}
+  .ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+  .danger{background:transparent;color:var(--bad);border:1px solid var(--line)}
+  .sm{min-height:36px;padding:5px 12px;font-size:13px}
+  .kakao{background:#FEE500;color:#191600;width:100%;min-height:52px;font-size:16px}
+  input,select,textarea{font:inherit;width:100%;background:#0f1215;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:15px;min-height:46px}
+  textarea{min-height:84px;resize:vertical;line-height:1.5}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
+  label.f{display:block;font-size:12.5px;color:var(--muted);font-weight:600;margin:12px 0 6px}
+  .row{display:flex;gap:8px;align-items:center}
+  .row>.grow{flex:1;min-width:0}
+  dl.prof{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:12px 0 0;font-size:14px}
+  dl.prof dt{color:var(--muted);font-size:12.5px;font-weight:600;white-space:nowrap;padding-top:1px}
+  dl.prof dd{margin:0;line-height:1.5;word-break:keep-all}
+  .datebar{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+  .datebar input{text-align:center;font-weight:700}
+  .datebar button{flex:0 0 48px;font-size:18px}
+  .sum{display:flex;gap:18px;align-items:center}
+  .ring{position:relative;flex:0 0 124px;height:124px}
+  .ring svg{transform:rotate(-90deg)}
+  .ring .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  .ring .in b{font-size:26px;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.1}
+  .ring .in span{font-size:11.5px;color:var(--muted)}
+  .macros{flex:1;min-width:0}
+  .macro{margin-bottom:10px}
+  .macro:last-child{margin-bottom:0}
+  .macro .top{display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px}
+  .macro .top b{font-weight:700}
+  .macro .top span{color:var(--muted);font-variant-numeric:tabular-nums}
+  .bar{height:8px;border-radius:99px;background:#0f1215;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:99px;width:0;transition:width .3s}
+  .mealhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+  .mealhead .k{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums;margin-left:8px;font-weight:500}
+  .entry{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+  .entry img,.entry .ph{flex:0 0 72px;width:72px;height:72px;border-radius:10px;object-fit:cover;background:#0f1215}
+  .entry .body{flex:1;min-width:0}
+  .entry .line{font-size:14px;line-height:1.5}
+  .entry .line small{color:var(--muted)}
+  .entry .tot{font-size:12.5px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}
+  .entry>button{align-self:flex-start}
+  .none{color:var(--muted);font-size:13px;padding:8px 0 2px}
+  .found button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;background:transparent;color:var(--text);
+    border:0;border-top:1px solid var(--line);border-radius:0;padding:10px 2px;font-weight:500;min-height:46px}
+  .found button small{color:var(--muted);white-space:nowrap}
+  .item{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line)}
+  .item .n{flex:1;min-width:0;font-size:14px}
+  .item .n small{display:block;color:var(--muted);font-size:12px}
+  .item .q{display:flex;align-items:center;gap:6px}
+  .item .q button{min-height:34px;width:34px;padding:0;font-size:17px}
+  .item .q b{min-width:30px;text-align:center;font-variant-numeric:tabular-nums}
+  .four{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .four input{padding:10px 6px;text-align:center}
+  #msg,#emsg,#fmsg,#lmsg{font-size:13px;min-height:18px;margin-top:10px;color:var(--muted)}
+  .seg{display:flex;background:#0f1215;border:1px solid var(--line);border-radius:10px;padding:3px}
+  .seg button{flex:1;min-height:38px;padding:6px;font-size:14px;background:transparent;color:var(--muted);border-radius:8px}
+  .seg button.on{background:var(--line);color:var(--text)}
+  #photoPrev{width:100%;max-height:240px;object-fit:cover;border-radius:10px;margin-top:8px}
+  .pick{position:relative;overflow:hidden}
+  .pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav id="trainerNav" class="hidden">
+    <a href="members.html">회원</a>
+    <a href="./">자세 측정</a>
+    <a href="program.html">운동 프로그램</a>
+  </nav>
+
+  <div class="card hidden" id="loginView">
+    <h1>식단 기록</h1>
+    <div class="muted" style="margin:8px 0 16px">트레이너에게 받은 링크로 들어오셨다면, 카카오 계정으로 시작해 주세요. 올린 식단은 본인과 담당 트레이너만 볼 수 있습니다.</div>
+    <button class="kakao" id="kakaoBtn">카카오로 시작하기</button>
+    <div id="lmsg"></div>
+  </div>
+
+  <div class="card hidden" id="linkView">
+    <h1>폴더 연결이 필요해요</h1>
+    <div class="muted" style="margin:8px 0 12px">아직 연결된 회원 폴더가 없습니다. 담당 트레이너에게 초대 링크를 받아 그 링크로 다시 들어와 주세요.</div>
+    <button class="ghost" id="outBtn1" style="width:100%">로그아웃</button>
+    <div id="msg"></div>
+  </div>
+
+  <div id="mainView" class="hidden">
+    <div class="card">
+      <div class="row">
+        <h1 class="grow" id="pTitle"></h1>
+        <a class="btn ghost sm hidden" id="backLink">폴더로</a>
+        <button class="ghost sm hidden" id="outBtn2">로그아웃</button>
+      </div>
+      <dl class="prof" id="prof"></dl>
+    </div>
+
+    <div class="datebar">
+      <button class="ghost" id="prevDay" aria-label="이전 날">‹</button>
+      <input type="date" id="day" aria-label="날짜">
+      <button class="ghost" id="nextDay" aria-label="다음 날">›</button>
+    </div>
+
+    <div class="card">
+      <div class="sum">
+        <div class="ring">
+          <svg width="124" height="124" viewBox="0 0 124 124" aria-hidden="true">
+            <circle cx="62" cy="62" r="52" fill="none" stroke="#0f1215" stroke-width="12"/>
+            <circle id="ringArc" cx="62" cy="62" r="52" fill="none" stroke="var(--accent)" stroke-width="12" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="326.7"/>
+          </svg>
+          <div class="in"><b id="kcalNow">0</b><span id="kcalSub">kcal</span></div>
+        </div>
+        <div class="macros" id="macros"></div>
+      </div>
+      <div class="muted" id="sumNote" style="margin-top:12px"></div>
+    </div>
+
+    <!-- 식사 추가 -->
+    <div class="card hidden" id="editor">
+      <div class="row" style="margin-bottom:10px"><h2 class="grow">식사 추가</h2><button class="ghost sm" id="edClose">닫기</button></div>
+      <div class="seg" id="typeSeg"></div>
+
+      <label class="f">사진</label>
+      <div class="btn ghost pick" style="width:100%">사진 찍기 · 선택<input type="file" id="photo" accept="image/*" aria-label="식사 사진"></div>
+      <img id="photoPrev" class="hidden" alt="선택한 식사 사진">
+
+      <label class="f" for="search">음식 검색</label>
+      <input id="search" type="search" placeholder="예: 닭가슴살, 김치찌개" autocomplete="off">
+      <div class="found" id="found"></div>
+
+      <label class="f">목록에 없으면 직접 입력</label>
+      <input id="cName" type="text" maxlength="40" placeholder="음식 이름">
+      <div class="four" style="margin-top:6px">
+        <input id="cKcal" type="number" inputmode="decimal" min="0" placeholder="kcal" aria-label="칼로리">
+        <input id="cCarb" type="number" inputmode="decimal" min="0" placeholder="탄 g" aria-label="탄수화물">
+        <input id="cProt" type="number" inputmode="decimal" min="0" placeholder="단 g" aria-label="단백질">
+        <input id="cFat" type="number" inputmode="decimal" min="0" placeholder="지 g" aria-label="지방">
+      </div>
+      <button class="ghost" id="cAdd" style="width:100%;margin-top:6px">직접 입력한 음식 담기</button>
+
+      <label class="f">담은 음식</label>
+      <div id="items"></div>
+      <div class="muted" id="edTotal" style="margin-top:8px"></div>
+
+      <label class="f" for="memo">메모</label>
+      <input id="memo" type="text" maxlength="200" placeholder="예: 외식, 절반만 먹음">
+      <button class="primary" id="edSave" style="width:100%;margin-top:14px">이 식사 저장</button>
+      <div id="emsg"></div>
+    </div>
+
+    <div id="meals"></div>
+
+    <div class="card">
+      <h2>트레이너 피드백</h2>
+      <div id="fbRead" class="muted" style="margin-top:10px;font-size:14px;color:var(--text);white-space:pre-wrap"></div>
+      <div id="fbEdit" class="hidden">
+        <textarea id="fbText" maxlength="2000" style="margin-top:10px" placeholder="오늘 식단에서 좋았던 점, 바꿔볼 점"></textarea>
+        <button class="primary" id="fbSave" style="width:100%;margin-top:8px">피드백 저장</button>
+      </div>
+      <div id="fmsg"></div>
+    </div>
+
+    <div class="muted" style="padding:0 4px">음식 목록의 영양 성분은 1회 분량 기준의 대략값입니다. 조리법과 양에 따라 실제와 다를 수 있어요.</div>
+  </div>
+</div>
+
+<script src="vendor/supabase.js"></script>
+<script src="app.js"></script>
+<script src="foods.js"></script>
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var TYPES = ["아침", "점심", "저녁", "간식"];
+  var INV = "pc-invite";
+  var member = null, mode = "member", meals = [], draft = null, photoBlob = null, busy = false;
+
+  function el(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function say(id, text, color){ var e = $(id); e.textContent = text || ""; e.style.color = color || ""; }
+  function show(v){ ["loginView","linkView","mainView"].forEach(function(id){ $(id).classList.toggle("hidden", id !== v); }); }
+  function r1(n){ return Math.round(n * 10) / 10; }
+  function today(){ var d = new Date(); return d.getFullYear() + "-" + ("0"+(d.getMonth()+1)).slice(-2) + "-" + ("0"+d.getDate()).slice(-2); }
+  function shift(day, n){ var p = day.split("-"), d = new Date(+p[0], +p[1]-1, +p[2] + n); return d.getFullYear() + "-" + ("0"+(d.getMonth()+1)).slice(-2) + "-" + ("0"+d.getDate()).slice(-2); }
+  function total(items){
+    var t = {kcal:0, carb:0, prot:0, fat:0};
+    (items || []).forEach(function(i){ var q = +i.qty || 1; t.kcal += (+i.kcal||0)*q; t.carb += (+i.carb||0)*q; t.prot += (+i.prot||0)*q; t.fat += (+i.fat||0)*q; });
+    return t;
+  }
+  function errText(e){
+    var m = (e && e.message) || "";
+    if (/Failed to fetch|NetworkError/i.test(m)) return "서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.";
+    return m || "문제가 생겼어요. 다시 시도해 주세요.";
+  }
+
+  // ---------- 화면: 프로필 ----------
+  function renderProfile(){
+    var m = member, sub = [m.birth_year ? m.birth_year + "년생" : null, m.gender || null].filter(Boolean).join(" / ");
+    $("pTitle").textContent = m.name + (sub ? " [" + sub + "]" : "");
+    var dl = $("prof"); dl.textContent = "";
+    [["운동 목적", m.goal], ["수업 목표", m.lesson_per_week ? "주 " + m.lesson_per_week + "회" : null],
+     ["개인운동 목표", m.self_per_week ? "주 " + m.self_per_week + "회" : null], ["특이 사항", m.notes],
+     ["일일 권장 섭취", m.daily_kcal ? m.daily_kcal.toLocaleString() + " kcal" : null]].forEach(function(r){
+      dl.appendChild(el("dt", null, r[0])); dl.appendChild(el("dd", null, r[1] || "미입력"));
+    });
+  }
+
+  // ---------- 화면: 하루 요약 ----------
+  function renderSummary(){
+    var t = total([].concat.apply([], meals.map(function(m){ return m.items || []; })));
+    var goal = member.daily_kcal || 0, C = 326.7;
+    $("kcalNow").textContent = Math.round(t.kcal).toLocaleString();
+    $("kcalSub").textContent = goal ? "/ " + goal.toLocaleString() + " kcal" : "kcal";
+    var ratio = goal ? Math.min(1, t.kcal / goal) : 0;
+    $("ringArc").style.strokeDashoffset = String(C * (1 - ratio));
+    $("ringArc").style.stroke = goal && t.kcal > goal * 1.05 ? "var(--bad)" : "var(--accent)";
+    // 목표 탄단지: 권장 칼로리를 탄 50% · 단 30% · 지 20%로 나눈 기본 비율
+    var tg = goal ? {carb: goal*0.5/4, prot: goal*0.3/4, fat: goal*0.2/9} : null;
+    var box = $("macros"); box.textContent = "";
+    [["탄수화물","carb","var(--carb)"],["단백질","prot","var(--prot)"],["지방","fat","var(--fat)"]].forEach(function(x){
+      var d = el("div", "macro"), top = el("div", "top");
+      top.appendChild(el("b", null, x[0]));
+      top.appendChild(el("span", null, Math.round(t[x[1]]) + "g" + (tg ? " / " + Math.round(tg[x[1]]) + "g" : "")));
+      var bar = el("div", "bar"), i = document.createElement("i"); i.style.background = x[2];
+      i.style.width = (tg ? Math.min(100, t[x[1]] / tg[x[1]] * 100) : (t[x[1]] > 0 ? 100 : 0)) + "%";
+      bar.appendChild(i); d.appendChild(top); d.appendChild(bar); box.appendChild(d);
+    });
+    $("sumNote").textContent = !goal ? "권장 칼로리가 입력되면 목표 대비 섭취량이 표시됩니다."
+      : t.kcal > goal ? "권장량보다 " + Math.round(t.kcal - goal).toLocaleString() + " kcal 더 먹었어요. 탄단지 목표는 5:3:2 기본 비율입니다."
+      : "권장량까지 " + Math.round(goal - t.kcal).toLocaleString() + " kcal 남았어요. 탄단지 목표는 5:3:2 기본 비율입니다.";
+  }
+
+  // ---------- 화면: 끼니 목록 ----------
+  function renderMeals(urls){
+    var box = $("meals"); box.textContent = "";
+    TYPES.forEach(function(type){
+      var list = meals.filter(function(m){ return m.meal_type === type; });
+      var t = total([].concat.apply([], list.map(function(m){ return m.items || []; })));
+      var card = el("div", "card"), head = el("div", "mealhead"), h = el("h2", null, type);
+      h.appendChild(el("span", "k", list.length ? Math.round(t.kcal) + " kcal" : ""));
+      var add = el("button", "ghost sm", "+ 추가"); add.type = "button";
+      add.addEventListener("click", function(){ openEditor(type); });
+      head.appendChild(h); head.appendChild(add); card.appendChild(head);
+      if (!list.length) card.appendChild(el("div", "none", "기록 없음"));
+      list.forEach(function(m){
+        var e = el("div", "entry"), mt = total(m.items);
+        if (m.photo_path && urls[m.photo_path]){ var im = document.createElement("img"); im.src = urls[m.photo_path]; im.alt = type + " 식사 사진"; im.loading = "lazy"; e.appendChild(im); }
+        else e.appendChild(el("div", "ph"));
+        var b = el("div", "body");
+        (m.items || []).forEach(function(i){
+          var line = el("div", "line", i.name + " "), q = +i.qty || 1;
+          line.appendChild(el("small", null, (q !== 1 ? "×" + q + " · " : "") + Math.round((+i.kcal||0) * q) + " kcal")); b.appendChild(line);
+        });
+        if (!(m.items || []).length) b.appendChild(el("div", "line", "사진만 기록"));
+        if (m.memo) b.appendChild(el("div", "tot", "메모: " + m.memo));
+        b.appendChild(el("div", "tot", "탄 " + Math.round(mt.carb) + "g · 단 " + Math.round(mt.prot) + "g · 지 " + Math.round(mt.fat) + "g"));
+        e.appendChild(b);
+        var del = el("button", "danger sm", "삭제"); del.type = "button"; var armed = false;
+        del.addEventListener("click", function(){
+          if (!armed){ armed = true; del.textContent = "한 번 더"; setTimeout(function(){ armed = false; del.textContent = "삭제"; }, 3000); return; }
+          del.disabled = true; App.deleteMeal(m).then(loadDay, loadDay);
+        });
+        e.appendChild(del); card.appendChild(e);
+      });
+      box.appendChild(card);
+    });
+  }
+
+  // ---------- 하루 불러오기 ----------
+  var loadSeq = 0;
+  function loadDay(){
+    var day = $("day").value || today(), seq = ++loadSeq;
+    return Promise.all([App.listMeals(member.id, day), App.getFeedback(member.id, day)]).then(function(r){
+      if (seq !== loadSeq) return;
+      meals = r[0] || [];
+      var fb = r[1];
+      if (mode === "trainer"){ $("fbText").value = fb ? fb.body : ""; }
+      else { $("fbRead").textContent = fb ? fb.body : "아직 피드백이 없어요."; $("fbRead").style.color = fb ? "" : "var(--muted)"; }
+      say("fmsg", "");
+      renderSummary(); renderMeals({});
+      var paths = meals.map(function(m){ return m.photo_path; }).filter(Boolean);
+      return App.signPhotos(paths).then(function(urls){ if (seq === loadSeq) renderMeals(urls); }, function(){});
+    }, function(e){ if (seq === loadSeq){ $("meals").textContent = ""; $("meals").appendChild(el("div", "card muted", errText(e))); } });
+  }
+  $("day").addEventListener("change", function(){ if (!$("day").value) $("day").value = today(); closeEditor(); loadDay(); });
+  $("prevDay").addEventListener("click", function(){ $("day").value = shift($("day").value || today(), -1); closeEditor(); loadDay(); });
+  $("nextDay").addEventListener("click", function(){ $("day").value = shift($("day").value || today(), 1); closeEditor(); loadDay(); });
+
+  // ---------- 식사 추가 ----------
+  TYPES.forEach(function(t){
+    var b = el("button", null, t); b.type = "button"; b.dataset.t = t;
+    b.addEventListener("click", function(){ if (draft){ draft.type = t; syncType(); } });
+    $("typeSeg").appendChild(b);
+  });
+  function syncType(){ Array.prototype.forEach.call($("typeSeg").children, function(c){ c.classList.toggle("on", draft && c.dataset.t === draft.type); }); }
+  function openEditor(type){
+    draft = {type:type, items:[]}; photoBlob = null;
+    $("photo").value = ""; $("photoPrev").classList.add("hidden"); $("search").value = ""; $("found").textContent = ""; $("memo").value = "";
+    ["cName","cKcal","cCarb","cProt","cFat"].forEach(function(id){ $(id).value = ""; });
+    say("emsg", ""); syncType(); renderItems();
+    $("editor").classList.remove("hidden"); $("editor").scrollIntoView({behavior:"smooth", block:"start"});
+  }
+  function closeEditor(){ draft = null; photoBlob = null; $("editor").classList.add("hidden"); }
+  $("edClose").addEventListener("click", closeEditor);
+  function renderItems(){
+    var box = $("items"); box.textContent = "";
+    if (!draft.items.length) box.appendChild(el("div", "none", "위에서 음식을 검색해 담아주세요. 사진만 올려도 됩니다."));
+    draft.items.forEach(function(i, idx){
+      var row = el("div", "item"), n = el("div", "n", i.name);
+      n.appendChild(el("small", null, (i.unit ? i.unit + " · " : "") + Math.round(i.kcal * i.qty) + " kcal"));
+      var q = el("div", "q"), minus = el("button", "ghost", "−"), plus = el("button", "ghost", "+"), b = el("b", null, String(i.qty));
+      minus.type = plus.type = "button"; minus.setAttribute("aria-label", i.name + " 줄이기"); plus.setAttribute("aria-label", i.name + " 늘리기");
+      minus.addEventListener("click", function(){ i.qty = r1(i.qty - 0.5); if (i.qty <= 0) draft.items.splice(idx, 1); renderItems(); });
+      plus.addEventListener("click", function(){ i.qty = Math.min(20, r1(i.qty + 0.5)); renderItems(); });
+      q.appendChild(minus); q.appendChild(b); q.appendChild(plus); row.appendChild(n); row.appendChild(q); box.appendChild(row);
+    });
+    var t = total(draft.items);
+    $("edTotal").textContent = draft.items.length ? "합계 " + Math.round(t.kcal) + " kcal · 탄 " + Math.round(t.carb) + "g · 단 " + Math.round(t.prot) + "g · 지 " + Math.round(t.fat) + "g" : "";
+  }
+  $("search").addEventListener("input", function(){
+    var q = this.value.trim().replace(/\s+/g, ""), box = $("found"); box.textContent = "";
+    if (!q) return;
+    var hits = (window.FOODS || []).filter(function(f){ return f[0].replace(/\s+/g, "").indexOf(q) >= 0; }).slice(0, 8);
+    if (!hits.length){ box.appendChild(el("div", "none", "목록에 없어요. 아래에서 직접 입력해 주세요.")); return; }
+    hits.forEach(function(f){
+      var b = el("button"); b.type = "button";
+      b.appendChild(el("span", null, f[0] + " · " + f[1])); b.appendChild(el("small", null, f[2] + " kcal"));
+      b.addEventListener("click", function(){
+        var same = draft.items.filter(function(i){ return i.name === f[0]; })[0];
+        if (same) same.qty = r1(same.qty + 1); else draft.items.push({name:f[0], unit:f[1], kcal:f[2], carb:f[3], prot:f[4], fat:f[5], qty:1});
+        $("search").value = ""; box.textContent = ""; renderItems();
+      });
+      box.appendChild(b);
+    });
+  });
+  $("cAdd").addEventListener("click", function(){
+    var name = $("cName").value.trim(), num = function(id){ var v = parseFloat($(id).value); return isFinite(v) && v >= 0 ? Math.min(v, 5000) : 0; };
+    if (!name){ $("cName").focus(); say("emsg", "음식 이름을 적어주세요.", "var(--carb)"); return; }
+    var c = num("cCarb"), p = num("cProt"), f = num("cFat"), k = num("cKcal");
+    if (!k && (c || p || f)) k = Math.round(c*4 + p*4 + f*9);        // 칼로리를 비우면 탄단지로 계산
+    draft.items.push({name:name, unit:"", kcal:k, carb:c, prot:p, fat:f, qty:1});
+    ["cName","cKcal","cCarb","cProt","cFat"].forEach(function(id){ $(id).value = ""; });
+    say("emsg", ""); renderItems();
+  });
+  // 사진은 올리기 전에 줄여서 용량을 아낀다
+  $("photo").addEventListener("change", function(e){
+    var f = e.target.files && e.target.files[0]; if (!f) return;
+    var url = URL.createObjectURL(f), im = new Image();
+    im.onload = function(){
+      var s = Math.min(1, 1280 / Math.max(im.naturalWidth, im.naturalHeight));
+      var c = document.createElement("canvas"); c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s);
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      c.toBlob(function(b){
+        photoBlob = b; if (!b){ say("emsg", "사진을 처리하지 못했어요.", "var(--bad)"); return; }
+        var p = $("photoPrev"); p.src = URL.createObjectURL(b); p.classList.remove("hidden");
+      }, "image/jpeg", 0.82);
+    };
+    im.onerror = function(){ URL.revokeObjectURL(url); say("emsg", "사진을 열 수 없어요. 다른 사진으로 시도해 주세요.", "var(--bad)"); };
+    im.src = url;
+  });
+  $("edSave").addEventListener("click", function(){
+    if (!draft || busy) return;
+    if (!draft.items.length && !photoBlob){ say("emsg", "음식을 담거나 사진을 올려주세요.", "var(--carb)"); return; }
+    busy = true; say("emsg", "저장하는 중…");
+    var day = $("day").value || today(), path = null;
+    var id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2);
+    var up = photoBlob ? App.uploadPhoto(member.id + "/" + id + ".jpg", photoBlob).then(function(){ path = member.id + "/" + id + ".jpg"; }) : Promise.resolve();
+    up.then(function(){
+      return App.addMeal({member_id:member.id, eaten_on:day, meal_type:draft.type, photo_path:path, memo:$("memo").value.trim() || null,
+        items: draft.items.map(function(i){ return {name:i.name, unit:i.unit, kcal:i.kcal, carb:i.carb, prot:i.prot, fat:i.fat, qty:i.qty}; })});
+    }).then(function(){ busy = false; closeEditor(); loadDay(); },
+      function(e){ busy = false; say("emsg", "저장하지 못했어요. " + errText(e), "var(--bad)"); });
+  });
+
+  // ---------- 피드백(트레이너) ----------
+  $("fbSave").addEventListener("click", function(){
+    var day = $("day").value || today(), body = $("fbText").value.trim();
+    say("fmsg", "저장하는 중…");
+    (body ? App.saveFeedback(member.id, day, body) : App.deleteFeedback(member.id, day))
+      .then(function(){ say("fmsg", body ? "피드백을 저장했어요." : "피드백을 지웠어요.", "var(--good)"); },
+            function(e){ say("fmsg", "저장하지 못했어요. " + errText(e), "var(--bad)"); });
+  });
+
+  // ---------- 로그인과 시작 ----------
+  function here(){ return location.origin + location.pathname; }
+  $("kakaoBtn").addEventListener("click", function(){
+    say("lmsg", "카카오로 이동하는 중…");
+    App.signInKakao(here()).catch(function(e){ say("lmsg", "카카오 로그인을 시작하지 못했어요. " + errText(e), "var(--bad)"); });
+  });
+  function out(){ App.signOut().then(function(){ location.href = here(); }, function(){ location.href = here(); }); }
+  $("outBtn1").addEventListener("click", out); $("outBtn2").addEventListener("click", out);
+
+  function start(m, asTrainer){
+    member = m; mode = asTrainer ? "trainer" : "member";
+    $("trainerNav").classList.toggle("hidden", !asTrainer);
+    $("backLink").classList.toggle("hidden", !asTrainer); $("backLink").href = "members.html?m=" + encodeURIComponent(m.id);
+    $("outBtn2").classList.toggle("hidden", asTrainer);
+    $("fbEdit").classList.toggle("hidden", !asTrainer); $("fbRead").classList.toggle("hidden", asTrainer);
+    $("day").value = today(); $("day").max = shift(today(), 1);
+    renderProfile(); show("mainView"); loadDay();
+  }
+  (function init(){
+    var qs = new URLSearchParams(location.search), invite = qs.get("invite"), mid = qs.get("m");
+    try{ if (invite) localStorage.setItem(INV, invite); else invite = localStorage.getItem(INV); }catch(e){}
+    if (!App.ready){ show("loginView"); say("lmsg", "서버에 연결할 수 없어요. 새로고침해 주세요.", "var(--bad)"); return; }
+    var oauthErr = /error_description=([^&]+)/.exec(location.hash + location.search);
+    App.session().then(function(s){
+      if (!s){ show("loginView"); if (oauthErr) say("lmsg", "로그인하지 못했어요. " + decodeURIComponent(oauthErr[1].replace(/\+/g, " ")), "var(--bad)"); return; }
+      if (mid){                                   // 트레이너가 폴더에서 들어온 경우
+        return App.getMember(mid).then(function(m){ start(m, m.trainer_id === s.user.id); }, function(){ show("linkView"); say("msg", "이 회원 폴더를 볼 권한이 없어요.", "var(--bad)"); });
+      }
+      var claim = invite ? App.claimInvite(invite).then(function(){ try{ localStorage.removeItem(INV); }catch(e){} }, function(e){
+        try{ localStorage.removeItem(INV); }catch(_){}
+        return e;                                 // 이미 연결된 계정이면 아래에서 폴더가 열린다
+      }) : Promise.resolve();
+      return claim.then(function(claimErr){
+        return App.myFolder().then(function(m){
+          if (m){ if (invite && history.replaceState) history.replaceState(null, "", here()); start(m, false); }
+          else { show("linkView"); if (claimErr) say("msg", errText(claimErr), "var(--bad)"); }
+        });
+      });
+    }).catch(function(e){ show("loginView"); say("lmsg", errText(e), "var(--bad)"); });
+  })();
+})();
+</script>
+</body>
+</html>

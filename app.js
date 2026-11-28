@@ -28,7 +28,13 @@
     current: function(){ try{ return JSON.parse(localStorage.getItem(CUR)); }catch(e){ return null; } },
     setCurrent: function(m){ try{ if (m) localStorage.setItem(CUR, JSON.stringify({id:m.id, name:m.name})); else localStorage.removeItem(CUR); }catch(e){} },
 
-    listMembers: function(){ return need().from("members").select("id,name,goal,created_at").order("name").then(ok); },
+    // 트레이너로서 담당하는 회원만 (카카오로 들어온 회원 본인 폴더는 제외)
+    listMembers: function(){
+      return App.session().then(function(s){
+        if (!s) return [];
+        return need().from("members").select("id,name,goal,created_at").eq("trainer_id", s.user.id).order("name").then(ok);
+      });
+    },
     addMember: function(name){ return need().from("members").insert({name:name}).select("id,name").single().then(ok); },
     getMember: function(id){ return need().from("members").select("*").eq("id", id).single().then(ok); },
     updateMember: function(id, f){ return need().from("members").update(f).eq("id", id).then(ok); },
@@ -54,6 +60,47 @@
       return need().from("programs").insert(row).select("id").single().then(ok);
     },
     deleteProgram: function(id){ return need().from("programs").delete().eq("id", id).then(ok); },
+
+    // ---------- 회원 본인 계정 ----------
+    signInKakao: function(backTo){ return need().auth.signInWithOAuth({provider:"kakao", options:{redirectTo: backTo}}).then(ok); },
+    myFolder: function(){
+      return App.session().then(function(s){
+        if (!s) return null;
+        return need().from("members").select("*").eq("user_id", s.user.id).limit(1).then(ok).then(function(r){ return r[0] || null; });
+      });
+    },
+    createInvite: function(memberId){ return need().rpc("create_invite", {p_member: memberId}).then(ok); },
+    claimInvite: function(code){ return need().rpc("claim_invite", {p_code: code}).then(ok); },
+    unlinkMember: function(memberId){ return need().rpc("unlink_member", {p_member: memberId}).then(ok); },
+
+    // ---------- 식단 ----------
+    listMeals: function(memberId, day){
+      return need().from("meals").select("id,eaten_on,meal_type,photo_path,memo,items,created_at").eq("member_id", memberId).eq("eaten_on", day)
+        .order("created_at").then(ok);
+    },
+    addMeal: function(row){ return need().from("meals").insert(row).select("id").single().then(ok); },
+    deleteMeal: function(meal){
+      var del = function(){ return need().from("meals").delete().eq("id", meal.id).then(ok); };
+      if (!meal.photo_path) return del();
+      return need().storage.from("meal-photos").remove([meal.photo_path]).then(del, del);
+    },
+    uploadPhoto: function(path, blob){
+      return need().storage.from("meal-photos").upload(path, blob, {contentType:"image/jpeg", upsert:false}).then(ok);
+    },
+    signPhotos: function(paths){
+      if (!paths.length) return Promise.resolve({});
+      return need().storage.from("meal-photos").createSignedUrls(paths, 3600).then(ok).then(function(list){
+        var m = {}; (list || []).forEach(function(x){ if (x && x.signedUrl) m[x.path] = x.signedUrl; }); return m;
+      });
+    },
+    getFeedback: function(memberId, day){
+      return need().from("diet_feedback").select("body,updated_at").eq("member_id", memberId).eq("day", day).limit(1).then(ok)
+        .then(function(r){ return r[0] || null; });
+    },
+    saveFeedback: function(memberId, day, body){
+      return need().from("diet_feedback").upsert({member_id:memberId, day:day, body:body, updated_at:new Date().toISOString()}, {onConflict:"member_id,day"}).then(ok);
+    },
+    deleteFeedback: function(memberId, day){ return need().from("diet_feedback").delete().eq("member_id", memberId).eq("day", day).then(ok); },
 
     // <select>를 회원 목록으로 채운다. 로그인 전이면 null을 돌려준다.
     fillMemberSelect: function(sel){
