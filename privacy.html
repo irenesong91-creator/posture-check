@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0e1013">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<title>HH 개인정보 처리방침</title>
+<style>
+  :root{ --bg:#0e1013; --panel:#171a1f; --line:#262b33; --text:#eef1f4; --muted:#8b94a1; --accent:#c8f251; }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.7 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%}
+  .wrap{max-width:720px;margin:0 auto;padding:22px 16px 60px}
+  h1{font-size:22px;margin:0 0 4px;letter-spacing:-.02em}
+  h2{font-size:16px;margin:28px 0 8px;color:var(--accent)}
+  p,li{color:#d5dae1}
+  ul{padding-left:20px;margin:6px 0}
+  .muted{color:var(--muted);font-size:13px}
+  table{width:100%;border-collapse:collapse;margin:8px 0;font-size:14px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--panel);font-weight:600;white-space:nowrap}
+  a{color:var(--accent)}
+  .back{display:inline-block;margin-bottom:16px;color:var(--muted);text-decoration:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" id="back" href="./diet.html">← 돌아가기</a>
+  <h1>HH 개인정보 처리방침</h1>
+  <div class="muted">HH [Healthy Life, Happy Workout] · 시행일 2026년 11월 29일</div>
+
+  <p>HH는 트레이너와 회원이 운동, 식단, 체성분 변화를 함께 기록하고 확인하기 위한 서비스입니다. 이 문서는 HH가 어떤 정보를 왜 저장하고, 누가 볼 수 있으며, 어떻게 지울 수 있는지 설명합니다.</p>
+
+  <h2>1. 저장하는 정보</h2>
+  <table>
+    <tr><th>구분</th><th>내용</th></tr>
+    <tr><td>회원 계정</td><td>카카오 로그인 식별 정보(카카오가 전달하는 계정 식별자, 동의한 경우 이메일)</td></tr>
+    <tr><td>트레이너 계정</td><td>이메일, 암호화된 비밀번호</td></tr>
+    <tr><td>회원 폴더<br><span class="muted">(트레이너가 입력)</span></td><td>이름, 출생연도, 성별, 운동 목적, 주간 수업·개인운동 목표, 일일 권장 칼로리, 특이 사항, 수업(운동 프로그램) 기록, 자세 측정 점수와 수치</td></tr>
+    <tr><td>회원 기록<br><span class="muted">(회원 또는 트레이너가 입력)</span></td><td>식사 기록과 식사 사진, 개인운동 인증 사진과 메모, 인바디 수치와 결과지 사진, 식단 피드백</td></tr>
+    <tr><td>알림</td><td>알림을 켠 기기의 알림 수신 주소</td></tr>
+  </table>
+  <p>식단, 인바디, 자세 측정, 특이 사항은 건강에 관한 정보로, 회원이 처음 시작할 때 별도로 동의를 받습니다. 자세 측정에 쓰는 카메라 영상은 기기 안에서만 분석하며 서버로 보내거나 저장하지 않습니다.</p>
+
+  <h2>2. 이용 목적</h2>
+  <ul>
+    <li>회원별 운동, 식단, 체성분 기록의 저장과 변화 확인</li>
+    <li>트레이너의 수업 준비와 피드백 제공</li>
+    <li>로그인과 계정 연결, 새 기록 알림 발송</li>
+  </ul>
+  <p>광고, 판매, 그 밖의 다른 목적으로 쓰지 않습니다.</p>
+
+  <h2>3. 누가 볼 수 있나요</h2>
+  <p>회원의 기록은 <b>회원 본인과 그 회원의 담당 트레이너만</b> 볼 수 있습니다. 다른 회원이나 다른 트레이너는 볼 수 없도록 서버에서 계정별로 접근을 막고, 사진은 비공개 저장소에 보관합니다.</p>
+
+  <h2>4. 보관하는 곳 (처리 위탁)</h2>
+  <table>
+    <tr><th>업체</th><th>맡기는 일</th></tr>
+    <tr><td>Supabase</td><td>계정, 기록, 사진의 저장 (서울 리전 서버)</td></tr>
+    <tr><td>카카오</td><td>회원 간편 로그인</td></tr>
+    <tr><td>GitHub</td><td>앱 화면 파일 제공 (개인 기록은 저장하지 않음)</td></tr>
+    <tr><td>Google · Apple 등 브라우저 알림 서비스</td><td>알림 전달 (알림 문구에는 이름과 기록 종류만 포함)</td></tr>
+  </table>
+  <p>음식 검색어는 식품의약품안전처 식품영양성분 데이터베이스 조회에 쓰이며, 누가 검색했는지는 전달하지 않습니다.</p>
+
+  <h2>5. 보관 기간과 삭제</h2>
+  <ul>
+    <li><b>회원 탈퇴</b>: 앱의 「알림 · 계정」에서 탈퇴하면 본인의 식단, 개인운동 인증, 인바디 기록과 사진, 식단 피드백, 로그인 계정이 바로 삭제됩니다.</li>
+    <li>트레이너가 입력한 회원 폴더(이름, 목표, 수업 기록, 자세 측정)는 수업 관리 기록으로 남으며, 담당 트레이너에게 요청하면 폴더 전체를 삭제합니다.</li>
+    <li><b>트레이너 탈퇴</b>: 담당하던 모든 회원 폴더와 기록, 사진이 함께 삭제됩니다.</li>
+    <li>기록 하나하나는 앱에서 언제든 직접 지울 수 있습니다.</li>
+  </ul>
+
+  <h2>6. 이용자의 권리</h2>
+  <p>회원은 자신의 기록을 앱에서 직접 보고, 고치고, 지울 수 있으며, 동의를 철회(탈퇴)할 수 있습니다. 그 밖의 열람, 정정, 삭제 요청은 담당 트레이너에게 해 주세요.</p>
+
+  <h2>7. 만 14세 미만</h2>
+  <p>만 14세 미만은 법정대리인의 동의 없이 이용할 수 없습니다.</p>
+
+  <h2>8. 문의</h2>
+  <p id="contact">개인정보에 관한 문의와 요청은 담당 트레이너에게 해 주세요.</p>
+
+  <h2>9. 변경 안내</h2>
+  <p>이 방침이 바뀌면 이 페이지에 바뀐 내용과 시행일을 올립니다.</p>
+</div>
+<script>
+document.getElementById("back").addEventListener("click", function(e){ if (history.length > 1){ e.preventDefault(); history.back(); } });
+</script>
+</body>
+</html>

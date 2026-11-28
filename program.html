@@ -135,7 +135,7 @@
 </div>
 
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=11282335"></script>
+<script src="app.js?v=11290010"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <script type="module">
 import * as THREE from "three";
@@ -430,7 +430,7 @@ $("cloudBtn").addEventListener("click", async () => {
   b.disabled = true; note("저장하는 중…");
   try{
     const r = await App.saveProgram(state.id, state.memberId, state.date || today(), {sel: state.sel, ex, feedback: state.feedback});
-    state.id = r.id; save(); note((names[state.memberId] || "") + " 회원 폴더에 저장했어요.", "#5ad28c");
+    state.id = r.id; save(); App.notify(state.memberId, "program", state.date || today()); note((names[state.memberId] || "") + " 회원 폴더에 저장했어요.", "#5ad28c");
   }catch(e){ note("저장하지 못했어요. " + ((e && e.message) || ""), "#f2675a"); }
   b.disabled = false;
 });

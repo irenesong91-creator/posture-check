@@ -11,6 +11,11 @@
   function ok(res){ if (res.error) throw new Error(res.error.message || "요청을 처리하지 못했어요."); return res.data; }
   var CUR = "pc-current-member";
 
+  function b64(s){
+    var p = "=".repeat((4 - s.length % 4) % 4), raw = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")), out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
   var App = {
     ready: !!sb,
     session: function(){
@@ -22,7 +27,7 @@
       var back = location.origin + location.pathname.replace(/[^/]*$/, "") + "welcome.html";
       return need().auth.signUp({email:email, password:password, options:{emailRedirectTo: back}}).then(ok);
     },
-    signOut: function(){ App.setCurrent(null); return need().auth.signOut(); },
+    signOut: function(){ App.setCurrent(null); return App.disablePush().then(function(){ return need().auth.signOut(); }); },
 
     // 지금 작업 중인 회원 (페이지를 옮겨 다녀도 유지)
     current: function(){ try{ return JSON.parse(localStorage.getItem(CUR)); }catch(e){ return null; } },
@@ -32,7 +37,7 @@
     listMembers: function(){
       return App.session().then(function(s){
         if (!s) return [];
-        return need().from("members").select("id,name,goal,created_at").eq("trainer_id", s.user.id).order("name").then(ok);
+        return need().from("members").select("id,name,goal,lesson_per_week,self_per_week,user_id,trainer_id,created_at").eq("trainer_id", s.user.id).order("name").then(ok);
       });
     },
     addMember: function(name){ return need().from("members").insert({name:name}).select("id,name").single().then(ok); },
@@ -122,6 +127,87 @@
       var del = function(){ return need().from("inbody_records").delete().eq("id", rec.id).then(ok); };
       if (!rec.photo_path) return del();
       return need().storage.from("meal-photos").remove([rec.photo_path]).then(del, del);
+    },
+
+    // ---------- 자주 먹는 음식 ----------
+    recentItems: function(memberId, fromYmd){
+      return need().from("meals").select("items,eaten_on").eq("member_id", memberId).gte("eaten_on", fromYmd).order("eaten_on").limit(300).then(ok);
+    },
+
+    // ---------- 트레이너 첫 화면: 오늘 볼 것 ----------
+    board: function(fromYmd, weekYmd, sinceIso){
+      var s = need();
+      return Promise.all([
+        s.from("meals").select("member_id,eaten_on").gte("eaten_on", fromYmd).limit(1000).then(ok),
+        s.from("diet_feedback").select("member_id,day").gte("day", fromYmd).limit(1000).then(ok),
+        s.from("programs").select("member_id,workout_date").gte("workout_date", weekYmd).limit(1000).then(ok),
+        s.from("workout_logs").select("member_id,done_at,created_by").gte("done_at", sinceIso).limit(1000).then(ok),
+        s.from("inbody_records").select("member_id,created_at,created_by").gte("created_at", sinceIso).limit(300).then(ok)
+      ]).then(function(r){ return {meals:r[0], fb:r[1], programs:r[2], logs:r[3], inbody:r[4]}; });
+    },
+
+    // ---------- 동의, 탈퇴 ----------
+    acceptTerms: function(){ return need().rpc("accept_terms").then(ok); },
+    deleteAccount: function(){
+      return App.disablePush().then(function(){ return need().functions.invoke("account-delete", {body:{confirm:"DELETE"}}); }).then(function(r){
+        if (!r || r.error || !r.data || !r.data.ok) throw new Error("탈퇴를 처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+        App.setCurrent(null);
+        return need().auth.signOut({scope:"local"}).then(function(){}, function(){});
+      });
+    },
+
+    // ---------- 알림 ----------
+    pushState: function(){
+      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return Promise.resolve("unsupported");
+      if (Notification.permission === "denied") return Promise.resolve("denied");
+      return navigator.serviceWorker.getRegistration().then(function(reg){ return reg && reg.pushManager ? reg.pushManager.getSubscription() : null; })
+        .then(function(sub){ return sub && Notification.permission === "granted" ? "on" : "off"; }, function(){ return "off"; });
+    },
+    enablePush: function(){
+      var perm = Notification.requestPermission();            // 누른 직후에 바로 물어야 아이폰에서 허용 창이 뜬다
+      return Promise.resolve(perm).then(function(p){
+        if (p !== "granted") throw new Error("알림 권한이 꺼져 있어요. 휴대폰 설정에서 이 앱의 알림을 허용해 주세요.");
+        return navigator.serviceWorker.register("sw.js");
+      }).then(function(){ return navigator.serviceWorker.ready; }).then(function(reg){
+        return need().functions.invoke("push", {body:{action:"key"}}).then(function(r){
+          if (!r || r.error || !r.data || !r.data.key) throw new Error("알림 서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+          return reg.pushManager.getSubscription().then(function(old){
+            return old || reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64(r.data.key)});
+          });
+        });
+      }).then(function(sub){
+        var j = sub.toJSON();
+        return need().rpc("save_push_sub", {p_endpoint:j.endpoint, p_p256dh:j.keys.p256dh, p_auth:j.keys.auth}).then(ok);
+      });
+    },
+    disablePush: function(){
+      if (!sb || !("serviceWorker" in navigator)) return Promise.resolve();
+      return navigator.serviceWorker.getRegistration().then(function(reg){ return reg && reg.pushManager ? reg.pushManager.getSubscription() : null; }).then(function(sub){
+        if (!sub) return;
+        var off = function(){ return sub.unsubscribe(); };
+        return sb.from("push_subs").delete().eq("endpoint", sub.endpoint).then(off, off);
+      }).then(function(){}, function(){});
+    },
+    // 기록을 저장한 뒤 상대방(회원 ↔ 담당 트레이너)에게 알린다. 실패해도 저장에는 영향이 없다.
+    notify: function(memberId, kind, day){
+      try{ return need().functions.invoke("push", {body:{action:"send", member_id:memberId, kind:kind, day:day || null}}).then(function(){}, function(){}); }
+      catch(e){ return Promise.resolve(); }
+    },
+    wirePush: function(btn, msg){
+      function paint(st){
+        btn.dataset.st = st; btn.textContent = st === "on" ? "알림 켜짐 · 끄기" : "알림 켜기";
+        if (st === "unsupported") msg.textContent = /iPhone|iPad|iPod/.test(navigator.userAgent) ? "아이폰은 홈 화면에 추가한 앱에서 열어야 알림을 켤 수 있어요." : "이 브라우저에서는 알림을 켤 수 없어요. Chrome에서 열어주세요.";
+        else if (st === "denied") msg.textContent = "알림이 차단되어 있어요. 휴대폰 설정에서 이 앱의 알림을 허용해 주세요.";
+      }
+      App.pushState().then(paint);
+      btn.addEventListener("click", function(){
+        var st = btn.dataset.st; if (!st || st === "unsupported" || st === "denied" || btn.disabled) return;
+        btn.disabled = true; msg.textContent = "";
+        (st === "on" ? App.disablePush().then(function(){ return "off"; }) : App.enablePush().then(function(){ return "on"; }))
+          .then(function(s){ paint(s); msg.textContent = s === "on" ? "알림을 켰어요." : "알림을 껐어요."; },
+                function(e){ App.pushState().then(paint); msg.textContent = (e && e.message) || "알림을 켜지 못했어요."; })
+          .then(function(){ btn.disabled = false; });
+      });
     },
 
     // 식약처 식품영양성분DB 검색 (서버 함수 경유). 실패하면 빈 목록을 돌려준다.

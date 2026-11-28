@@ -40,6 +40,12 @@
   .row>*{flex:1;min-width:0}
   .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .hidden{display:none!important}
+  .brow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);color:var(--text);text-decoration:none;font-size:14.5px}
+  .brow b{flex:none;font-weight:700}
+  .brow span{margin-left:auto;color:var(--muted);font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+  .brow i{font-style:normal;color:var(--muted)}
+  .bsec{font-size:12.5px;font-weight:700;color:var(--muted);margin:14px 0 2px;display:flex;gap:6px;align-items:center}
+  .bsec em{font-style:normal;background:var(--accent);color:#10130a;border-radius:999px;padding:0 7px;font-size:11.5px}
   .folder{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:transparent;color:var(--text);
     border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;justify-content:flex-start;min-height:60px}
   .folder svg{flex:none;color:var(--accent)}
@@ -80,6 +86,7 @@
       <button class="primary" type="submit" id="loginBtn" style="width:100%;margin-top:14px">로그인</button>
     </form>
     <div id="amsg"></div>
+    <div class="muted" style="margin-top:12px;font-size:12.5px">가입하면 <a href="privacy.html" style="color:inherit">개인정보 처리방침</a>에 동의하는 것으로 봅니다.</div>
   </div>
 
   <!-- 회원 목록 -->
@@ -95,7 +102,19 @@
       </form>
       <div id="msg"></div>
     </div>
+    <div class="card hidden" id="board"></div>
     <div id="folders"></div>
+    <div class="card" style="margin-top:14px">
+      <h2>알림 · 계정</h2>
+      <div class="muted" style="margin-top:4px">회원이 식사, 개인운동, 인바디를 올리면 알림으로 알려드려요.</div>
+      <button class="ghost" id="pushBtn" type="button" style="width:100%;margin-top:10px">알림 켜기</button>
+      <div id="pmsg" class="muted" style="min-height:18px;margin-top:6px"></div>
+      <div class="row" style="margin-top:8px">
+        <a class="btn ghost" href="privacy.html">개인정보 처리방침</a>
+        <button class="danger" id="quitBtn" type="button">탈퇴</button>
+      </div>
+      <div id="qmsg" class="muted" style="min-height:18px;margin-top:6px"></div>
+    </div>
   </div>
 
   <!-- 회원 폴더 안 -->
@@ -175,7 +194,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11282335"></script>
+<script src="app.js?v=11290010"></script>
 <script>
 (function(){
   "use strict";
@@ -235,12 +254,69 @@
   });
   $("logoutBtn").addEventListener("click", function(){ App.signOut().then(function(){ show("authView"); }, function(){ show("authView"); }); });
 
+  // ---------- 오늘 볼 것 ----------
+  function ymd(d){ return d.getFullYear() + "-" + ("0"+(d.getMonth()+1)).slice(-2) + "-" + ("0"+d.getDate()).slice(-2); }
+  function renderBoard(list){
+    var box = $("board"); box.textContent = ""; box.classList.toggle("hidden", !list.length);
+    if (!list.length) return;
+    box.appendChild(el("h2", null, "오늘 볼 것")); var wait = el("div", "muted", "불러오는 중…"); box.appendChild(wait);
+    var now = new Date(), d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var from = new Date(d0); from.setDate(from.getDate() - 2);
+    var ws = new Date(d0); ws.setDate(ws.getDate() - ((ws.getDay() + 6) % 7));             // 이번 주 월요일
+    var recent = Date.now() - 48 * 3600e3, since = new Date(Math.min(+ws, recent));
+    App.board(ymd(from), ymd(ws), since.toISOString()).then(function(b){
+      wait.remove();
+      var by = {}; list.forEach(function(m){ by[m.id] = m; });
+      var any = false;
+      function sec(title, rows){
+        if (!rows.length) return; any = true;
+        var h = el("div", "bsec", title); h.appendChild(el("em", null, String(rows.length))); box.appendChild(h);
+        rows.forEach(function(r){ var a = el("a", "brow"); a.href = r.href; a.appendChild(el("b", null, r.name)); if (r.mid) a.appendChild(el("i", null, r.mid)); a.appendChild(el("span", null, r.right)); box.appendChild(a); });
+      }
+      var link = function(id, extra){ return "diet.html?m=" + encodeURIComponent(id) + (extra || ""); };
+      // 1) 식사는 올라왔는데 피드백이 없는 날
+      var fb = {}; b.fb.forEach(function(r){ fb[r.member_id + "|" + r.day] = 1; });
+      var cnt = {}; b.meals.forEach(function(r){ var k = r.member_id + "|" + r.eaten_on; if (by[r.member_id] && !fb[k]) cnt[k] = (cnt[k] || 0) + 1; });
+      sec("피드백 기다리는 식단", Object.keys(cnt).sort(function(x, y){ return y.split("|")[1] < x.split("|")[1] ? -1 : 1; }).map(function(k){
+        var p = k.split("|"); return {name:by[p[0]].name, mid:p[1].slice(5).replace("-", "."), right:"식사 " + cnt[k] + "건", href:link(p[0], "&d=" + p[1])};
+      }));
+      // 2) 이번 주 목표 (같은 날 여러 번은 1회)
+      var les = {}, slf = {};
+      b.programs.forEach(function(r){ (les[r.member_id] = les[r.member_id] || {})[r.workout_date] = 1; });
+      b.logs.forEach(function(r){ var t = new Date(r.done_at); if (+t >= +ws) (slf[r.member_id] = slf[r.member_id] || {})[ymd(t)] = 1; });
+      sec("이번 주 목표가 남은 회원", list.map(function(m){
+        var gl = m.lesson_per_week || 0, gs = m.self_per_week || 0, nl = Object.keys(les[m.id] || {}).length, ns = Object.keys(slf[m.id] || {}).length;
+        if ((!gl || nl >= gl) && (!gs || ns >= gs)) return null;
+        var parts = []; if (gl) parts.push("수업 " + nl + "/" + gl); if (gs) parts.push("개인운동 " + ns + "/" + gs);
+        return {name:m.name, right:parts.join(" · "), href:link(m.id)};
+      }).filter(Boolean));
+      // 3) 최근 2일 동안 회원이 올린 것
+      var news = [];
+      b.logs.forEach(function(r){ var m = by[r.member_id]; if (m && r.created_by !== m.trainer_id && +new Date(r.done_at) >= recent) news.push({t:+new Date(r.done_at), name:m.name, mid:"개인운동 인증", href:link(m.id, "&tab=self")}); });
+      b.inbody.forEach(function(r){ var m = by[r.member_id]; if (m && r.created_by !== m.trainer_id && +new Date(r.created_at) >= recent) news.push({t:+new Date(r.created_at), name:m.name, mid:"인바디 기록", href:link(m.id, "&tab=inbody")}); });
+      news.sort(function(x, y){ return y.t - x.t; });
+      sec("새로 올라온 기록", news.slice(0, 12).map(function(n){ var d = new Date(n.t); n.right = (d.getMonth()+1) + "." + d.getDate() + " " + ("0"+d.getHours()).slice(-2) + ":" + ("0"+d.getMinutes()).slice(-2); return n; }));
+      if (!any) box.appendChild(el("div", "muted", "지금 확인할 것이 없어요."));
+    }, function(e){ wait.textContent = "불러오지 못했어요. " + ((e && e.message) || ""); });
+  }
+  App.wirePush($("pushBtn"), $("pmsg"));
+  (function(){
+    var b = $("quitBtn"), armed = false, t = null, msg = $("qmsg");
+    b.addEventListener("click", function(){
+      if (!armed){ armed = true; b.textContent = "한 번 더 누르면 탈퇴"; msg.textContent = "탈퇴하면 모든 회원 폴더와 기록, 사진이 지워지고 되돌릴 수 없어요.";
+        t = setTimeout(function(){ armed = false; b.textContent = "탈퇴"; msg.textContent = ""; }, 6000); return; }
+      clearTimeout(t); b.disabled = true; msg.textContent = "탈퇴 처리 중…";
+      App.deleteAccount().then(function(){ location.href = location.pathname; },
+        function(e){ b.disabled = false; armed = false; b.textContent = "탈퇴"; msg.textContent = (e && e.message) || "탈퇴하지 못했어요."; });
+    });
+  })();
+
   // ---------- 회원 목록 ----------
   function openList(){
     cur = null; show("listView");
     var box = $("folders"); box.textContent = ""; box.appendChild(el("div", "muted", "불러오는 중…"));
     App.listMembers().then(function(list){
-      box.textContent = "";
+      box.textContent = ""; renderBoard(list);
       if (!list.length){ box.appendChild(el("div", "muted", "아직 회원이 없어요. 위에서 이름을 적고 추가해 보세요.")); return; }
       list.forEach(function(m){
         var b = el("button", "folder"); b.type = "button";
