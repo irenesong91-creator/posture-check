@@ -30,7 +30,7 @@
   .row>*{flex:1;min-width:0}
   .pick{position:relative;overflow:hidden}
   .pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
-  input[type=text]{font:inherit;width:100%;background:#0f1215;color:var(--text);border:1px solid var(--line);
+  input[type=text],select{font:inherit;width:100%;background:#0f1215;color:var(--text);border:1px solid var(--line);
     border-radius:12px;padding:13px 14px;font-size:15px;min-height:48px}
   ul.tips{margin:10px 0 14px;padding-left:18px}
   ul.tips li{margin:3px 0}
@@ -65,6 +65,7 @@
 <body>
 <div class="wrap">
   <nav>
+    <a href="members.html">회원</a>
     <a href="./" class="on">자세 측정</a>
     <a href="program.html">운동 프로그램</a>
   </nav>
@@ -123,11 +124,12 @@
 
   <div class="card hidden" id="saveCard">
     <h2>측정 기록 저장</h2>
-    <div class="row">
-      <input type="text" id="member" placeholder="회원 이름" maxlength="20" autocomplete="off">
+    <div class="row" id="saveRow">
+      <select id="memberSel" aria-label="저장할 회원"></select>
       <button class="primary" id="saveBtn" style="flex:0 0 96px">저장</button>
     </div>
-    <div class="muted" style="margin-top:8px">측정한 정면·좌측·우측 수치가 한 번에 저장됩니다. 같은 이름으로 다시 재면 이전 측정과의 변화가 표시돼요. 사진은 저장하지 않고 수치만 이 기기에 남습니다.</div>
+    <div class="muted hidden" id="loginHint" style="margin-top:2px">회원 폴더에 저장하려면 먼저 <a href="members.html" style="color:var(--accent)">로그인</a>해 주세요.</div>
+    <div class="muted" id="saveMsg" style="margin-top:8px">측정한 정면·좌측·우측 수치가 선택한 회원의 폴더에 한 번에 저장됩니다. 사진은 저장하지 않아요.</div>
     <div class="row" style="margin-top:12px">
       <button class="ghost" id="retryBtn">카메라로 다시 측정</button>
       <div class="btn ghost pick">사진에서 선택<input type="file" accept="image/*" aria-label="사진에서 선택"></div>
@@ -135,7 +137,7 @@
   </div>
 
   <div class="card hidden" id="histCard">
-    <h2>최근 기록</h2>
+    <h2 id="histTitle">최근 기록</h2>
     <div id="hist"></div>
   </div>
 
@@ -172,6 +174,8 @@
   };
 })();
 </script>
+<script src="vendor/supabase.js"></script>
+<script src="app.js"></script>
 <script src="mp/pose.js"></script>
 <script>
 (function(){
@@ -408,11 +412,8 @@
   }
 
   // ---------- 결과 표시 ----------
-  function prevFor(name){
-    var h = loadHist();
-    for (var i = 0; i < h.length; i++) if (h[i].name === name) return h[i];
-    return null;
-  }
+  var prevRec = null;                 // 선택한 회원의 가장 최근 저장 기록
+  function prevFor(){ return prevRec ? {m: prevRec.metrics || {}} : null; }
   function update(){
     lastMetrics = compute();
     store[view] = {img:img, pts:pts, mirrored:mirrored, facing:facing}; measured[view] = lastMetrics;
@@ -421,7 +422,7 @@
     Array.prototype.forEach.call($("faceSeg").children, function(c){ c.classList.toggle("on", parseInt(c.dataset.f, 10) === facing); });
     syncViews();
     draw();
-    var name = $("member").value.trim(), prev = name ? prevFor(name) : null;
+    var prev = prevFor();
     $("scoreNum").textContent = lastMetrics.score;
     $("scoreNum").style.color = lastMetrics.score >= 85 ? C.good : lastMetrics.score >= 70 ? C.warn : C.bad;
     var box = $("metrics"); box.textContent = "";
@@ -646,51 +647,64 @@
     if (pts) update();
   });
 
-  // ---------- 기록 ----------
-  var KEY = "posture-history-v1";
-  function loadHist(){ try{ return JSON.parse(localStorage.getItem(KEY)) || []; }catch(_){ return []; } }
-  function renderHist(){
-    var h = loadHist(), box = $("hist"); box.textContent = "";
-    $("histCard").classList.toggle("hidden", !h.length);
-    h.slice(0, 8).forEach(function(r){
-      var row = document.createElement("div"); row.className = "hist";
-      var a = document.createElement("div");
-      var w = document.createElement("div"); w.className = "who"; w.textContent = r.name;
-      var d = document.createElement("div"); d.className = "muted"; d.style.fontSize = "12px"; d.textContent = r.date;
-      a.appendChild(w); a.appendChild(d);
-      var n = document.createElement("div"); n.className = "nums";
-      var parts = [];
-      if (typeof r.m.shoulder === "number") parts.push("정면 " + r.score + "점 · 어깨 " + r.m.shoulder.toFixed(1) + "° · 골반 " + r.m.pelvis.toFixed(1) + "°");
-      ["left","right"].forEach(function(v){ if (typeof r.m[v + "_head"] === "number") parts.push(VIEW_NAME[v] + " 거북목 " + r.m[v + "_head"].toFixed(1) + "°"); });
-      n.textContent = parts.join(" / ");
-      row.appendChild(a); row.appendChild(n); box.appendChild(row);
-    });
+  // ---------- 기록: 회원 폴더(서버)에 저장 ----------
+  var memberSel = $("memberSel"), memberNames = {};
+  function say(text, color){ var e = $("saveMsg"); e.textContent = text; e.style.color = color || ""; }
+  function loadHistory(){
+    var id = memberSel.value, box = $("hist");
+    prevRec = null; box.textContent = ""; $("histCard").classList.add("hidden");
+    if (!id){ if (pts) update(); return; }
+    App.listPosture(id, 8).then(function(rows){
+      if (memberSel.value !== id) return;
+      prevRec = rows[0] || null;
+      $("histTitle").textContent = (memberNames[id] || "") + " 회원 최근 기록";
+      $("histCard").classList.toggle("hidden", !rows.length);
+      rows.forEach(function(r){
+        var row = document.createElement("div"); row.className = "hist";
+        var a = document.createElement("div");
+        var w = document.createElement("div"); w.className = "who"; w.textContent = App.fmtDate(r.measured_at);
+        a.appendChild(w);
+        var n = document.createElement("div"); n.className = "nums";
+        var m = r.metrics || {}, s = r.scores || {}, parts = [];
+        if (typeof m.shoulder === "number") parts.push("정면 " + (s.front != null ? s.front + "점 · " : "") + "어깨 " + m.shoulder.toFixed(1) + "° · 골반 " + m.pelvis.toFixed(1) + "°");
+        ["left","right"].forEach(function(v){ if (typeof m[v + "_head"] === "number") parts.push(VIEW_NAME[v] + " 거북목 " + m[v + "_head"].toFixed(1) + "°"); });
+        n.textContent = parts.join(" / ");
+        row.appendChild(a); row.appendChild(n); box.appendChild(row);
+      });
+      if (pts) update();
+    }, function(){ if (pts) update(); });
   }
+  memberSel.addEventListener("change", function(){
+    var id = memberSel.value; App.setCurrent(id ? {id:id, name:memberNames[id]} : null); loadHistory();
+  });
+  App.fillMemberSelect(memberSel).then(function(list){
+    if (!list){ $("saveRow").classList.add("hidden"); $("loginHint").classList.remove("hidden"); return; }
+    list.forEach(function(m){ memberNames[m.id] = m.name; });
+    if (!list.length) say("등록된 회원이 없어요. 「회원」 탭에서 먼저 회원을 추가해 주세요.");
+    loadHistory();
+  }, function(){ $("saveRow").classList.add("hidden"); $("loginHint").classList.remove("hidden"); });
   $("saveBtn").addEventListener("click", function(){
     if (!(measured.front || measured.left || measured.right)) return;
-    var name = $("member").value.trim();
-    if (!name){ $("member").focus(); $("member").placeholder = "이름을 먼저 적어주세요"; return; }
-    var d = new Date(), m = {};
-    var scores = {};
+    var id = memberSel.value;
+    if (!id){ memberSel.focus(); say("저장할 회원을 먼저 골라주세요.", "var(--warn)"); return; }
+    var m = {}, scores = {};
     ["front","left","right"].forEach(function(v){
       if (!measured[v] || !store[v]) return;
       measured[v].list.forEach(function(x){ m[x.key] = Math.round(x.value * 10) / 10; });
       scores[v] = measured[v].score;
     });
-    var rec = {name:name, score: scores.front !== undefined ? scores.front : lastMetrics.score, scores:scores, m:m,
-      date: d.getFullYear() + "." + ("0"+(d.getMonth()+1)).slice(-2) + "." + ("0"+d.getDate()).slice(-2) + " " +
-            ("0"+d.getHours()).slice(-2) + ":" + ("0"+d.getMinutes()).slice(-2)};
-    var h = loadHist(); h.unshift(rec); h = h.slice(0, 50);
-    var btn = this;
-    try{ localStorage.setItem(KEY, JSON.stringify(h)); btn.textContent = "저장됨"; }
-    catch(_){ btn.textContent = "저장 불가"; }
-    setTimeout(function(){ btn.textContent = "저장"; }, 1500);
-    renderHist();
+    var btn = this; btn.disabled = true; btn.textContent = "저장 중";
+    App.addPosture(id, scores, m).then(function(){
+      btn.disabled = false; btn.textContent = "저장";
+      say((memberNames[id] || "") + " 회원 폴더에 저장했어요.", "var(--good)"); loadHistory();
+    }, function(e){
+      btn.disabled = false; btn.textContent = "저장";
+      say("저장하지 못했어요. " + ((e && e.message) || ""), "var(--bad)");
+    });
   });
-  $("member").addEventListener("input", function(){ if (pts) update(); });
 
   Array.prototype.forEach.call(document.querySelectorAll("input[type=file]"), function(i){ i.addEventListener("change", onFile); });
-  renderHist(); syncViews();
+  syncViews();
   // 모델을 미리 받아 둔다 (실패해도 수동 모드로 동작)
   initPose().catch(function(){});
   window.__test = {onFile:onFile, setView:setView, get store(){ return store; }, get pts(){ return pts; }, get metrics(){ return lastMetrics; }};

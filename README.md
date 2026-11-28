@@ -16,3 +16,8 @@
 - BodyParts3D - The Database Center for Life Science - CC-BY-SA 2.1 Japan
 
 `models/body.glb`는 CC BY-SA 4.0으로 배포합니다. 자세한 내용은 `models/LICENSE.txt`를 보세요.
+
+## 서버
+
+회원 폴더(회원 정보, 자세 측정 기록, 운동 프로그램)는 Supabase에 저장합니다.
+`app.js`에 들어 있는 키는 브라우저 공개용 키이며, 데이터는 행 수준 보안(RLS)으로 로그인한 트레이너 본인 것만 읽고 쓸 수 있습니다.

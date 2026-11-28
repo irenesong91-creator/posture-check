@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>회원 폴더</title>
+<style>
+  :root{ --bg:#0e1013; --panel:#171a1f; --line:#262b33; --text:#eef1f4; --muted:#8b94a1; --accent:#c8f251; --bad:#f2675a; --good:#5ad28c; }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:720px;margin:0 auto;padding:16px 16px 56px}
+  nav{display:flex;gap:6px;margin-bottom:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px}
+  nav a{flex:1;text-align:center;padding:11px 8px;border-radius:10px;color:var(--muted);text-decoration:none;font-weight:700;font-size:14px}
+  nav a.on{background:var(--line);color:var(--text)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+  h1{font-size:20px;margin:0;letter-spacing:-.02em}
+  h2{font-size:15px;margin:0 0 10px}
+  .muted{color:var(--muted);font-size:13px;line-height:1.55}
+  .head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+  label.f{display:block;font-size:12.5px;color:var(--muted);font-weight:600;margin:12px 0 6px}
+  input,select,textarea{font:inherit;width:100%;background:#0f1215;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:15px;min-height:46px}
+  textarea{min-height:84px;resize:vertical;line-height:1.5}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
+  button,.btn{font:inherit;border:0;border-radius:10px;padding:11px 14px;font-weight:700;font-size:14px;cursor:pointer;min-height:46px;
+    display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+  .primary{background:var(--accent);color:#11140a}
+  .ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+  .danger{background:transparent;color:var(--bad);border:1px solid var(--line)}
+  .sm{min-height:36px;padding:5px 12px;font-size:13px}
+  .row{display:flex;gap:8px}
+  .row>*{flex:1;min-width:0}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .hidden{display:none!important}
+  .folder{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:transparent;color:var(--text);
+    border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;justify-content:flex-start;min-height:60px}
+  .folder svg{flex:none;color:var(--accent)}
+  .folder b{font-size:15.5px;display:block}
+  .folder small{color:var(--muted);font-size:12.5px;font-weight:500}
+  .folder .go{margin-left:auto;color:var(--muted);font-size:18px}
+  .item{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+  .item:first-child{border-top:0}
+  .item .main{flex:1;min-width:0}
+  .item .t{font-weight:700;font-size:14px}
+  .item .d{color:var(--muted);font-size:12.5px;margin-top:2px;line-height:1.45}
+  #msg,#amsg,#pmsg{font-size:13px;min-height:18px;margin-top:10px;color:var(--muted)}
+  .err{color:var(--bad)!important}
+  .okc{color:var(--good)!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a href="members.html" class="on">회원</a>
+    <a href="./">자세 측정</a>
+    <a href="program.html">운동 프로그램</a>
+  </nav>
+
+  <!-- 로그인 -->
+  <div class="card hidden" id="authView">
+    <h1>트레이너 로그인</h1>
+    <div class="muted" style="margin-top:8px">회원 폴더는 로그인한 트레이너 본인만 볼 수 있습니다.</div>
+    <form id="authForm">
+      <label class="f" for="email">이메일</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label class="f" for="pw">비밀번호 (8자 이상)</label>
+      <input id="pw" type="password" autocomplete="current-password" minlength="8" required>
+      <div class="row" style="margin-top:14px">
+        <button class="primary" type="submit" id="loginBtn">로그인</button>
+        <button class="ghost" type="button" id="signupBtn">처음이면 가입</button>
+      </div>
+    </form>
+    <div id="amsg"></div>
+  </div>
+
+  <!-- 회원 목록 -->
+  <div id="listView" class="hidden">
+    <div class="head">
+      <h1>회원 폴더</h1>
+      <button class="ghost sm" id="logoutBtn">로그아웃</button>
+    </div>
+    <div class="card">
+      <form id="addForm" class="row">
+        <input id="newName" type="text" maxlength="40" placeholder="새 회원 이름" autocomplete="off" required>
+        <button class="primary" type="submit" style="flex:0 0 92px">추가</button>
+      </form>
+      <div id="msg"></div>
+    </div>
+    <div id="folders"></div>
+  </div>
+
+  <!-- 회원 폴더 안 -->
+  <div id="detailView" class="hidden">
+    <div class="head">
+      <button class="ghost sm" id="backBtn">← 회원 목록</button>
+      <h1 id="dName" style="flex:1;text-align:right"></h1>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <a class="btn primary" id="goPosture" href="./">자세 측정하기</a>
+        <a class="btn ghost" id="goProgram" href="program.html">운동 프로그램 작성</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>기본 정보</h2>
+      <form id="profForm">
+        <label class="f" for="pName" style="margin-top:0">이름</label>
+        <input id="pName" type="text" maxlength="40" required>
+        <div class="two">
+          <div><label class="f" for="pBirth">출생년도</label><input id="pBirth" type="number" inputmode="numeric" min="1900" max="2100" placeholder="예: 1990"></div>
+          <div><label class="f" for="pGender">성별</label><select id="pGender"><option value="">선택 안 함</option><option>여</option><option>남</option></select></div>
+        </div>
+        <label class="f" for="pGoal">운동 목적</label>
+        <input id="pGoal" type="text" maxlength="100" placeholder="예: 체지방 감량, 자세 교정">
+        <div class="two">
+          <div><label class="f" for="pLesson">수업 목표</label><select id="pLesson"></select></div>
+          <div><label class="f" for="pSelf">개인운동 목표</label><select id="pSelf"></select></div>
+        </div>
+        <label class="f" for="pKcal">일일 권장 섭취 칼로리 (kcal)</label>
+        <input id="pKcal" type="number" inputmode="numeric" min="0" max="10000" placeholder="예: 1800">
+        <label class="f" for="pNotes">특이 사항</label>
+        <textarea id="pNotes" maxlength="1000" placeholder="부상 이력, 주의할 동작 등"></textarea>
+        <button class="primary" type="submit" style="width:100%;margin-top:14px">기본 정보 저장</button>
+      </form>
+      <div id="pmsg"></div>
+    </div>
+
+    <div class="card">
+      <h2>자세 측정 기록</h2>
+      <div id="postureList"></div>
+    </div>
+
+    <div class="card">
+      <h2>운동 프로그램</h2>
+      <div id="programList"></div>
+    </div>
+
+    <button class="danger" id="delMember" style="width:100%">이 회원 폴더 삭제</button>
+  </div>
+</div>
+
+<script src="vendor/supabase.js"></script>
+<script src="app.js"></script>
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var cur = null;                       // 열려 있는 회원
+  var MUSCLE = {glute:"둔근",quad:"대퇴사두",ham:"햄스트링",adductor:"내전근",calf:"비복근",legs_etc:"하체 기타",trap:"승모근",lat:"광배근",
+    erector:"척추기립근",back_etc:"능형근·대원근",pec:"대흉근",delt_f:"전면 삼각근",delt_m:"측면 삼각근",delt_r:"후면 삼각근",cuff:"회전근개",
+    biceps:"이두",triceps:"삼두",forearm:"전완근",abs:"복직근",oblique:"복사근",etc:"기타"};
+
+  function show(v){ ["authView","listView","detailView"].forEach(function(id){ $(id).classList.toggle("hidden", id !== v); }); window.scrollTo(0, 0); }
+  function say(el, text, kind){ el.textContent = text || ""; el.className = kind === "err" ? "err" : kind === "ok" ? "okc" : ""; }
+  function el(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function korErr(e){
+    var m = (e && e.message) || "";
+    if (/Invalid login credentials/i.test(m)) return "이메일이나 비밀번호가 맞지 않아요.";
+    if (/Email not confirmed/i.test(m)) return "가입 확인 메일의 링크를 먼저 눌러주세요.";
+    if (/already registered|already been registered/i.test(m)) return "이미 가입된 이메일이에요. 로그인해 주세요.";
+    if (/Password should be/i.test(m)) return "비밀번호는 8자 이상으로 해주세요.";
+    if (/rate limit|too many/i.test(m)) return "요청이 너무 잦아요. 잠시 뒤에 다시 시도해 주세요.";
+    if (/Failed to fetch|NetworkError/i.test(m)) return "서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.";
+    return m || "문제가 생겼어요. 다시 시도해 주세요.";
+  }
+  ["pLesson","pSelf"].forEach(function(id){
+    var s = $(id); [["","선택 안 함"],[1,"주 1회"],[2,"주 2회"],[3,"주 3회"],[4,"주 4회"],[5,"주 5회"],[6,"주 6회"],[7,"주 7회"]].forEach(function(o){
+      var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; s.appendChild(op); });
+  });
+
+  // ---------- 로그인 ----------
+  $("authForm").addEventListener("submit", function(e){
+    e.preventDefault(); say($("amsg"), "로그인하는 중…");
+    App.signIn($("email").value.trim(), $("pw").value).then(function(){ say($("amsg"), ""); openList(); },
+      function(err){ say($("amsg"), korErr(err), "err"); });
+  });
+  $("signupBtn").addEventListener("click", function(){
+    var f = $("authForm"); if (!f.reportValidity()) return;
+    say($("amsg"), "가입하는 중…");
+    App.signUp($("email").value.trim(), $("pw").value).then(function(d){
+      if (d && d.session){ say($("amsg"), ""); openList(); }
+      else say($("amsg"), "확인 메일을 보냈어요. 메일의 링크를 누른 뒤 여기서 로그인해 주세요.", "ok");
+    }, function(err){ say($("amsg"), korErr(err), "err"); });
+  });
+  $("logoutBtn").addEventListener("click", function(){ App.signOut().then(function(){ show("authView"); }, function(){ show("authView"); }); });
+
+  // ---------- 회원 목록 ----------
+  function openList(){
+    cur = null; show("listView");
+    var box = $("folders"); box.textContent = ""; box.appendChild(el("div", "muted", "불러오는 중…"));
+    App.listMembers().then(function(list){
+      box.textContent = "";
+      if (!list.length){ box.appendChild(el("div", "muted", "아직 회원이 없어요. 위에서 이름을 적고 추가해 보세요.")); return; }
+      list.forEach(function(m){
+        var b = el("button", "folder"); b.type = "button";
+        b.insertAdjacentHTML("beforeend", '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h3.6c.7 0 1.3.3 1.8.8L12.5 6.5h6A2.5 2.5 0 0 1 21 9v8.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>');
+        var t = el("span"); t.appendChild(el("b", null, m.name)); t.appendChild(el("small", null, m.goal || "운동 목적 미입력"));
+        b.appendChild(t); b.appendChild(el("span", "go", "›"));
+        b.addEventListener("click", function(){ openMember(m.id); });
+        box.appendChild(b);
+      });
+    }, function(err){ box.textContent = ""; box.appendChild(el("div", "muted err", korErr(err))); });
+  }
+  $("addForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var name = $("newName").value.trim(); if (!name) return;
+    say($("msg"), "추가하는 중…");
+    App.addMember(name).then(function(m){ $("newName").value = ""; say($("msg"), ""); openMember(m.id); },
+      function(err){ say($("msg"), korErr(err), "err"); });
+  });
+
+  // ---------- 회원 폴더 ----------
+  function openMember(id){
+    App.getMember(id).then(function(m){
+      cur = m; App.setCurrent(m); show("detailView");
+      $("dName").textContent = m.name;
+      $("pName").value = m.name || ""; $("pBirth").value = m.birth_year || ""; $("pGender").value = m.gender || "";
+      $("pGoal").value = m.goal || ""; $("pLesson").value = m.lesson_per_week || ""; $("pSelf").value = m.self_per_week || "";
+      $("pKcal").value = m.daily_kcal || ""; $("pNotes").value = m.notes || "";
+      say($("pmsg"), ""); armDelete(false);
+      loadPosture(); loadPrograms();
+    }, function(err){ openList(); });
+  }
+  $("backBtn").addEventListener("click", openList);
+  $("profForm").addEventListener("submit", function(e){
+    e.preventDefault(); if (!cur) return;
+    var num = function(id){ var v = $(id).value.trim(); return v === "" ? null : parseInt(v, 10); };
+    var f = {name:$("pName").value.trim(), birth_year:num("pBirth"), gender:$("pGender").value || null, goal:$("pGoal").value.trim() || null,
+             lesson_per_week:num("pLesson"), self_per_week:num("pSelf"), daily_kcal:num("pKcal"), notes:$("pNotes").value.trim() || null};
+    if (!f.name) return;
+    say($("pmsg"), "저장하는 중…");
+    App.updateMember(cur.id, f).then(function(){
+      cur.name = f.name; App.setCurrent(cur); $("dName").textContent = f.name; say($("pmsg"), "저장했어요.", "ok");
+    }, function(err){ say($("pmsg"), korErr(err), "err"); });
+  });
+
+  function delBtn(onYes){
+    var b = el("button", "danger sm", "삭제"); b.type = "button"; var armed = false, t = null;
+    b.addEventListener("click", function(){
+      if (!armed){ armed = true; b.textContent = "한 번 더"; t = setTimeout(function(){ armed = false; b.textContent = "삭제"; }, 3000); return; }
+      clearTimeout(t); b.disabled = true; onYes();
+    });
+    return b;
+  }
+  function loadPosture(){
+    var box = $("postureList"); box.textContent = ""; box.appendChild(el("div", "muted", "불러오는 중…"));
+    var id = cur.id;
+    App.listPosture(id).then(function(rows){
+      if (!cur || cur.id !== id) return;
+      box.textContent = "";
+      if (!rows.length){ box.appendChild(el("div", "muted", "아직 측정 기록이 없어요.")); return; }
+      rows.forEach(function(r){
+        var it = el("div", "item"), main = el("div", "main"), m = r.metrics || {}, s = r.scores || {}, parts = [];
+        if (typeof m.shoulder === "number") parts.push("정면 " + (s.front != null ? s.front + "점 · " : "") + "어깨 " + m.shoulder.toFixed(1) + "° · 골반 " + m.pelvis.toFixed(1) + "°");
+        [["left","좌측"],["right","우측"]].forEach(function(v){
+          if (typeof m[v[0] + "_head"] === "number") parts.push(v[1] + " " + (s[v[0]] != null ? s[v[0]] + "점 · " : "") + "거북목 " + m[v[0] + "_head"].toFixed(1) + "°");
+        });
+        main.appendChild(el("div", "t", App.fmtDate(r.measured_at)));
+        main.appendChild(el("div", "d", parts.join(" / ") || "수치 없음"));
+        it.appendChild(main);
+        it.appendChild(delBtn(function(){ App.deletePosture(r.id).then(loadPosture, loadPosture); }));
+        box.appendChild(it);
+      });
+    }, function(err){ box.textContent = ""; box.appendChild(el("div", "muted err", korErr(err))); });
+  }
+  function loadPrograms(){
+    var box = $("programList"); box.textContent = ""; box.appendChild(el("div", "muted", "불러오는 중…"));
+    var id = cur.id;
+    App.listPrograms(id).then(function(rows){
+      if (!cur || cur.id !== id) return;
+      box.textContent = "";
+      if (!rows.length){ box.appendChild(el("div", "muted", "아직 저장한 프로그램이 없어요.")); return; }
+      rows.forEach(function(r){
+        var it = el("div", "item"), main = el("div", "main"), d = r.data || {}, sel = d.sel || [], n = 0;
+        sel.forEach(function(k){ ((d.ex || {})[k] || []).forEach(function(x){ if ((x.name || "").trim()) n++; }); });
+        main.appendChild(el("div", "t", String(r.workout_date).replace(/-/g, ".")));
+        main.appendChild(el("div", "d", (sel.map(function(k){ return MUSCLE[k] || k; }).join(", ") || "부위 없음") + " · 운동 " + n + "개"));
+        var open = el("a", "btn ghost sm", "열기"); open.href = "program.html?id=" + encodeURIComponent(r.id);
+        it.appendChild(main); it.appendChild(open);
+        it.appendChild(delBtn(function(){ App.deleteProgram(r.id).then(loadPrograms, loadPrograms); }));
+        box.appendChild(it);
+      });
+    }, function(err){ box.textContent = ""; box.appendChild(el("div", "muted err", korErr(err))); });
+  }
+  var delArmed = false;
+  function armDelete(on){ delArmed = on; $("delMember").textContent = on ? "정말 삭제할까요? 기록도 모두 지워집니다. 한 번 더 누르면 삭제" : "이 회원 폴더 삭제"; }
+  $("delMember").addEventListener("click", function(){
+    if (!cur) return;
+    if (!delArmed){ armDelete(true); setTimeout(function(){ armDelete(false); }, 4000); return; }
+    App.deleteMember(cur.id).then(function(){ App.setCurrent(null); openList(); }, function(err){ armDelete(false); say($("pmsg"), korErr(err), "err"); });
+  });
+
+  // ---------- 시작 ----------
+  if (!App.ready){ show("authView"); say($("amsg"), "서버에 연결할 수 없어요. 새로고침해 주세요.", "err"); return; }
+  App.session().then(function(s){
+    if (!s){ show("authView"); return; }
+    var want = /[?&]m=([^&]+)/.exec(location.search);
+    if (want) openMember(decodeURIComponent(want[1])); else openList();
+  });
+})();
+</script>
+</body>
+</html>

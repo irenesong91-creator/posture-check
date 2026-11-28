@@ -28,7 +28,11 @@
   h1{font-size:19px;margin:0 0 14px;letter-spacing:-.02em}
   label.f{display:block;font-size:12.5px;color:var(--muted);font-weight:600;margin:14px 0 6px}
   label.f:first-of-type{margin-top:0}
-  input,textarea{font:inherit;width:100%;background:#0f1215;color:var(--text);border:1px solid var(--line);
+  .hidden{display:none!important}
+  .savebar{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
+  .savebar .primary{width:auto}
+  .savebar button{min-height:50px;font-size:15px}
+  input,textarea,select{font:inherit;width:100%;background:#0f1215;color:var(--text);border:1px solid var(--line);
     border-radius:10px;padding:11px 12px;font-size:15px;min-height:44px}
   textarea{min-height:110px;resize:vertical;line-height:1.5}
   input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
@@ -78,6 +82,7 @@
 <body>
 <div class="wrap">
   <nav>
+    <a href="members.html">회원</a>
     <a href="./">자세 측정</a>
     <a href="program.html" class="on">운동 프로그램</a>
   </nav>
@@ -97,7 +102,7 @@
     <div class="card">
       <h1>오늘의 운동 프로그램</h1>
       <div class="two">
-        <div><label class="f" for="member">회원</label><input id="member" type="text" maxlength="20" placeholder="이름" autocomplete="off"></div>
+        <div><label class="f" for="member">회원</label><input id="member" type="text" maxlength="20" placeholder="이름" autocomplete="off"><select id="memberSel" class="hidden" aria-label="회원"></select></div>
         <div><label class="f" for="date">날짜</label><input id="date" type="date"></div>
       </div>
 
@@ -111,12 +116,18 @@
       <label class="f" for="feedback">피드백</label>
       <textarea id="feedback" placeholder="오늘 수업에서 좋았던 점, 다음 수업까지 신경 쓸 점"></textarea>
 
-      <button class="primary" id="saveBtn" style="margin-top:16px">JPG로 저장</button>
+      <div class="savebar">
+        <button class="primary" id="cloudBtn">회원 폴더에 저장</button>
+        <button class="ghost" id="saveBtn">JPG로 저장</button>
+      </div>
+      <button class="ghost" id="newBtn" style="width:100%;margin-top:8px;color:var(--muted)">새 프로그램 작성</button>
       <div id="msg"></div>
     </div>
   </div>
 </div>
 
+<script src="vendor/supabase.js"></script>
+<script src="app.js"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <script type="module">
 import * as THREE from "three";
@@ -145,7 +156,7 @@ const muscleOf = k => k === "etc" ? ETC : MUSCLES.find(m => m.key === k);
 const colorOf = k => { const m = muscleOf(k); return m && m.part ? partOf(m.part).color : "#8b94a1"; };
 const $ = id => document.getElementById(id);
 const blank = () => ({name:"", kg:"", reps:"", sets:""});
-const state = {member:"", date:"", sel:[], ex:{}, feedback:"", active:null};
+const state = {member:"", date:"", sel:[], ex:{}, feedback:"", active:null, id:null, memberId:null};
 const KEY = "program-draft-v2";
 let openPart = null;
 
@@ -386,6 +397,61 @@ $("addBtn").addEventListener("click", () => {
   $(id).value = state[k] || ""; $(id).addEventListener("input", () => { state[k] = $(id).value; save(); });
 });
 render();
+
+// ---------- 회원 폴더(서버) ----------
+const App = window.App, memberSel = $("memberSel"), names = {};
+const note = (t, c) => { const m = $("msg"); m.textContent = t; m.style.color = c || ""; };
+function syncInputs(){ $("member").value = state.member || ""; $("date").value = state.date || ""; $("feedback").value = state.feedback || ""; memberSel.value = state.memberId || ""; }
+function resetProgram(keepMember){
+  state.sel = []; state.ex = {}; state.feedback = ""; state.active = null; state.id = null; state.date = today();
+  if (!keepMember){ state.memberId = null; state.member = ""; }
+  openPart = null; syncInputs(); render(); save();
+}
+$("newBtn").addEventListener("click", () => { resetProgram(true); note("새 프로그램을 시작했어요."); window.scrollTo(0, 0); });
+memberSel.addEventListener("change", () => {
+  const id = memberSel.value;
+  state.memberId = id || null; state.member = id ? names[id] : ""; $("member").value = state.member;
+  state.id = null;                       // 다른 회원으로 바꾸면 새 기록으로 저장한다
+  if (App) App.setCurrent(id ? {id, name:names[id]} : null); save();
+});
+$("cloudBtn").addEventListener("click", async () => {
+  const b = $("cloudBtn");
+  if (!App || !App.ready || !(await App.session())){ note("회원 폴더에 저장하려면 「회원」 탭에서 먼저 로그인해 주세요.", "#f5b84a"); return; }
+  if (!state.memberId){ memberSel.focus(); note("저장할 회원을 먼저 골라주세요.", "#f5b84a"); return; }
+  const ex = {}; state.sel.forEach(k => { ex[k] = (state.ex[k] || []).filter(r => (r.name || "").trim()); });
+  b.disabled = true; note("저장하는 중…");
+  try{
+    const r = await App.saveProgram(state.id, state.memberId, state.date || today(), {sel: state.sel, ex, feedback: state.feedback});
+    state.id = r.id; save(); note((names[state.memberId] || "") + " 회원 폴더에 저장했어요.", "#5ad28c");
+  }catch(e){ note("저장하지 못했어요. " + ((e && e.message) || ""), "#f2675a"); }
+  b.disabled = false;
+});
+(async function initServer(){
+  if (!App || !App.ready) return;
+  let list = null;
+  try{ list = await App.fillMemberSelect(memberSel); }catch(_){ return; }
+  if (!list) return;                                   // 로그인 전: 이름을 직접 적는 칸을 그대로 쓴다
+  list.forEach(m => { names[m.id] = m.name; });
+  $("member").classList.add("hidden"); memberSel.classList.remove("hidden");
+  const want = /[?&]id=([^&]+)/.exec(location.search);
+  if (want){
+    try{
+      const p = await App.getProgram(decodeURIComponent(want[1])), d = p.data || {};
+      state.id = p.id; state.memberId = p.member_id; state.member = names[p.member_id] || ""; state.date = p.workout_date;
+      state.sel = (d.sel || []).filter(k => muscleOf(k)); state.ex = d.ex || {}; state.feedback = d.feedback || ""; state.active = null;
+      state.sel.forEach(k => { if (!state.ex[k] || !state.ex[k].length) state.ex[k] = [blank()]; });
+      syncInputs(); render(); save(); note("저장된 프로그램을 불러왔어요. 고친 뒤 다시 저장하면 덮어씁니다.");
+      return;
+    }catch(_){ note("프로그램을 불러오지 못했어요.", "#f2675a"); }
+  }
+  const cur = App.current();
+  if (cur && names[cur.id] && cur.id !== state.memberId){
+    if (state.id) resetProgram(true);                  // 다른 회원의 저장본이 열려 있었다면 새로 시작
+    state.memberId = cur.id; state.member = names[cur.id]; save();
+  }
+  if (state.memberId && !names[state.memberId]){ state.memberId = null; state.id = null; }
+  syncInputs();
+})();
 
 // ---------- JPG 저장 ----------
 function snapshot(angle, w, h){
