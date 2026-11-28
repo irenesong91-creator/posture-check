@@ -113,11 +113,18 @@
     </div>
 
     <div class="card">
-      <h2>식단 · 주간 목표 · 회원 계정</h2>
+      <h2>회원 화면 · 회원 계정</h2>
+      <div class="muted" style="margin-top:4px">회원 앱에 있는 식단, 수업 기록, 개인운동 인증, 인바디, 주간 목표를 그대로 보고 대신 입력할 수 있어요.</div>
       <div class="muted" id="linkState"></div>
       <div class="row" style="margin-top:10px">
-        <a class="btn primary" id="goDiet" href="diet.html">식단 · 목표 보기</a>
-        <a class="btn ghost" id="goInbody" href="diet.html">인바디 대신 입력</a>
+        <a class="btn primary" id="goDiet" href="diet.html">식단 · 목표</a>
+        <a class="btn ghost" id="goClass" href="diet.html">수업 기록</a>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <a class="btn ghost" id="goSelf" href="diet.html">개인운동 인증</a>
+        <a class="btn ghost" id="goInbody" href="diet.html">인바디</a>
+      </div>
+      <div class="row" style="margin-top:8px">
         <button class="ghost" id="inviteBtn" type="button">초대 링크 만들기</button>
       </div>
       <div id="inviteBox" class="hidden" style="margin-top:10px">
@@ -272,6 +279,8 @@
                                         : "아직 회원 계정이 연결되지 않았어요. 초대 링크를 보내 연결해 주세요.";
     $("goDiet").href = "diet.html?m=" + encodeURIComponent(cur.id);
     $("goInbody").href = "diet.html?m=" + encodeURIComponent(cur.id) + "&tab=inbody";
+    $("goClass").href = "diet.html?m=" + encodeURIComponent(cur.id) + "&tab=class";
+    $("goSelf").href = "diet.html?m=" + encodeURIComponent(cur.id) + "&tab=self";
     $("inviteBtn").classList.toggle("hidden", linked); $("unlinkBtn").classList.toggle("hidden", !linked);
     $("inviteBox").classList.add("hidden"); $("imsg").textContent = ""; $("unlinkBtn").textContent = "회원 계정 연결 끊기";
   }
