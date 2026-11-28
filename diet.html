@@ -390,8 +390,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11290043"></script>
-<script src="foods.js?v=11290043"></script>
+<script src="app.js?v=11290048"></script>
+<script src="foods.js?v=11290048"></script>
 <script>
 (function(){
   "use strict";
@@ -722,11 +722,17 @@
     var box = $("classPane"); box.textContent = ""; box.appendChild(el("div", "card muted", "불러오는 중…"));
     App.listPrograms(member.id).then(function(rows){
       box.textContent = "";
-      if (!rows.length){ box.appendChild(el("div", "card muted", "아직 수업 기록이 없어요. 트레이너가 수업 내용을 저장하면 여기에 나타납니다.")); return; }
+      if (mode === "trainer"){                       // 트레이너는 여기서 바로 수업 기록을 쓰러 간다
+        App.setCurrent(member);
+        var w = el("a", "btn primary", "+ 오늘 수업 기록 작성"); w.href = "program.html?new=1"; w.style.cssText = "display:flex;width:100%;margin-bottom:12px"; box.appendChild(w);
+      }
+      if (!rows.length){ box.appendChild(el("div", "card muted", mode === "trainer" ? "아직 수업 기록이 없어요. 위 버튼으로 오늘 수업을 기록하면 회원 앱에도 바로 보입니다." : "아직 수업 기록이 없어요. 트레이너가 수업 내용을 저장하면 여기에 나타납니다.")); return; }
       rows.forEach(function(r){
         var d = r.data || {}, sel = (d.sel || []).filter(function(k){ return MUS[k]; }), card = el("div", "card");
         var p = String(r.workout_date).split("-"), dt = new Date(+p[0], +p[1]-1, +p[2]);
-        var head = el("div", "cls-date"); head.appendChild(el("b", null, p.join(".") + " (" + WD[dt.getDay()] + ")")); card.appendChild(head);
+        var head = el("div", "cls-date"); head.appendChild(el("b", null, p.join(".") + " (" + WD[dt.getDay()] + ")"));
+        if (mode === "trainer"){ var ed = el("a", "btn ghost sm", "수정"); ed.href = "program.html?id=" + encodeURIComponent(r.id); ed.style.marginLeft = "auto"; head.appendChild(ed); }
+        card.appendChild(head);
         var parts = []; sel.forEach(function(k){ var n = MUS[k][1]; if (n && parts.indexOf(n) < 0) parts.push(n); });
         if (parts.length){ var tags = el("div", "tags"); parts.forEach(function(n){ var t = el("span", null, n); t.style.setProperty("--c", PCOL[n]); tags.appendChild(t); }); card.appendChild(tags); }
         var any = false;

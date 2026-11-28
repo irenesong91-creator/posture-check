@@ -135,7 +135,7 @@
 </div>
 
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=11290043"></script>
+<script src="app.js?v=11290048"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <script type="module">
 import * as THREE from "three";
@@ -453,6 +453,7 @@ $("cloudBtn").addEventListener("click", async () => {
     }catch(_){ note("프로그램을 불러오지 못했어요.", "#f2675a"); }
   }
   const cur = App.current();
+  if (/[?&]new=1/.test(location.search) && state.id){ resetProgram(true); history.replaceState(null, "", location.pathname); }   // 저장해 둔 지난 기록 위에 덮어쓰지 않도록 새로 시작
   if (cur && names[cur.id] && cur.id !== state.memberId){
     if (state.id) resetProgram(true);                  // 다른 회원의 저장본이 열려 있었다면 새로 시작
     state.memberId = cur.id; state.member = names[cur.id]; save();
