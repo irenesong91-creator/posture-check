@@ -20,7 +20,6 @@
   @media (max-width:640px){ .split{grid-template-columns:1fr} }
   .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
   .left{position:sticky;top:12px;padding:10px}
-  @media (max-width:640px){ .left{position:static} }
   #stage{position:relative;width:100%;height:min(66vh,620px);min-height:340px;border-radius:10px;overflow:hidden;
     background:radial-gradient(ellipse at 50% 35%,#1f242c 0%,#111418 75%);touch-action:none;cursor:grab}
   #stage canvas{display:block;width:100%;height:100%}
@@ -55,6 +54,24 @@
   .exbar{display:flex;align-items:flex-end;justify-content:space-between;margin:14px 0 6px}
   .exbar label.f{margin:0}
   .add{background:var(--accent);color:#11140a;min-height:36px;padding:6px 14px;font-size:13.5px;border-radius:99px}
+  .sec{border:1px solid var(--line);border-radius:12px;padding:10px 10px 6px;margin-bottom:8px;scroll-margin-top:16px;transition:border-color .2s,box-shadow .2s}
+  .sec.active{border-color:var(--c);box-shadow:0 0 0 1px var(--c) inset}
+  .sec-h{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .sec-h i{width:11px;height:11px;border-radius:50%;background:var(--c);flex:none}
+  .sec-h b{font-size:15px}
+  .sec-h small{color:var(--muted);font-size:12px}
+  .sec-h .sp{flex:1}
+  .sec-h button{min-height:34px;padding:4px 12px;font-size:13px;border-radius:99px;background:transparent;color:var(--text);border:1px solid var(--line)}
+  .sec-h button.x{padding:4px 10px;color:var(--muted)}
+  .empty{border:1px dashed var(--line);border-radius:12px;padding:18px 14px;color:var(--muted);font-size:13.5px;line-height:1.55;text-align:center;margin-bottom:8px}
+  .sub{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .sub .chip{min-height:34px;padding:5px 12px;font-size:13px}
+  @media (max-width:640px){
+    .left{position:sticky;top:0;z-index:5}
+    #stage{height:38vh;min-height:230px}
+    .left .hint:last-child{display:none}
+    .sec{scroll-margin-top:calc(38vh + 96px)}
+  }
   #msg{font-size:13px;color:var(--muted);margin-top:10px;min-height:18px;text-align:center}
 </style>
 </head>
@@ -67,13 +84,13 @@
 
   <div class="split">
     <div class="card left">
-      <div id="stage" aria-label="운동 부위가 표시되는 3D 인체 모델"></div>
+      <div id="stage" aria-label="근육을 눌러 선택하는 3D 인체 모델"></div>
       <div class="views">
         <button class="ghost sm" data-view="0">앞</button>
         <button class="ghost sm" data-view="1.5708">옆</button>
         <button class="ghost sm" data-view="3.1416">뒤</button>
       </div>
-      <div class="hint">근육을 누르면 그 부위가 선택돼요 · 끌면 회전</div>
+      <div class="hint">근육을 누르면 그 근육의 운동 칸이 열려요 · 끌면 회전</div>
       <div class="hint" style="font-size:10.5px;opacity:.7">3D 모델: Z-Anatomy (CC BY-SA 4.0) · BodyParts3D (CC BY-SA 2.1 JP)</div>
     </div>
 
@@ -86,10 +103,10 @@
 
       <label class="f">운동 부위</label>
       <div class="chips" id="chips"></div>
+      <div class="sub" id="sub"></div>
 
       <div class="exbar"><label class="f">진행한 운동</label><button class="add" id="addBtn" type="button">+ 추가</button></div>
-      <div class="ex-head"><span>이름</span><span>무게(kg)</span><span>횟수</span><span>세트</span><span></span></div>
-      <div id="rows"></div>
+      <div id="secs"></div>
 
       <label class="f" for="feedback">피드백</label>
       <textarea id="feedback" placeholder="오늘 수업에서 좋았던 점, 다음 수업까지 신경 쓸 점"></textarea>
@@ -107,16 +124,30 @@ import { GLTFLoader } from "./vendor/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "./vendor/jsm/libs/meshopt_decoder.module.js";
 
 const PARTS = [
-  {key:"legs",     name:"하체", color:"#4f8df7"},
-  {key:"back",     name:"등",   color:"#34c38f"},
-  {key:"chest",    name:"가슴", color:"#f2675a"},
-  {key:"shoulder", name:"어깨", color:"#f5a742"},
-  {key:"arms",     name:"팔",   color:"#b07cf7"},
-  {key:"core",     name:"복근", color:"#f2d94a"}
+  {key:"legs",     name:"하체", color:"#4f8df7", view:.5},
+  {key:"back",     name:"등",   color:"#34c38f", view:Math.PI - .35},
+  {key:"chest",    name:"가슴", color:"#f2675a", view:.35},
+  {key:"shoulder", name:"어깨", color:"#f5a742", view:.6},
+  {key:"arms",     name:"팔",   color:"#b07cf7", view:.5},
+  {key:"core",     name:"복근", color:"#f2d94a", view:.3}
 ];
+const MUSCLES = [
+  ["glute","둔근","legs"], ["quad","대퇴사두","legs"], ["ham","햄스트링","legs"], ["adductor","내전근","legs"], ["calf","비복근","legs"], ["legs_etc","하체 기타","legs"],
+  ["trap","승모근","back"], ["lat","광배근","back"], ["erector","척추기립근","back"], ["back_etc","능형근·대원근","back"],
+  ["pec","대흉근","chest"],
+  ["delt_f","전면 삼각근","shoulder"], ["delt_m","측면 삼각근","shoulder"], ["delt_r","후면 삼각근","shoulder"], ["cuff","회전근개","shoulder"],
+  ["biceps","이두","arms"], ["triceps","삼두","arms"], ["forearm","전완근","arms"],
+  ["abs","복직근","core"], ["oblique","복사근","core"]
+].map(m => ({key:m[0], name:m[1], part:m[2]}));
+const ETC = {key:"etc", name:"기타", part:null};
+const partOf = k => PARTS.find(p => p.key === k);
+const muscleOf = k => k === "etc" ? ETC : MUSCLES.find(m => m.key === k);
+const colorOf = k => { const m = muscleOf(k); return m && m.part ? partOf(m.part).color : "#8b94a1"; };
 const $ = id => document.getElementById(id);
-const state = {member:"", date:"", parts:[], rows:[{name:"",kg:"",reps:"",sets:""}], feedback:""};
-const KEY = "program-draft-v1";
+const blank = () => ({name:"", kg:"", reps:"", sets:""});
+const state = {member:"", date:"", sel:[], ex:{}, feedback:"", active:null};
+const KEY = "program-draft-v2";
+let openPart = null;
 
 // ---------- 3D 인체 ----------
 const stage = $("stage");
@@ -127,15 +158,16 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 50);
 camera.position.set(0, 0.98, 4.5); camera.lookAt(0, 0.9, 0);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x3a4050, 1.5));
-const key = new THREE.DirectionalLight(0xffffff, 1.9); key.position.set(1.4, 2.6, 3); scene.add(key);
+const keyL = new THREE.DirectionalLight(0xffffff, 1.9); keyL.position.set(1.4, 2.6, 3); scene.add(keyL);
 const rim = new THREE.DirectionalLight(0xbfd0ff, 0.8); rim.position.set(-2, 1.5, -3); scene.add(rim);
 
 const body = new THREE.Group(); scene.add(body);
 const mannequin = new THREE.Group(); body.add(mannequin);
 const BASE = new THREE.MeshStandardMaterial({color:0xcdd2d9, roughness:.75, metalness:0});
 const IDLE = new THREE.Color(0x9c8a88);
-const muscleMat = {};
-PARTS.forEach(p => { muscleMat[p.key] = new THREE.MeshStandardMaterial({color:IDLE.clone(), roughness:.55, metalness:0}); });
+const mk = () => new THREE.MeshStandardMaterial({color:IDLE.clone(), roughness:.55, metalness:0});
+const muscleMat = {}; MUSCLES.forEach(m => { muscleMat[m.key] = mk(); });
+const partMat = {};   PARTS.forEach(p => { partMat[p.key] = mk(); });   // 마네킹(대체 모델)용
 const SPH = new THREE.SphereGeometry(1, 28, 20);
 function ell(parent, mat, x, y, z, sx, sy, sz, rz){
   const m = new THREE.Mesh(SPH, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz);
@@ -145,47 +177,31 @@ function limb(parent, mat, r1, r2, len, y){
   const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, len, 20), mat); m.position.y = y; parent.add(m);
   ell(parent, mat, 0, y + len/2, 0, r1, r1, r1); ell(parent, mat, 0, y - len/2, 0, r2, r2, r2); return m;
 }
-// 몸통·머리
 ell(mannequin, BASE, 0, 1.63, 0, .105, .125, .115);
 limb(mannequin, BASE, .05, .055, .1, 1.5);
 ell(mannequin, BASE, 0, 1.3, 0, .185, .2, .105);
 ell(mannequin, BASE, 0, 1.1, 0, .15, .17, .095);
 ell(mannequin, BASE, 0, .94, 0, .175, .11, .11);
-// 가슴
-[-1, 1].forEach(s => ell(mannequin, muscleMat.chest, s*.088, 1.345, .07, .092, .068, .05, s*-.12));
-// 복근
-[-1, 1].forEach(s => { [1.215, 1.14, 1.065, .99].forEach((y, i) => ell(mannequin, muscleMat.core, s*.04, y, .082 - i*.004, .036, .034, .022)); });
-[-1, 1].forEach(s => ell(mannequin, muscleMat.core, s*.125, 1.1, .035, .035, .12, .06, s*.12));
-// 등
-[-1, 1].forEach(s => ell(mannequin, muscleMat.back, s*.105, 1.24, -.062, .085, .16, .05, s*.2));
-ell(mannequin, muscleMat.back, 0, 1.43, -.06, .15, .085, .045);
-ell(mannequin, muscleMat.back, 0, 1.33, -.085, .06, .13, .03);
-[-1, 1].forEach(s => ell(mannequin, muscleMat.back, s*.045, 1.06, -.075, .036, .1, .03));
-// 팔 (어깨 포함)
+[-1, 1].forEach(s => ell(mannequin, partMat.chest, s*.088, 1.345, .07, .092, .068, .05, s*-.12));
+[-1, 1].forEach(s => { [1.215, 1.14, 1.065, .99].forEach((y, i) => ell(mannequin, partMat.core, s*.04, y, .082 - i*.004, .036, .034, .022)); });
+[-1, 1].forEach(s => ell(mannequin, partMat.back, s*.105, 1.24, -.062, .085, .16, .05, s*.2));
+ell(mannequin, partMat.back, 0, 1.43, -.06, .15, .085, .045);
 [-1, 1].forEach(s => {
   const arm = new THREE.Group(); arm.position.set(s*.225, 1.44, 0); arm.rotation.z = s*.13; mannequin.add(arm);
-  ell(arm, muscleMat.shoulder, s*.012, -.01, 0, .078, .088, .082);
+  ell(arm, partMat.shoulder, s*.012, -.01, 0, .078, .088, .082);
   limb(arm, BASE, .047, .04, .27, -.19);
-  ell(arm, muscleMat.arms, 0, -.2, .026, .04, .1, .04);
-  ell(arm, muscleMat.arms, 0, -.19, -.028, .042, .11, .04);
+  ell(arm, partMat.arms, 0, -.2, .026, .04, .1, .04); ell(arm, partMat.arms, 0, -.19, -.028, .042, .11, .04);
   const fore = new THREE.Group(); fore.position.set(0, -.335, 0); fore.rotation.x = -.12; arm.add(fore);
-  limb(fore, BASE, .037, .028, .24, -.13);
-  ell(fore, muscleMat.arms, 0, -.085, .004, .041, .085, .038);
-  ell(fore, BASE, 0, -.3, .005, .032, .058, .02);
+  limb(fore, BASE, .037, .028, .24, -.13); ell(fore, partMat.arms, 0, -.085, .004, .041, .085, .038);
 });
-// 다리
 [-1, 1].forEach(s => {
   const leg = new THREE.Group(); leg.position.set(s*.095, .9, 0); leg.rotation.z = s*.03; mannequin.add(leg);
   limb(leg, BASE, .078, .054, .4, -.22);
-  ell(leg, muscleMat.legs, 0, .0, -.062, .088, .085, .07);          // 둔근
-  ell(leg, muscleMat.legs, s*.006, -.21, .034, .07, .19, .062);      // 대퇴사두
-  ell(leg, muscleMat.legs, 0, -.22, -.04, .064, .18, .052);          // 햄스트링
-  ell(leg, muscleMat.legs, s*-.045, -.16, 0, .035, .14, .05);        // 내전근
-  limb(leg, BASE, .05, .034, .38, -.65);
-  ell(leg, muscleMat.legs, 0, -.57, -.03, .05, .13, .048);           // 종아리
+  ell(leg, partMat.legs, 0, .0, -.062, .088, .085, .07); ell(leg, partMat.legs, s*.006, -.21, .034, .07, .19, .062);
+  ell(leg, partMat.legs, 0, -.22, -.04, .064, .18, .052);
+  limb(leg, BASE, .05, .034, .38, -.65); ell(leg, partMat.legs, 0, -.57, -.03, .05, .13, .048);
   ell(leg, BASE, 0, -.875, .045, .042, .028, .095);
 });
-
 // 해부학 모델(Z-Anatomy)을 불러오면 마네킹과 교체한다. 실패하면 마네킹을 그대로 쓴다.
 const BONE = new THREE.MeshStandardMaterial({color:0xe9e3d6, roughness:.8, metalness:0});
 const OTHER = new THREE.MeshStandardMaterial({color:0x9c8a88, roughness:.6, metalness:0});
@@ -202,7 +218,6 @@ let rotY = .45, rotX = 0, targetY = null;
 function resize(){
   const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
   renderer.setSize(w, h, false); camera.aspect = w / h;
-  // 세로로 좁은 화면에서도 전신이 들어오게 거리 조절
   const fit = 1.02 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   camera.position.z = Math.max(fit, fit * 0.62 / camera.aspect * 0.9);
   camera.updateProjectionMatrix();
@@ -218,27 +233,23 @@ function frame(){
   requestAnimationFrame(frame);
 }
 frame();
-let drag = null;
-let downAt = null;
+let drag = null, downAt = null;
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-function pickPart(e){
+function pick(e){
   const r = renderer.domElement.getBoundingClientRect();
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   body.updateMatrixWorld(true); ray.setFromCamera(ndc, camera);
   const hits = ray.intersectObject(body, true);
   if (!hits.length) return null;
-  const keyOf = m => PARTS.map(p => p.key).find(k => muscleMat[k] === m) || null;
-  // 맨 앞에 닿은 것이 뼈나 얇은 덮개 근육이면, 바로 뒤(3cm 이내)의 부위 근육을 고른다
+  // 맨 앞에 닿은 것이 뼈나 얇은 덮개 근육이면, 바로 뒤(3cm 이내)의 근육을 고른다
   for (const hit of hits){
     if (hit.distance - hits[0].distance > 0.03) break;
-    const k = keyOf(hit.object.material); if (k) return k;
+    const mat = hit.object.material;
+    const m = MUSCLES.find(x => muscleMat[x.key] === mat); if (m) return m.key;
+    const p = PARTS.find(x => partMat[x.key] === mat);
+    if (p){ const list = MUSCLES.filter(x => x.part === p.key); return (list.find(x => !state.sel.includes(x.key)) || list[0]).key; }
   }
   return null;
-}
-function togglePart(key, turn){
-  const i = state.parts.indexOf(key); if (i < 0) state.parts.push(key); else state.parts.splice(i, 1);
-  if (i < 0 && turn){ targetY = (key === "back") ? Math.PI - .35 : (key === "legs" ? .5 : .35); rotX = 0; }
-  renderChips(); paint(); save();
 }
 stage.addEventListener("pointerdown", e => { downAt = {x:e.clientX, y:e.clientY, t:performance.now()}; drag = {x:e.clientX, y:e.clientY}; targetY = null; stage.style.cursor = "grabbing"; try{ stage.setPointerCapture(e.pointerId); }catch(_){} });
 stage.addEventListener("pointermove", e => {
@@ -250,16 +261,21 @@ const end = () => { drag = null; stage.style.cursor = "grab"; };
 stage.addEventListener("pointerup", e => {
   const d = downAt; downAt = null; end();
   if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8 && performance.now() - d.t < 600){
-    const k = pickPart(e); if (k) togglePart(k, false);
+    const k = pick(e); if (k) openMuscle(k);
   }
 });
 stage.addEventListener("pointercancel", () => { downAt = null; end(); });
 document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => { targetY = parseFloat(b.dataset.view); rotX = 0; }));
 
 function paint(){
+  MUSCLES.forEach(m => {
+    const on = state.sel.includes(m.key), mat = muscleMat[m.key], c = partOf(m.part).color;
+    mat.color.set(on ? c : IDLE); mat.emissive.set(on ? c : 0x000000);
+    mat.emissiveIntensity = on ? (state.active === m.key ? .5 : .22) : 0;
+  });
   PARTS.forEach(p => {
-    const on = state.parts.includes(p.key), m = muscleMat[p.key];
-    m.color.set(on ? p.color : IDLE); m.emissive.set(on ? p.color : 0x000000); m.emissiveIntensity = on ? .28 : 0;
+    const on = MUSCLES.some(m => m.part === p.key && state.sel.includes(m.key)), mat = partMat[p.key];
+    mat.color.set(on ? p.color : IDLE); mat.emissive.set(on ? p.color : 0x000000); mat.emissiveIntensity = on ? .28 : 0;
   });
 }
 
@@ -268,48 +284,108 @@ function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(_
 function today(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
 try{
   const s = JSON.parse(localStorage.getItem(KEY));
-  if (s && Array.isArray(s.rows) && Array.isArray(s.parts)) Object.assign(state, s);
+  if (s && Array.isArray(s.sel) && s.ex && typeof s.ex === "object"){
+    Object.assign(state, s); state.sel = state.sel.filter(k => muscleOf(k));
+  }
 }catch(_){}
 if (!state.date) state.date = today();
-if (!state.rows.length) state.rows.push({name:"",kg:"",reps:"",sets:""});
 
+// 근육을 고르면 그 근육의 운동 칸을 연다. 이미 열려 있으면 그 칸으로 이동만 한다.
+function openMuscle(key, focus){
+  if (!state.sel.includes(key)) state.sel.push(key);
+  if (!state.ex[key] || !state.ex[key].length) state.ex[key] = [blank()];
+  state.active = key;
+  const m = muscleOf(key); if (m.part) openPart = m.part;
+  render(); save();
+  const el = document.querySelector('.sec[data-k="' + key + '"]');
+  if (el){
+    el.scrollIntoView({behavior:"smooth", block:"nearest"});
+    if (focus){ const i = el.querySelector(".ex:last-child input"); if (i) i.focus({preventScroll:true}); }
+  }
+}
+function closeMuscle(key){
+  state.sel = state.sel.filter(k => k !== key);        // 적어 둔 내용은 남겨 두어 다시 고르면 돌아온다
+  if (state.active === key) state.active = state.sel[state.sel.length - 1] || null;
+  render(); save();
+}
 function renderChips(){
   const box = $("chips"); box.textContent = "";
   PARTS.forEach(p => {
+    const on = MUSCLES.some(m => m.part === p.key && state.sel.includes(m.key));
     const b = document.createElement("button"); b.type = "button";
-    b.className = "chip" + (state.parts.includes(p.key) ? " on" : ""); b.style.setProperty("--c", p.color);
-    b.setAttribute("aria-pressed", state.parts.includes(p.key));
+    b.className = "chip" + (on ? " on" : ""); b.style.setProperty("--c", p.color);
+    b.setAttribute("aria-expanded", openPart === p.key);
     b.appendChild(document.createElement("i")); b.appendChild(document.createTextNode(p.name));
-    b.addEventListener("click", () => {
-      togglePart(p.key, true);
-    });
+    b.addEventListener("click", () => { openPart = openPart === p.key ? null : p.key; if (openPart){ targetY = p.view; rotX = 0; } renderChips(); });
     box.appendChild(b);
   });
-}
-function renderRows(){
-  const box = $("rows"); box.textContent = "";
-  state.rows.forEach((r, idx) => {
-    const row = document.createElement("div"); row.className = "ex";
-    [["name","text","예: 스쿼트",""],["kg","text","-","n"],["reps","text","-","n"],["sets","text","-","n"]].forEach(f => {
-      const i = document.createElement("input"); i.type = f[1]; i.placeholder = f[2]; i.value = r[f[0]] || ""; i.className = f[3];
-      i.maxLength = f[0] === "name" ? 30 : 8; if (f[0] !== "name") i.inputMode = "decimal";
-      i.setAttribute("aria-label", {name:"운동 이름",kg:"무게",reps:"횟수",sets:"세트 수"}[f[0]]);
-      i.addEventListener("input", () => { r[f[0]] = i.value; save(); });
-      row.appendChild(i);
-    });
-    const d = document.createElement("button"); d.type = "button"; d.className = "del"; d.textContent = "×"; d.setAttribute("aria-label", "이 운동 삭제");
-    d.addEventListener("click", () => { state.rows.splice(idx, 1); if (!state.rows.length) state.rows.push({name:"",kg:"",reps:"",sets:""}); renderRows(); save(); });
-    row.appendChild(d); box.appendChild(row);
+  const sub = $("sub"); sub.textContent = "";
+  if (!openPart) return;
+  const p = partOf(openPart);
+  MUSCLES.filter(m => m.part === openPart).forEach(m => {
+    const on = state.sel.includes(m.key);
+    const b = document.createElement("button"); b.type = "button";
+    b.className = "chip" + (on ? " on" : ""); b.style.setProperty("--c", p.color); b.setAttribute("aria-pressed", on);
+    b.textContent = m.name;
+    b.addEventListener("click", () => { on ? closeMuscle(m.key) : openMuscle(m.key); });
+    sub.appendChild(b);
   });
 }
+function renderSecs(){
+  const box = $("secs"); box.textContent = "";
+  if (!state.sel.length){
+    const e = document.createElement("div"); e.className = "empty";
+    e.textContent = "인체 모델에서 운동한 근육을 누르면, 그 근육의 운동을 적는 칸이 여기에 열립니다.";
+    box.appendChild(e); return;
+  }
+  state.sel.forEach(key => {
+    const m = muscleOf(key), rows = state.ex[key] || (state.ex[key] = [blank()]);
+    const sec = document.createElement("div"); sec.className = "sec" + (state.active === key ? " active" : "");
+    sec.dataset.k = key; sec.style.setProperty("--c", colorOf(key));
+    const h = document.createElement("div"); h.className = "sec-h";
+    h.appendChild(document.createElement("i"));
+    const b = document.createElement("b"); b.textContent = m.name; h.appendChild(b);
+    if (m.part){ const s = document.createElement("small"); s.textContent = partOf(m.part).name; h.appendChild(s); }
+    const sp = document.createElement("span"); sp.className = "sp"; h.appendChild(sp);
+    const add = document.createElement("button"); add.type = "button"; add.textContent = "+ 운동";
+    add.setAttribute("aria-label", m.name + " 운동 추가");
+    add.addEventListener("click", () => { rows.push(blank()); openMuscle(key, true); });
+    const x = document.createElement("button"); x.type = "button"; x.className = "x"; x.textContent = "×";
+    x.setAttribute("aria-label", m.name + " 칸 닫기");
+    x.addEventListener("click", () => closeMuscle(key));
+    h.appendChild(add); h.appendChild(x); sec.appendChild(h);
+    const head = document.createElement("div"); head.className = "ex-head";
+    ["이름", "무게(kg)", "횟수", "세트", ""].forEach(t => { const s = document.createElement("span"); s.textContent = t; head.appendChild(s); });
+    sec.appendChild(head);
+    rows.forEach((r, idx) => {
+      const row = document.createElement("div"); row.className = "ex";
+      [["name","예: 스쿼트",""],["kg","-","n"],["reps","-","n"],["sets","-","n"]].forEach(f => {
+        const i = document.createElement("input"); i.type = "text"; i.placeholder = f[1]; i.value = r[f[0]] || ""; i.className = f[2];
+        i.maxLength = f[0] === "name" ? 30 : 8; if (f[0] !== "name") i.inputMode = "decimal";
+        i.setAttribute("aria-label", m.name + " " + {name:"운동 이름",kg:"무게",reps:"횟수",sets:"세트 수"}[f[0]]);
+        i.addEventListener("input", () => { r[f[0]] = i.value; save(); });
+        i.addEventListener("focus", () => { if (state.active !== key){ state.active = key; paint();
+          document.querySelectorAll(".sec").forEach(s => s.classList.toggle("active", s.dataset.k === key)); } });
+        row.appendChild(i);
+      });
+      const d = document.createElement("button"); d.type = "button"; d.className = "del"; d.textContent = "×"; d.setAttribute("aria-label", "이 운동 삭제");
+      d.addEventListener("click", () => { rows.splice(idx, 1); if (!rows.length) rows.push(blank()); render(); save(); });
+      row.appendChild(d); sec.appendChild(row);
+    });
+    box.appendChild(sec);
+  });
+}
+function render(){ renderChips(); renderSecs(); paint(); }
+// 표 오른쪽 위 추가 버튼: 지금 보고 있는 근육 칸에 한 줄, 없으면 「기타」 칸을 만든다
 $("addBtn").addEventListener("click", () => {
-  state.rows.push({name:"",kg:"",reps:"",sets:""}); renderRows(); save();
-  const ins = $("rows").querySelectorAll(".ex:last-child input"); if (ins[0]) ins[0].focus();
+  const key = state.sel.includes(state.active) ? state.active : "etc";
+  if (state.sel.includes(key)) (state.ex[key] || (state.ex[key] = [])).push(blank());
+  openMuscle(key, true);
 });
 [["member","member"],["date","date"],["feedback","feedback"]].forEach(([id, k]) => {
   $(id).value = state[k] || ""; $(id).addEventListener("input", () => { state[k] = $(id).value; save(); });
 });
-renderChips(); renderRows(); paint();
+render();
 
 // ---------- JPG 저장 ----------
 function snapshot(angle, w, h){
@@ -335,12 +411,13 @@ function wrap(ctx, text, maxW){
 function buildSheet(){
   const W = 1600, LW = 620, PAD = 56, RX = LW + PAD, RW = W - RX - PAD;
   const F = '"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif';
-  const rows = state.rows.filter(r => (r.name || "").trim());
+  const groups = state.sel.map(k => ({m: muscleOf(k), color: colorOf(k), rows: (state.ex[k] || []).filter(r => (r.name || "").trim())}));
+  const nRows = groups.reduce((n, g) => n + g.rows.length, 0);
   const m = document.createElement("canvas").getContext("2d");
   m.font = "400 28px " + F;
   const fb = state.feedback.trim() ? wrap(m, state.feedback.trim(), RW - 48) : [];
-  const ROW = 62;
-  let H = PAD + 150 + 110 + 70 + Math.max(1, rows.length) * ROW + 40 + (fb.length ? 60 + fb.length * 42 + 48 : 0) + PAD;
+  const ROW = 62, GH = 52;
+  let H = PAD + 150 + 110 + 70 + Math.max(1, nRows) * ROW + groups.length * GH + 40 + (fb.length ? 60 + fb.length * 42 + 48 : 0) + PAD;
   H = Math.max(H, 980);
   const c = document.createElement("canvas"); c.width = W; c.height = H;
   const x = c.getContext("2d");
@@ -362,7 +439,7 @@ function buildSheet(){
   // 부위
   y += 64; x.fillStyle = "#8a919c"; x.font = "700 22px " + F; x.fillText("운동 부위", RX, y);
   y += 22; let cx = RX; x.font = "700 26px " + F;
-  const sel = PARTS.filter(p => state.parts.includes(p.key));
+  const sel = PARTS.filter(p => MUSCLES.some(mm => mm.part === p.key && state.sel.includes(mm.key)));
   if (!sel.length){ x.fillStyle = "#b3b9c2"; x.font = "400 26px " + F; x.fillText("선택 안 함", RX, y + 34); }
   sel.forEach(p => {
     const tw = x.measureText(p.name).width + 44;
@@ -376,16 +453,22 @@ function buildSheet(){
   x.fillStyle = "#fff"; x.font = "600 22px " + F; x.fillText("이름", cols[0], y + 33);
   x.textAlign = "center"; ["무게(kg)", "횟수", "세트"].forEach((t, i) => x.fillText(t, cols[i+1] + 40, y + 33)); x.textAlign = "start";
   y += 50;
-  if (!rows.length){ x.fillStyle = "#b3b9c2"; x.font = "400 26px " + F; x.fillText("기록된 운동이 없습니다", cols[0], y + 40); y += ROW; }
-  rows.forEach((r, i) => {
-    if (i % 2) { x.fillStyle = "#f6f7f9"; x.fillRect(RX, y, RW, ROW); }
-    x.fillStyle = "#11151a"; x.font = "600 28px " + F;
-    let nm = r.name.trim(); while (x.measureText(nm).width > cols[1] - cols[0] - 40 && nm.length > 1) nm = nm.slice(0, -1);
-    x.fillText(nm === r.name.trim() ? nm : nm + "…", cols[0], y + 41);
-    x.font = "500 28px " + F; x.textAlign = "center";
-    [r.kg, r.reps, r.sets].forEach((v, k) => x.fillText((v || "").trim() || "-", cols[k+1] + 40, y + 41)); x.textAlign = "start";
-    x.fillStyle = "#e3e6ea"; x.fillRect(RX, y + ROW - 1, RW, 1);
-    y += ROW;
+  if (!groups.length){ x.fillStyle = "#b3b9c2"; x.font = "400 26px " + F; x.fillText("기록된 운동이 없습니다", cols[0], y + 40); y += ROW; }
+  groups.forEach(g => {
+    x.fillStyle = "#eef0f3"; x.fillRect(RX, y, RW, GH);
+    x.fillStyle = g.color; x.fillRect(RX, y, 8, GH);
+    x.fillStyle = "#11151a"; x.font = "800 25px " + F; x.fillText(g.m.name, cols[0], y + 35);
+    if (g.m.part){ const w = x.measureText(g.m.name).width; x.fillStyle = "#7a8290"; x.font = "500 20px " + F; x.fillText(partOf(g.m.part).name, cols[0] + w + 14, y + 34); }
+    y += GH;
+    g.rows.forEach(r => {
+      x.fillStyle = "#11151a"; x.font = "600 28px " + F;
+      let nm = r.name.trim(); while (x.measureText(nm).width > cols[1] - cols[0] - 40 && nm.length > 1) nm = nm.slice(0, -1);
+      x.fillText(nm === r.name.trim() ? nm : nm + "…", cols[0], y + 41);
+      x.font = "500 28px " + F; x.textAlign = "center";
+      [r.kg, r.reps, r.sets].forEach((v, k) => x.fillText((v || "").trim() || "-", cols[k+1] + 40, y + 41)); x.textAlign = "start";
+      x.fillStyle = "#e3e6ea"; x.fillRect(RX, y + ROW - 1, RW, 1);
+      y += ROW;
+    });
   });
   // 피드백
   if (fb.length){
@@ -410,7 +493,7 @@ $("saveBtn").addEventListener("click", () => {
     }, "image/jpeg", 0.92);
   }catch(e){ msg.textContent = "이미지를 만들지 못했어요. 다시 시도해 주세요."; }
 });
-window.__prog = {state, buildSheet, renderChips, renderRows, paint};
+window.__prog = {state, buildSheet, openMuscle, closeMuscle, render, pick};
 </script>
 </body>
 </html>

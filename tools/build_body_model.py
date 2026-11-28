@@ -10,20 +10,33 @@ SKIP = ["bursa", "sheath", "septum", "retinaculum", "ligament", "iliopectineal a
 EYE = {"lateral rectus muscle", "medial rectus muscle", "superior rectus muscle", "inferior rectus muscle",
        "inferior oblique muscle", "superior oblique muscle"}
 RULES = [
- ("legs", ["gluteus", "tensor fasciae", "tensor of fascia", "rectus femoris", "vastus", "sartorius", "gracilis", "adductor brevis", "adductor longus",
-           "adductor magnus", "adductor minimus", "pectineus", "biceps femoris", "semitendinosus", "semimembranosus", "gastrocnemius",
-           "soleus", "plantaris", "popliteus", "tibialis", "fibularis", "extensor digitorum longus", "extensor hallucis longus",
-           "flexor digitorum longus", "flexor hallucis longus", "calcaneal tendon", "iliacus", "psoas", "piriformis muscle", "obturator",
-           "gemellus", "quadratus femoris", "quadriceps"]),
- ("chest", ["pectoralis"]),
- ("shoulder", ["deltoid", "supraspinatus", "infraspinatus", "teres minor", "subscapularis"]),
- ("back", ["trapezius", "latissimus", "rhomboid", "teres major", "iliocostalis", "longissimus thoracis", "spinalis thoracis",
-           "multifidus lumborum", "multifidus thoracis", "levator scapulae", "serratus posterior"]),
- ("core", ["rectus abdominis", "abdominal oblique", "transversus abdominis", "pyramidalis", "quadratus lumborum"]),
- ("arms", ["biceps brachii", "brachialis", "coracobrachialis", "triceps brachii", "anconeus", "brachioradialis", "carpi",
-           "extensor digitorum", "extensor digiti minimi", "extensor indicis", "pollicis longus", "extensor pollicis",
-           "flexor digitorum superficialis", "flexor digitorum profundus", "pronator", "supinator", "palmaris longus"]),
+ ("glute", ["gluteus"]),
+ ("quad", ["rectus femoris", "vastus", "quadriceps"]),
+ ("ham", ["biceps femoris", "semitendinosus", "semimembranosus"]),
+ ("adductor", ["adductor brevis", "adductor longus", "adductor magnus", "adductor minimus", "pectineus", "gracilis"]),
+ ("calf", ["gastrocnemius"]),
+ ("legs_etc", ["tensor fasciae", "tensor of fascia", "sartorius", "soleus", "plantaris", "popliteus", "tibialis", "fibularis",
+           "extensor digitorum longus", "extensor hallucis longus", "flexor digitorum longus", "flexor hallucis longus",
+           "calcaneal tendon", "iliacus", "psoas", "piriformis muscle", "obturator", "gemellus", "quadratus femoris"]),
+ ("pec", ["pectoralis"]),
+ ("delt_f", ["clavicular part of deltoid"]),
+ ("delt_m", ["acromial part of deltoid"]),
+ ("delt_r", ["spinal part of deltoid"]),
+ ("cuff", ["deltoid", "supraspinatus", "infraspinatus", "teres minor", "subscapularis"]),
+ ("trap", ["trapezius"]),
+ ("lat", ["latissimus"]),
+ ("erector", ["iliocostalis", "longissimus thoracis", "spinalis thoracis", "multifidus lumborum", "multifidus thoracis"]),
+ ("back_etc", ["rhomboid", "teres major", "levator scapulae", "serratus posterior"]),
+ ("abs", ["rectus abdominis", "pyramidalis"]),
+ ("oblique", ["abdominal oblique", "transversus abdominis", "quadratus lumborum"]),
+ ("biceps", ["biceps brachii", "brachialis", "coracobrachialis"]),
+ ("triceps", ["triceps brachii", "anconeus"]),
+ ("forearm", ["brachioradialis", "carpi", "extensor digitorum", "extensor digiti minimi", "extensor indicis", "pollicis longus",
+           "extensor pollicis", "flexor digitorum superficialis", "flexor digitorum profundus", "pronator", "supinator", "palmaris longus"]),
 ]
+RATIO = {"glute": .15, "quad": .13, "ham": .13, "adductor": .12, "calf": .15, "legs_etc": .11, "pec": .46, "delt_f": .26, "delt_m": .26,
+         "delt_r": .26, "cuff": .2, "trap": .16, "lat": .16, "erector": .11, "back_etc": .14, "abs": .09, "oblique": .065,
+         "biceps": .2, "triceps": .2, "forearm": .17, "other": .078, "bone": .096}
 def classify(name):
     n = re.sub(r"\.(l|r)$", "", name).strip("()").lower()
     if n in EYE: return None
@@ -65,7 +78,7 @@ for g, objs in groups.items():
     nf = len(bm.faces)
     mesh = bpy.data.meshes.new(g); bm.to_mesh(mesh); bm.free()
     ob = bpy.data.objects.new(g, mesh); bpy.context.scene.collection.objects.link(ob)
-    ratio = min(1.0, TARGET[g] / max(1, nf))
+    ratio = RATIO[g]
     m = ob.modifiers.new("d", "DECIMATE"); m.ratio = ratio
     for p in mesh.polygons: p.use_smooth = True
     made.append(ob); print("GROUP", g, len(objs), "faces", nf, "ratio %.3f" % ratio)
