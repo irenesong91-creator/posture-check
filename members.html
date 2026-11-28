@@ -133,7 +133,7 @@
 
     <div class="card">
       <h2>회원 화면 · 회원 계정</h2>
-      <div class="muted" style="margin-top:4px">회원 앱에 있는 식단, 수업 기록, 개인운동 인증, 인바디, 주간 목표를 그대로 보고 대신 입력할 수 있어요.</div>
+      <div class="muted" style="margin-top:4px">회원 앱에 있는 식단, 수업 기록, 개인운동 인증, 인바디, 리포트, 주간 목표를 그대로 보고 대신 입력할 수 있어요.</div>
       <div class="muted" id="linkState"></div>
       <div class="row" style="margin-top:10px">
         <a class="btn primary" id="goDiet" href="diet.html">식단 · 목표</a>
@@ -144,6 +144,7 @@
         <a class="btn ghost" id="goInbody" href="diet.html">인바디</a>
       </div>
       <div class="row" style="margin-top:8px">
+        <a class="btn ghost" id="goReport" href="diet.html">리포트 · 성장</a>
         <button class="ghost" id="inviteBtn" type="button">초대 링크 만들기</button>
       </div>
       <div id="inviteBox" class="hidden" style="margin-top:10px">
@@ -194,7 +195,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11290017"></script>
+<script src="app.js?v=11290028"></script>
 <script>
 (function(){
   "use strict";
@@ -356,6 +357,7 @@
     $("goDiet").href = "diet.html?m=" + encodeURIComponent(cur.id);
     $("goInbody").href = "diet.html?m=" + encodeURIComponent(cur.id) + "&tab=inbody";
     $("goClass").href = "diet.html?m=" + encodeURIComponent(cur.id) + "&tab=class";
+    $("goReport").href = "diet.html?m=" + encodeURIComponent(cur.id) + "&tab=report";
     $("goSelf").href = "diet.html?m=" + encodeURIComponent(cur.id) + "&tab=self";
     $("inviteBtn").classList.toggle("hidden", linked); $("unlinkBtn").classList.toggle("hidden", !linked);
     $("inviteBox").classList.add("hidden"); $("imsg").textContent = ""; $("unlinkBtn").textContent = "회원 계정 연결 끊기";

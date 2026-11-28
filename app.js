@@ -143,6 +143,10 @@
         });
     },
 
+    mealDays: function(memberId, fromYmd, toYmd){
+      return need().from("meals").select("eaten_on").eq("member_id", memberId).gte("eaten_on", fromYmd).lte("eaten_on", toYmd).limit(1000).then(ok);
+    },
+
     // ---------- 자주 먹는 음식 ----------
     recentItems: function(memberId, fromYmd){
       return need().from("meals").select("items,eaten_on").eq("member_id", memberId).gte("eaten_on", fromYmd).order("eaten_on").limit(300).then(ok);
