@@ -14,6 +14,9 @@
     font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
     -webkit-font-smoothing:antialiased}
   .wrap{max-width:560px;margin:0 auto;padding:20px 16px 48px}
+  nav{display:flex;gap:6px;margin-bottom:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px}
+  nav a{flex:1;text-align:center;padding:11px 8px;border-radius:10px;color:var(--muted);text-decoration:none;font-weight:700;font-size:14px}
+  nav a.on{background:var(--line);color:var(--text)}
   header{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:14px}
   h1{font-size:20px;margin:0;letter-spacing:-.02em}
   .tag{font-size:11px;color:var(--bg);background:var(--accent);padding:3px 8px;border-radius:99px;font-weight:700}
@@ -61,6 +64,10 @@
 </head>
 <body>
 <div class="wrap">
+  <nav>
+    <a href="./" class="on">자세 측정</a>
+    <a href="program.html">운동 프로그램</a>
+  </nav>
   <header>
     <h1>자세 정렬 측정</h1>
     <span class="tag">정면 · 실시간</span>

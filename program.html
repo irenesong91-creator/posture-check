@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오늘의 운동 프로그램</title>
+<style>
+  :root{
+    --bg:#0e1013; --panel:#171a1f; --line:#262b33; --text:#eef1f4; --muted:#8b94a1; --accent:#c8f251;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:16px 16px 48px}
+  nav{display:flex;gap:6px;margin-bottom:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px}
+  nav a{flex:1;text-align:center;padding:11px 8px;border-radius:10px;color:var(--muted);text-decoration:none;font-weight:700;font-size:14px}
+  nav a.on{background:var(--line);color:var(--text)}
+  .split{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:12px;align-items:start}
+  @media (max-width:640px){ .split{grid-template-columns:1fr} }
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+  .left{position:sticky;top:12px;padding:10px}
+  @media (max-width:640px){ .left{position:static} }
+  #stage{position:relative;width:100%;height:min(66vh,620px);min-height:340px;border-radius:10px;overflow:hidden;
+    background:radial-gradient(ellipse at 50% 35%,#1f242c 0%,#111418 75%);touch-action:none;cursor:grab}
+  #stage canvas{display:block;width:100%;height:100%}
+  .views{display:flex;gap:6px;margin-top:8px}
+  .hint{font-size:12px;color:var(--muted);text-align:center;margin-top:8px}
+  h1{font-size:19px;margin:0 0 14px;letter-spacing:-.02em}
+  label.f{display:block;font-size:12.5px;color:var(--muted);font-weight:600;margin:14px 0 6px}
+  label.f:first-of-type{margin-top:0}
+  input,textarea{font:inherit;width:100%;background:#0f1215;color:var(--text);border:1px solid var(--line);
+    border-radius:10px;padding:11px 12px;font-size:15px;min-height:44px}
+  textarea{min-height:110px;resize:vertical;line-height:1.5}
+  input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  button{font:inherit;border:0;border-radius:10px;padding:11px 14px;font-weight:700;font-size:14px;cursor:pointer;min-height:44px}
+  .ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+  .ghost.sm{flex:1;min-height:38px;padding:6px;font-size:13px;color:var(--muted)}
+  .primary{background:var(--accent);color:#11140a;width:100%;font-size:15px;min-height:50px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:8px 14px;min-height:40px;
+    display:inline-flex;align-items:center;gap:7px}
+  .chip i{width:10px;height:10px;border-radius:50%;background:var(--c);opacity:.45}
+  .chip.on{color:#fff;border-color:var(--c);background:color-mix(in srgb,var(--c) 22%,transparent)}
+  .chip.on i{opacity:1}
+  .ex-head,.ex{display:grid;grid-template-columns:minmax(0,1fr) 68px 60px 60px 36px;gap:6px;align-items:center}
+  @media (max-width:640px){ .ex-head,.ex{grid-template-columns:minmax(0,1fr) 54px 44px 44px 32px;gap:5px} }
+  .ex-head{font-size:11.5px;color:var(--muted);font-weight:600;padding:0 2px 4px}
+  .ex-head span:not(:first-child){text-align:center}
+  .ex{margin-bottom:6px}
+  .ex input{padding:10px 8px;font-size:14.5px}
+  .ex input.n{text-align:center;padding:10px 2px}
+  .ex .del{background:transparent;color:var(--muted);border:1px solid var(--line);padding:0;min-height:44px;font-size:18px;line-height:1}
+  #msg{font-size:13px;color:var(--muted);margin-top:10px;min-height:18px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a href="./">자세 측정</a>
+    <a href="program.html" class="on">운동 프로그램</a>
+  </nav>
+
+  <div class="split">
+    <div class="card left">
+      <div id="stage" aria-label="운동 부위가 표시되는 3D 인체 모델"></div>
+      <div class="views">
+        <button class="ghost sm" data-view="0">앞</button>
+        <button class="ghost sm" data-view="1.5708">옆</button>
+        <button class="ghost sm" data-view="3.1416">뒤</button>
+      </div>
+      <div class="hint">손가락으로 끌어서 돌려볼 수 있어요</div>
+    </div>
+
+    <div class="card">
+      <h1>오늘의 운동 프로그램</h1>
+      <div class="two">
+        <div><label class="f" for="member">회원</label><input id="member" type="text" maxlength="20" placeholder="이름" autocomplete="off"></div>
+        <div><label class="f" for="date">날짜</label><input id="date" type="date"></div>
+      </div>
+
+      <label class="f">운동 부위</label>
+      <div class="chips" id="chips"></div>
+
+      <label class="f">진행한 운동</label>
+      <div class="ex-head"><span>이름</span><span>무게(kg)</span><span>횟수</span><span>세트</span><span></span></div>
+      <div id="rows"></div>
+      <button class="ghost" id="addBtn" style="width:100%">+ 운동 추가</button>
+
+      <label class="f" for="feedback">피드백</label>
+      <textarea id="feedback" placeholder="오늘 수업에서 좋았던 점, 다음 수업까지 신경 쓸 점"></textarea>
+
+      <button class="primary" id="saveBtn" style="margin-top:16px">JPG로 저장</button>
+      <div id="msg"></div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from "./vendor/three.module.js";
+
+const PARTS = [
+  {key:"legs",     name:"하체", color:"#4f8df7"},
+  {key:"back",     name:"등",   color:"#34c38f"},
+  {key:"chest",    name:"가슴", color:"#f2675a"},
+  {key:"shoulder", name:"어깨", color:"#f5a742"},
+  {key:"arms",     name:"팔",   color:"#b07cf7"},
+  {key:"core",     name:"복근", color:"#f2d94a"}
+];
+const $ = id => document.getElementById(id);
+const state = {member:"", date:"", parts:[], rows:[{name:"",kg:"",reps:"",sets:""}], feedback:""};
+const KEY = "program-draft-v1";
+
+// ---------- 3D 인체 ----------
+const stage = $("stage");
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true, preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+stage.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 50);
+camera.position.set(0, 0.98, 4.5); camera.lookAt(0, 0.9, 0);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x3a4050, 1.5));
+const key = new THREE.DirectionalLight(0xffffff, 1.9); key.position.set(1.4, 2.6, 3); scene.add(key);
+const rim = new THREE.DirectionalLight(0xbfd0ff, 0.8); rim.position.set(-2, 1.5, -3); scene.add(rim);
+
+const body = new THREE.Group(); scene.add(body);
+const BASE = new THREE.MeshStandardMaterial({color:0xcdd2d9, roughness:.75, metalness:0});
+const IDLE = new THREE.Color(0xa9b0ba);
+const muscleMat = {};
+PARTS.forEach(p => { muscleMat[p.key] = new THREE.MeshStandardMaterial({color:IDLE.clone(), roughness:.55, metalness:0}); });
+const SPH = new THREE.SphereGeometry(1, 28, 20);
+function ell(parent, mat, x, y, z, sx, sy, sz, rz){
+  const m = new THREE.Mesh(SPH, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz);
+  if (rz) m.rotation.z = rz; parent.add(m); return m;
+}
+function limb(parent, mat, r1, r2, len, y){
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, len, 20), mat); m.position.y = y; parent.add(m);
+  ell(parent, mat, 0, y + len/2, 0, r1, r1, r1); ell(parent, mat, 0, y - len/2, 0, r2, r2, r2); return m;
+}
+// 몸통·머리
+ell(body, BASE, 0, 1.63, 0, .105, .125, .115);
+limb(body, BASE, .05, .055, .1, 1.5);
+ell(body, BASE, 0, 1.3, 0, .185, .2, .105);
+ell(body, BASE, 0, 1.1, 0, .15, .17, .095);
+ell(body, BASE, 0, .94, 0, .175, .11, .11);
+// 가슴
+[-1, 1].forEach(s => ell(body, muscleMat.chest, s*.088, 1.345, .07, .092, .068, .05, s*-.12));
+// 복근
+[-1, 1].forEach(s => { [1.215, 1.14, 1.065, .99].forEach((y, i) => ell(body, muscleMat.core, s*.04, y, .082 - i*.004, .036, .034, .022)); });
+[-1, 1].forEach(s => ell(body, muscleMat.core, s*.125, 1.1, .035, .035, .12, .06, s*.12));
+// 등
+[-1, 1].forEach(s => ell(body, muscleMat.back, s*.105, 1.24, -.062, .085, .16, .05, s*.2));
+ell(body, muscleMat.back, 0, 1.43, -.06, .15, .085, .045);
+ell(body, muscleMat.back, 0, 1.33, -.085, .06, .13, .03);
+[-1, 1].forEach(s => ell(body, muscleMat.back, s*.045, 1.06, -.075, .036, .1, .03));
+// 팔 (어깨 포함)
+[-1, 1].forEach(s => {
+  const arm = new THREE.Group(); arm.position.set(s*.225, 1.44, 0); arm.rotation.z = s*.13; body.add(arm);
+  ell(arm, muscleMat.shoulder, s*.012, -.01, 0, .078, .088, .082);
+  limb(arm, BASE, .047, .04, .27, -.19);
+  ell(arm, muscleMat.arms, 0, -.2, .026, .04, .1, .04);
+  ell(arm, muscleMat.arms, 0, -.19, -.028, .042, .11, .04);
+  const fore = new THREE.Group(); fore.position.set(0, -.335, 0); fore.rotation.x = -.12; arm.add(fore);
+  limb(fore, BASE, .037, .028, .24, -.13);
+  ell(fore, muscleMat.arms, 0, -.085, .004, .041, .085, .038);
+  ell(fore, BASE, 0, -.3, .005, .032, .058, .02);
+});
+// 다리
+[-1, 1].forEach(s => {
+  const leg = new THREE.Group(); leg.position.set(s*.095, .9, 0); leg.rotation.z = s*.03; body.add(leg);
+  limb(leg, BASE, .078, .054, .4, -.22);
+  ell(leg, muscleMat.legs, 0, .0, -.062, .088, .085, .07);          // 둔근
+  ell(leg, muscleMat.legs, s*.006, -.21, .034, .07, .19, .062);      // 대퇴사두
+  ell(leg, muscleMat.legs, 0, -.22, -.04, .064, .18, .052);          // 햄스트링
+  ell(leg, muscleMat.legs, s*-.045, -.16, 0, .035, .14, .05);        // 내전근
+  limb(leg, BASE, .05, .034, .38, -.65);
+  ell(leg, muscleMat.legs, 0, -.57, -.03, .05, .13, .048);           // 종아리
+  ell(leg, BASE, 0, -.875, .045, .042, .028, .095);
+});
+
+let rotY = .45, rotX = 0, targetY = null;
+function resize(){
+  const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
+  renderer.setSize(w, h, false); camera.aspect = w / h;
+  // 세로로 좁은 화면에서도 전신이 들어오게 거리 조절
+  const fit = 1.02 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  camera.position.z = Math.max(fit, fit * 0.62 / camera.aspect * 0.9);
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage); resize();
+function frame(){
+  if (targetY !== null){
+    let d = targetY - rotY; d = Math.atan2(Math.sin(d), Math.cos(d));
+    if (Math.abs(d) < .005){ rotY = targetY; targetY = null; } else rotY += d * .18;
+  }
+  body.rotation.set(rotX, rotY, 0);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+frame();
+let drag = null;
+stage.addEventListener("pointerdown", e => { drag = {x:e.clientX, y:e.clientY}; targetY = null; stage.style.cursor = "grabbing"; try{ stage.setPointerCapture(e.pointerId); }catch(_){} });
+stage.addEventListener("pointermove", e => {
+  if (!drag) return;
+  rotY += (e.clientX - drag.x) * .011; rotX = Math.max(-.35, Math.min(.35, rotX + (e.clientY - drag.y) * .005));
+  drag = {x:e.clientX, y:e.clientY};
+});
+const end = () => { drag = null; stage.style.cursor = "grab"; };
+stage.addEventListener("pointerup", end); stage.addEventListener("pointercancel", end);
+document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => { targetY = parseFloat(b.dataset.view); rotX = 0; }));
+
+function paint(){
+  PARTS.forEach(p => {
+    const on = state.parts.includes(p.key), m = muscleMat[p.key];
+    m.color.set(on ? p.color : IDLE); m.emissive.set(on ? p.color : 0x000000); m.emissiveIntensity = on ? .28 : 0;
+  });
+}
+
+// ---------- 입력 ----------
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(_){} }
+function today(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
+try{
+  const s = JSON.parse(localStorage.getItem(KEY));
+  if (s && Array.isArray(s.rows) && Array.isArray(s.parts)) Object.assign(state, s);
+}catch(_){}
+if (!state.date) state.date = today();
+if (!state.rows.length) state.rows.push({name:"",kg:"",reps:"",sets:""});
+
+function renderChips(){
+  const box = $("chips"); box.textContent = "";
+  PARTS.forEach(p => {
+    const b = document.createElement("button"); b.type = "button";
+    b.className = "chip" + (state.parts.includes(p.key) ? " on" : ""); b.style.setProperty("--c", p.color);
+    b.setAttribute("aria-pressed", state.parts.includes(p.key));
+    b.appendChild(document.createElement("i")); b.appendChild(document.createTextNode(p.name));
+    b.addEventListener("click", () => {
+      const i = state.parts.indexOf(p.key); if (i < 0) state.parts.push(p.key); else state.parts.splice(i, 1);
+      // 방금 고른 부위가 잘 보이는 쪽으로 돌린다
+      if (i < 0) { targetY = (p.key === "back") ? Math.PI - .35 : (p.key === "legs" ? .5 : .35); rotX = 0; }
+      renderChips(); paint(); save();
+    });
+    box.appendChild(b);
+  });
+}
+function renderRows(){
+  const box = $("rows"); box.textContent = "";
+  state.rows.forEach((r, idx) => {
+    const row = document.createElement("div"); row.className = "ex";
+    [["name","text","예: 스쿼트",""],["kg","text","-","n"],["reps","text","-","n"],["sets","text","-","n"]].forEach(f => {
+      const i = document.createElement("input"); i.type = f[1]; i.placeholder = f[2]; i.value = r[f[0]] || ""; i.className = f[3];
+      i.maxLength = f[0] === "name" ? 30 : 8; if (f[0] !== "name") i.inputMode = "decimal";
+      i.setAttribute("aria-label", {name:"운동 이름",kg:"무게",reps:"횟수",sets:"세트 수"}[f[0]]);
+      i.addEventListener("input", () => { r[f[0]] = i.value; save(); });
+      row.appendChild(i);
+    });
+    const d = document.createElement("button"); d.type = "button"; d.className = "del"; d.textContent = "×"; d.setAttribute("aria-label", "이 운동 삭제");
+    d.addEventListener("click", () => { state.rows.splice(idx, 1); if (!state.rows.length) state.rows.push({name:"",kg:"",reps:"",sets:""}); renderRows(); save(); });
+    row.appendChild(d); box.appendChild(row);
+  });
+}
+$("addBtn").addEventListener("click", () => {
+  state.rows.push({name:"",kg:"",reps:"",sets:""}); renderRows(); save();
+  const ins = $("rows").querySelectorAll(".ex:last-child input"); if (ins[0]) ins[0].focus();
+});
+[["member","member"],["date","date"],["feedback","feedback"]].forEach(([id, k]) => {
+  $(id).value = state[k] || ""; $(id).addEventListener("input", () => { state[k] = $(id).value; save(); });
+});
+renderChips(); renderRows(); paint();
+
+// ---------- JPG 저장 ----------
+function snapshot(angle, w, h){
+  const pr = renderer.getPixelRatio(), sz = renderer.getSize(new THREE.Vector2()), asp = camera.aspect, z = camera.position.z;
+  renderer.setPixelRatio(1); renderer.setSize(w, h, false); camera.aspect = w / h;
+  camera.position.z = 1.02 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)); camera.updateProjectionMatrix();
+  body.rotation.set(0, angle, 0); renderer.render(scene, camera);
+  const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(renderer.domElement, 0, 0);
+  renderer.setPixelRatio(pr); renderer.setSize(sz.x, sz.y, false); camera.aspect = asp; camera.position.z = z; camera.updateProjectionMatrix();
+  return c;
+}
+function wrap(ctx, text, maxW){
+  const out = [];
+  String(text).split(/\r?\n/).forEach(par => {
+    let line = "";
+    for (const ch of par){
+      if (ctx.measureText(line + ch).width > maxW && line){ out.push(line); line = ch.trim() ? ch : ""; } else line += ch;
+    }
+    out.push(line);
+  });
+  return out;
+}
+function buildSheet(){
+  const W = 1600, LW = 620, PAD = 56, RX = LW + PAD, RW = W - RX - PAD;
+  const F = '"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif';
+  const rows = state.rows.filter(r => (r.name || "").trim());
+  const m = document.createElement("canvas").getContext("2d");
+  m.font = "400 28px " + F;
+  const fb = state.feedback.trim() ? wrap(m, state.feedback.trim(), RW - 48) : [];
+  const ROW = 62;
+  let H = PAD + 150 + 110 + 70 + Math.max(1, rows.length) * ROW + 40 + (fb.length ? 60 + fb.length * 42 + 48 : 0) + PAD;
+  H = Math.max(H, 980);
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  x.fillStyle = "#ffffff"; x.fillRect(0, 0, W, H);
+  x.fillStyle = "#f1f3f6"; x.fillRect(0, 0, LW, H);
+  // 인체 앞·뒤
+  const vw = 300, vh = 660, vy = Math.round((H - vh) / 2) - 10;
+  x.drawImage(snapshot(0, vw, vh), 10, vy); x.drawImage(snapshot(Math.PI, vw, vh), LW - vw - 10, vy);
+  x.fillStyle = "#7a8290"; x.font = "600 22px " + F; x.textAlign = "center";
+  x.fillText("앞", 10 + vw/2, vy + vh + 34); x.fillText("뒤", LW - vw/2 - 10, vy + vh + 34);
+  x.textAlign = "start"; x.textBaseline = "alphabetic";
+  // 제목
+  let y = PAD + 44;
+  x.fillStyle = "#11151a"; x.font = "800 46px " + F; x.fillText("오늘의 운동 프로그램", RX, y);
+  y += 54; x.fillStyle = "#5c6470"; x.font = "500 28px " + F;
+  const d = state.date ? state.date.replace(/-/g, ".") : "";
+  x.fillText([d, state.member.trim() ? state.member.trim() + " 회원님" : ""].filter(Boolean).join("   ·   "), RX, y);
+  // 부위
+  y += 64; x.fillStyle = "#8a919c"; x.font = "700 22px " + F; x.fillText("운동 부위", RX, y);
+  y += 22; let cx = RX; x.font = "700 26px " + F;
+  const sel = PARTS.filter(p => state.parts.includes(p.key));
+  if (!sel.length){ x.fillStyle = "#b3b9c2"; x.font = "400 26px " + F; x.fillText("선택 안 함", RX, y + 34); }
+  sel.forEach(p => {
+    const tw = x.measureText(p.name).width + 44;
+    x.fillStyle = p.color; x.beginPath(); x.roundRect(cx, y, tw, 48, 24); x.fill();
+    x.fillStyle = (p.key === "core" || p.key === "shoulder") ? "#1a1a1a" : "#fff"; x.fillText(p.name, cx + 22, y + 34); cx += tw + 10;
+  });
+  // 운동 표
+  y += 100; x.fillStyle = "#8a919c"; x.font = "700 22px " + F; x.fillText("진행한 운동", RX, y);
+  y += 20; const cols = [RX + 24, RX + RW - 400, RX + RW - 250, RX + RW - 110];
+  x.fillStyle = "#11151a"; x.fillRect(RX, y, RW, 50);
+  x.fillStyle = "#fff"; x.font = "600 22px " + F; x.fillText("이름", cols[0], y + 33);
+  x.textAlign = "center"; ["무게(kg)", "횟수", "세트"].forEach((t, i) => x.fillText(t, cols[i+1] + 40, y + 33)); x.textAlign = "start";
+  y += 50;
+  if (!rows.length){ x.fillStyle = "#b3b9c2"; x.font = "400 26px " + F; x.fillText("기록된 운동이 없습니다", cols[0], y + 40); y += ROW; }
+  rows.forEach((r, i) => {
+    if (i % 2) { x.fillStyle = "#f6f7f9"; x.fillRect(RX, y, RW, ROW); }
+    x.fillStyle = "#11151a"; x.font = "600 28px " + F;
+    let nm = r.name.trim(); while (x.measureText(nm).width > cols[1] - cols[0] - 40 && nm.length > 1) nm = nm.slice(0, -1);
+    x.fillText(nm === r.name.trim() ? nm : nm + "…", cols[0], y + 41);
+    x.font = "500 28px " + F; x.textAlign = "center";
+    [r.kg, r.reps, r.sets].forEach((v, k) => x.fillText((v || "").trim() || "-", cols[k+1] + 40, y + 41)); x.textAlign = "start";
+    x.fillStyle = "#e3e6ea"; x.fillRect(RX, y + ROW - 1, RW, 1);
+    y += ROW;
+  });
+  // 피드백
+  if (fb.length){
+    y += 52; x.fillStyle = "#8a919c"; x.font = "700 22px " + F; x.fillText("피드백", RX, y);
+    y += 18; const bh = fb.length * 42 + 44;
+    x.fillStyle = "#f6f7f9"; x.beginPath(); x.roundRect(RX, y, RW, bh, 16); x.fill();
+    x.fillStyle = "#1c2128"; x.font = "400 28px " + F;
+    fb.forEach((l, i) => x.fillText(l, RX + 24, y + 54 + i * 42));
+  }
+  return c;
+}
+$("saveBtn").addEventListener("click", () => {
+  const msg = $("msg");
+  try{
+    const c = buildSheet();
+    c.toBlob(b => {
+      if (!b){ msg.textContent = "이미지를 만들지 못했어요. 다시 시도해 주세요."; return; }
+      const a = document.createElement("a"), url = URL.createObjectURL(b);
+      a.href = url; a.download = "workout_" + (state.date || today()) + ".jpg";
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+      msg.textContent = "JPG 파일을 내려받았어요. 다운로드 폴더나 갤러리에서 확인하세요.";
+    }, "image/jpeg", 0.92);
+  }catch(e){ msg.textContent = "이미지를 만들지 못했어요. 다시 시도해 주세요."; }
+});
+window.__prog = {state, buildSheet, renderChips, renderRows, paint};
+</script>
+</body>
+</html>
