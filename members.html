@@ -58,17 +58,18 @@
 
   <!-- 로그인 -->
   <div class="card hidden" id="authView">
-    <h1>트레이너 로그인</h1>
-    <div class="muted" style="margin-top:8px">회원 폴더는 로그인한 트레이너 본인만 볼 수 있습니다.</div>
+    <div class="row" style="margin-bottom:14px">
+      <button class="ghost sm" type="button" id="modeLogin">로그인</button>
+      <button class="ghost sm" type="button" id="modeSignup">처음 가입</button>
+    </div>
+    <h1 id="authTitle">트레이너 로그인</h1>
+    <div class="muted" id="authLead" style="margin-top:8px"></div>
     <form id="authForm">
       <label class="f" for="email">이메일</label>
       <input id="email" type="email" autocomplete="username" required>
       <label class="f" for="pw">비밀번호 (8자 이상)</label>
       <input id="pw" type="password" autocomplete="current-password" minlength="8" required>
-      <div class="row" style="margin-top:14px">
-        <button class="primary" type="submit" id="loginBtn">로그인</button>
-        <button class="ghost" type="button" id="signupBtn">처음이면 가입</button>
-      </div>
+      <button class="primary" type="submit" id="loginBtn" style="width:100%;margin-top:14px">로그인</button>
     </form>
     <div id="amsg"></div>
   </div>
@@ -171,18 +172,34 @@
   });
 
   // ---------- 로그인 ----------
-  $("authForm").addEventListener("submit", function(e){
-    e.preventDefault(); say($("amsg"), "로그인하는 중…");
-    App.signIn($("email").value.trim(), $("pw").value).then(function(){ say($("amsg"), ""); openList(); },
-      function(err){ say($("amsg"), korErr(err), "err"); });
-  });
-  $("signupBtn").addEventListener("click", function(){
-    var f = $("authForm"); if (!f.reportValidity()) return;
+  var mode = "login";
+  function setMode(m){
+    mode = m; var up = m === "signup";
+    $("authTitle").textContent = up ? "트레이너 가입" : "트레이너 로그인";
+    $("authLead").textContent = up ? "아래에 쓸 이메일과 새 비밀번호를 적고 「가입하기」를 누르세요. 확인 메일이 갑니다."
+                                   : "회원 폴더는 로그인한 트레이너 본인만 볼 수 있습니다. 계정이 없으면 위의 「처음 가입」을 누르세요.";
+    $("loginBtn").textContent = up ? "가입하기" : "로그인";
+    $("pw").autocomplete = up ? "new-password" : "current-password";
+    $("modeLogin").style.borderColor = up ? "" : "var(--accent)"; $("modeLogin").style.color = up ? "var(--muted)" : "";
+    $("modeSignup").style.borderColor = up ? "var(--accent)" : ""; $("modeSignup").style.color = up ? "" : "var(--muted)";
+    say($("amsg"), "");
+  }
+  $("modeLogin").addEventListener("click", function(){ setMode("login"); });
+  $("modeSignup").addEventListener("click", function(){ setMode("signup"); $("email").focus(); });
+  setMode("login");
+  function doSignup(){
     say($("amsg"), "가입하는 중…");
     App.signUp($("email").value.trim(), $("pw").value).then(function(d){
       if (d && d.session){ say($("amsg"), ""); openList(); }
-      else say($("amsg"), "확인 메일을 보냈어요. 메일의 링크를 누른 뒤 여기서 로그인해 주세요.", "ok");
+      else { setMode("login"); say($("amsg"), "확인 메일을 보냈어요. 메일의 링크를 누른 뒤 여기서 로그인해 주세요.", "ok"); }
     }, function(err){ say($("amsg"), korErr(err), "err"); });
+  }
+  $("authForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    if (mode === "signup"){ doSignup(); return; }
+    say($("amsg"), "로그인하는 중…");
+    App.signIn($("email").value.trim(), $("pw").value).then(function(){ say($("amsg"), ""); openList(); },
+      function(err){ say($("amsg"), korErr(err), "err"); });
   });
   $("logoutBtn").addEventListener("click", function(){ App.signOut().then(function(){ show("authView"); }, function(){ show("authView"); }); });
 
