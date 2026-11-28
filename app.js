@@ -69,7 +69,24 @@
       if (id) return need().from("programs").update(row).eq("id", id).select("id").single().then(ok);
       return need().from("programs").insert(row).select("id").single().then(ok);
     },
-    deleteProgram: function(id){ return need().from("programs").delete().eq("id", id).then(ok); },
+    deleteProgram: function(id){
+      var del = function(){ return need().from("programs").delete().eq("id", id).then(ok); };
+      return App.getProgram(id).then(function(p){
+        var paths = (((p && p.data) || {}).media || []).map(function(x){ return x && x.p; }).filter(Boolean);
+        return paths.length ? App.removeMedia(paths) : null;
+      }).then(del, del);
+    },
+    // ---------- 수업 사진 · 영상 (lesson-media 저장소) ----------
+    uploadMedia: function(path, blob, type){
+      return need().storage.from("lesson-media").upload(path, blob, {contentType:type, upsert:false}).then(ok);
+    },
+    removeMedia: function(paths){ return need().storage.from("lesson-media").remove(paths).then(function(){}, function(){}); },
+    signMedia: function(paths){
+      if (!paths.length) return Promise.resolve({});
+      return need().storage.from("lesson-media").createSignedUrls(paths, 3600).then(ok).then(function(list){
+        var m = {}; (list || []).forEach(function(x){ if (x && x.signedUrl) m[x.path] = x.signedUrl; }); return m;
+      });
+    },
 
     // ---------- 회원 본인 계정 ----------
     signInKakao: function(backTo){ return need().auth.signInWithOAuth({provider:"kakao", options:{redirectTo: backTo}}).then(ok); },

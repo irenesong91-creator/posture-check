@@ -111,6 +111,21 @@
   .log .t{font-weight:700;font-size:14px}
   .log .d{color:var(--muted);font-size:13px;margin-top:3px;line-height:1.5;word-break:break-word}
   .seg button{font-size:13.5px;padding:6px 2px}
+  .lmedia{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}
+  .lm{border-radius:10px;overflow:hidden;background:#0f1215;aspect-ratio:3/4;display:flex;align-items:center;justify-content:center}
+  .lm img,.lm video{width:100%;height:100%;object-fit:cover;display:block}
+  .lm a{display:block;width:100%;height:100%}
+  .rchips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px;-webkit-overflow-scrolling:touch}
+  .rchips button{display:block;flex:none;background:#0f1215;border:1px solid var(--line);border-radius:12px;padding:8px 12px;text-align:left;color:var(--muted)}
+  .rchips button b{display:block;font-size:13.5px;color:var(--text)}
+  .rchips button small{font-size:11.5px}
+  .rchips button.on{border-color:var(--accent);background:rgba(200,242,81,.08)}
+  .rprog{font-size:12.5px;font-weight:700;color:var(--muted);margin:4px 0 2px;font-variant-numeric:tabular-nums}
+  .rstep{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+  .rstep input{width:22px;height:22px;flex:none;accent-color:var(--accent)}
+  .rstep b{display:block;font-size:14.5px}
+  .rstep small{color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+  .rstep.done b{color:var(--muted);text-decoration:line-through}
   .rpgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
   .rpgrid div{background:#0f1215;border-radius:12px;padding:11px 12px}
   .rpgrid small{display:block;color:var(--muted);font-size:12px}
@@ -191,7 +206,7 @@
       <li>식사 기록과 식사 사진</li>
       <li>개인운동 인증 사진과 메모</li>
       <li>인바디 수치와 결과지 사진 (「자동으로 읽기」를 누르면 사진이 AI 판독 서비스로 전송됩니다)</li>
-      <li>자세 측정 사진과 수치 (트레이너가 측정해 저장)</li>
+      <li>자세 측정 사진과 수치, 수업 중 동작 사진 · 영상 (트레이너가 촬영해 저장)</li>
       <li>카카오 계정 식별 정보 (로그인용)</li>
     </ul>
     <div class="muted" style="margin-bottom:12px">이 정보는 <b style="color:var(--text)">회원님 본인과 담당 트레이너만</b> 볼 수 있고, 언제든 탈퇴하면 삭제됩니다. 자세한 내용은 <a href="privacy.html" style="color:var(--accent)">개인정보 처리방침</a>에 있습니다.</div>
@@ -245,6 +260,11 @@
     <div id="classPane" class="hidden"></div>
 
     <div id="selfPane" class="hidden">
+      <div class="card">
+        <h2>수업 루틴 따라하기</h2>
+        <div class="muted" style="margin:4px 0 10px">트레이너와 수업한 내용 그대로예요. 하나씩 체크하면서 따라 해보세요.</div>
+        <div id="routineBox"></div>
+      </div>
       <div class="card">
         <h2>개인운동 인증</h2>
         <div class="muted" style="margin:6px 0 10px">운동한 뒤 사진을 올려주세요. 올린 날짜와 시간이 사진에 함께 찍힙니다.</div>
@@ -402,8 +422,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11290055"></script>
-<script src="foods.js?v=11290055"></script>
+<script src="app.js?v=11290851"></script>
+<script src="foods.js?v=11290851"></script>
 <script>
 (function(){
   "use strict";
@@ -730,6 +750,82 @@
     biceps:["이두","팔"],triceps:["삼두","팔"],forearm:["전완근","팔"],abs:["복직근","복근"],oblique:["복사근","복근"],etc:["기타",""]};
   var PCOL = {"하체":"#4f8df7","등":"#34c38f","가슴":"#f2675a","어깨":"#f5a742","팔":"#b07cf7","복근":"#f2d94a","":"#8b94a1"};
   var WD = ["일","월","화","수","목","금","토"];
+  // 수업에 첨부된 동작 사진 · 영상. 먼저 자리만 만들고, 주소를 받아 온 뒤 채운다.
+  function mediaBox(media){
+    var list = (media || []).filter(function(x){ return x && x.p; }); if (!list.length) return null;
+    var g = el("div", "lmedia");
+    list.forEach(function(x){ var c = el("div", "lm"); c.dataset.p = x.p; c.dataset.t = x.t === "video" ? "video" : "image"; g.appendChild(c); });
+    return g;
+  }
+  function fillMedia(root){
+    var cells = Array.prototype.slice.call(root.querySelectorAll(".lm[data-p]")); if (!cells.length) return;
+    var paths = []; cells.forEach(function(c){ if (paths.indexOf(c.dataset.p) < 0) paths.push(c.dataset.p); });
+    App.signMedia(paths).then(function(urls){
+      cells.forEach(function(c, i){
+        var u = urls[c.dataset.p]; c.textContent = "";
+        if (!u){ c.appendChild(el("div", "none", "불러올 수 없음")); return; }
+        if (c.dataset.t === "video"){ var v = document.createElement("video"); v.src = u + "#t=0.1"; v.preload = "metadata"; v.controls = true; v.playsInline = true; v.setAttribute("aria-label", "수업 동작 영상"); c.appendChild(v); }
+        else { var a = document.createElement("a"); a.href = u; a.target = "_blank"; a.rel = "noopener"; var im = document.createElement("img"); im.src = u; im.alt = "수업 동작 사진"; a.appendChild(im); c.appendChild(a); }
+      });
+    }, function(){ cells.forEach(function(c){ c.textContent = ""; c.appendChild(el("div", "none", "불러올 수 없음")); }); });
+  }
+  // ---------- 개인운동: 수업에서 한 루틴 따라하기 ----------
+  var rt = {rows:[], pick:null};
+  function rtKey(id){ return "hh-routine-" + id + "-" + today(); }
+  function rtDone(id){ try{ return JSON.parse(localStorage.getItem(rtKey(id))) || {}; }catch(e){ return {}; } }
+  function loadRoutine(){
+    var m = member, box = $("routineBox"); box.textContent = ""; box.appendChild(el("div", "none", "불러오는 중…"));
+    App.listPrograms(m.id).then(function(rows){
+      if (member !== m) return;
+      rt.rows = rows.filter(function(r){ var d = r.data || {}; return (d.sel || []).some(function(k){ return MUS[k] && ((d.ex || {})[k] || []).some(function(x){ return (x.name || "").trim(); }); }); }).slice(0, 6);
+      if (!rt.rows.some(function(r){ return r.id === rt.pick; })) rt.pick = rt.rows.length ? rt.rows[0].id : null;
+      drawRoutine();
+    }, function(e){ box.textContent = ""; box.appendChild(el("div", "none", errText(e))); });
+  }
+  function drawRoutine(){
+    var box = $("routineBox"); box.textContent = "";
+    if (!rt.rows.length){ box.appendChild(el("div", "none", "아직 수업 기록이 없어요. 트레이너와 수업한 내용이 저장되면, 그 루틴이 여기에 나타나서 그대로 따라 할 수 있어요.")); return; }
+    var label = function(r){ var p = String(r.workout_date).split("-"), dt = new Date(+p[0], +p[1]-1, +p[2]); return (+p[1]) + "." + (+p[2]) + " (" + WD[dt.getDay()] + ")"; };
+    var chips = el("div", "rchips");
+    rt.rows.forEach(function(r){
+      var d = r.data || {}, names = []; (d.sel || []).forEach(function(k){ if (MUS[k] && names.length < 3 && names.indexOf(MUS[k][0]) < 0) names.push(MUS[k][0]); });
+      var b = el("button", r.id === rt.pick ? "on" : ""); b.type = "button"; b.appendChild(el("b", null, label(r) + " 수업")); b.appendChild(el("small", null, names.join(" · ")));
+      b.setAttribute("aria-pressed", r.id === rt.pick);
+      b.addEventListener("click", function(){ rt.pick = r.id; drawRoutine(); }); chips.appendChild(b);
+    });
+    box.appendChild(chips);
+    var r = rt.rows.filter(function(x){ return x.id === rt.pick; })[0], d = r.data || {}, done = rtDone(r.id), all = [];
+    var prog = el("div", "rprog"); box.appendChild(prog);
+    function count(){ var n = all.filter(function(x){ return done[x.key]; }).length; prog.textContent = "오늘 " + n + " / " + all.length + " 완료"; prog.style.color = n && n === all.length ? "var(--good)" : ""; }
+    (d.sel || []).filter(function(k){ return MUS[k]; }).forEach(function(k){
+      var list = ((d.ex || {})[k] || []).filter(function(x){ return (x.name || "").trim(); }); if (!list.length) return;
+      var sec = el("div", "mus"); sec.style.setProperty("--c", PCOL[MUS[k][1]]);
+      var h3 = el("h3", null, MUS[k][0]); if (MUS[k][1]) h3.appendChild(el("small", null, MUS[k][1])); sec.appendChild(h3);
+      list.forEach(function(x, i){
+        var key = k + ":" + i, parts = [];
+        if (String(x.kg || "").trim()) parts.push(String(x.kg).trim() + (/^[\d.]+$/.test(String(x.kg).trim()) ? "kg" : ""));
+        if (String(x.reps || "").trim()) parts.push(String(x.reps).trim() + (/^[\d.]+$/.test(String(x.reps).trim()) ? "회" : ""));
+        if (String(x.sets || "").trim()) parts.push(String(x.sets).trim() + (/^[\d.]+$/.test(String(x.sets).trim()) ? "세트" : ""));
+        var item = {key:key, text:x.name.trim() + (parts.length ? " " + parts.join(" × ") : "")}; all.push(item);
+        var lab = el("label", "rstep"), cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !!done[key];
+        var tx = el("span"); tx.appendChild(el("b", null, x.name.trim())); tx.appendChild(el("small", null, parts.join(" × ") || "횟수 자유"));
+        cb.addEventListener("change", function(){ if (cb.checked) done[key] = 1; else delete done[key]; try{ localStorage.setItem(rtKey(r.id), JSON.stringify(done)); }catch(e){} lab.classList.toggle("done", cb.checked); count(); });
+        lab.classList.toggle("done", cb.checked); lab.appendChild(cb); lab.appendChild(tx); sec.appendChild(lab);
+      });
+      box.appendChild(sec);
+    });
+    count();
+    if ((d.feedback || "").trim()){ var fb = el("div", "fbbox"); fb.appendChild(el("small", null, "트레이너 피드백")); fb.appendChild(document.createTextNode(d.feedback.trim())); box.appendChild(fb); }
+    var mg = mediaBox(d.media); if (mg){ box.appendChild(el("div", "rph", "수업 때 내 동작")); box.appendChild(mg); fillMedia(box); }
+    var use = el("button", "ghost", "한 운동을 인증 메모에 넣기"); use.type = "button"; use.style.cssText = "width:100%;margin-top:12px";
+    use.addEventListener("click", function(){
+      var picked = all.filter(function(x){ return done[x.key]; }); if (!picked.length) picked = all;
+      var text = label(r) + " 수업 루틴: " + picked.map(function(x){ return x.text; }).join(", ");
+      $("selfNote").value = text.length > 200 ? text.slice(0, 199) + "…" : text;
+      $("selfNote").scrollIntoView({behavior:"smooth", block:"center"}); say("smsg", "메모에 넣었어요. 사진을 찍고 인증을 올려주세요.", "var(--good)");
+    });
+    box.appendChild(use);
+  }
   function loadClasses(){
     var box = $("classPane"); box.textContent = ""; box.appendChild(el("div", "card muted", "불러오는 중…"));
     App.listPrograms(member.id).then(function(rows){
@@ -765,8 +861,10 @@
         });
         if (!sel.length) card.appendChild(el("div", "none", "기록된 운동이 없어요."));
         if ((d.feedback || "").trim()){ var fb = el("div", "fbbox"); fb.appendChild(el("small", null, "트레이너 피드백")); fb.appendChild(document.createTextNode(d.feedback.trim())); card.appendChild(fb); }
+        var mg = mediaBox(d.media); if (mg) card.appendChild(mg);
         box.appendChild(card);
       });
+      fillMedia(box);
     }, function(e){ box.textContent = ""; box.appendChild(el("div", "card muted", errText(e))); });
   }
   $("paneTabs").addEventListener("click", function(e){
@@ -779,7 +877,7 @@
     $("reportPane").classList.toggle("hidden", pane !== "report"); if (pane === "report") loadReport();
     if (pane !== "diet") closeEditor();
     if (pane === "class") loadClasses();
-    if (pane === "self") loadSelf();
+    if (pane === "self"){ loadSelf(); loadRoutine(); }
   });
 
   // ---------- 주간 목표: 수업은 저장된 수업 기록, 개인운동은 인증으로 센다 (월~일, 하루에 여러 번은 1회) ----------

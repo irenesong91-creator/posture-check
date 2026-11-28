@@ -1,5 +1,5 @@
 // 탈퇴. 로그인한 본인 계정만 지운다.
-//  - 회원: 본인이 연결된 폴더의 식단·개인운동·인바디·피드백과 사진을 지우고 연결을 끊은 뒤 계정을 삭제한다.
+//  - 회원: 본인이 연결된 폴더의 식단·개인운동·인바디·피드백과 사진(자세 사진, 수업 사진·영상 포함)을 지우고 연결을 끊은 뒤 계정을 삭제한다.
 //          폴더 자체(이름, 목표, 수업 기록, 자세 측정)는 담당 트레이너의 기록으로 남는다.
 //  - 트레이너: 담당 회원 폴더 전체와 사진을 지우고 계정을 삭제한다.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -7,7 +7,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const SB_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const ANON = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-const BUCKET = "meal-photos";
+const BUCKETS = ["meal-photos", "lesson-media"];
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -30,11 +30,13 @@ Deno.serve(async (req) => {
     const admin = createClient(SB_URL, SERVICE, { auth: { persistSession: false } });
 
     const wipePhotos = async (memberId: string) => {
-      for (let i = 0; i < 20; i++) {
-        const { data: files } = await admin.storage.from(BUCKET).list(memberId, { limit: 500 });
-        if (!files || !files.length) break;
-        const { error } = await admin.storage.from(BUCKET).remove(files.map((f) => `${memberId}/${f.name}`));
-        if (error) throw error;
+      for (const bucket of BUCKETS) {
+        for (let i = 0; i < 20; i++) {
+          const { data: files } = await admin.storage.from(bucket).list(memberId, { limit: 500 });
+          if (!files || !files.length) break;
+          const { error } = await admin.storage.from(bucket).remove(files.map((f) => `${memberId}/${f.name}`));
+          if (error) throw error;
+        }
       }
     };
     const must = (r: { error: unknown }) => { if (r.error) throw r.error; };

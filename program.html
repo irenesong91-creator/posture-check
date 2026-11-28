@@ -85,6 +85,14 @@
     .sec{scroll-margin-top:calc(38vh + 96px)}
   }
   #msg{font-size:13px;color:var(--muted);margin-top:10px;min-height:18px;text-align:center}
+  .mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}
+  .mgrid:empty{display:none}
+  .mcell{position:relative;aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:#0f1215}
+  .mcell img,.mcell video{width:100%;height:100%;object-fit:cover;display:block}
+  .mcell .mnone{height:100%;display:flex;align-items:center;justify-content:center;color:#8b94a1;font-size:11.5px;text-align:center;padding:6px}
+  .mdel{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:13px;padding:0;display:flex;align-items:center;justify-content:center}
+  .mpick{position:relative;overflow:hidden;display:flex;justify-content:center}
+  .mpick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
 </style>
 </head>
 <body>
@@ -124,6 +132,11 @@
       <label class="f" for="feedback">피드백</label>
       <textarea id="feedback" placeholder="오늘 수업에서 좋았던 점, 다음 수업까지 신경 쓸 점"></textarea>
 
+      <label class="f">동작 사진 · 영상</label>
+      <div id="mediaGrid" class="mgrid"></div>
+      <div class="btn ghost mpick" style="width:100%">+ 사진 · 영상 추가<input type="file" id="mediaInput" accept="image/*,video/*" multiple aria-label="동작 사진과 영상 추가"></div>
+      <div id="mediaMsg" style="font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.5">회원이 동작하는 모습을 올리면 회원 앱의 수업 기록과 개인운동 루틴에 함께 보여요. 영상은 20초 안쪽으로 짧게 찍어주세요 (파일당 50MB까지, 수업당 6개까지).</div>
+
       <div class="savebar">
         <button class="primary" id="cloudBtn">회원 폴더에 저장</button>
         <button class="ghost" id="saveBtn">JPG로 저장</button>
@@ -135,7 +148,7 @@
 </div>
 
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=11290055"></script>
+<script src="app.js?v=11290851"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <script type="module">
 import * as THREE from "three";
@@ -164,7 +177,7 @@ const muscleOf = k => k === "etc" ? ETC : MUSCLES.find(m => m.key === k);
 const colorOf = k => { const m = muscleOf(k); return m && m.part ? partOf(m.part).color : "#8b94a1"; };
 const $ = id => document.getElementById(id);
 const blank = () => ({name:"", kg:"", reps:"", sets:""});
-const state = {member:"", date:"", sel:[], ex:{}, feedback:"", active:null, id:null, memberId:null};
+const state = {member:"", date:"", sel:[], ex:{}, feedback:"", active:null, id:null, memberId:null, media:[]};
 const KEY = "program-draft-v2";
 let openPart = null;
 
@@ -305,6 +318,7 @@ try{
   const s = JSON.parse(localStorage.getItem(KEY));
   if (s && Array.isArray(s.sel) && s.ex && typeof s.ex === "object"){
     Object.assign(state, s); state.sel = state.sel.filter(k => muscleOf(k));
+    if (!Array.isArray(state.media)) state.media = [];
   }
 }catch(_){}
 if (!state.date) state.date = today();
@@ -411,13 +425,90 @@ const App = window.App, memberSel = $("memberSel"), names = {};
 const note = (t, c) => { const m = $("msg"); m.textContent = t; m.style.color = c || ""; };
 function syncInputs(){ $("member").value = state.member || ""; $("date").value = state.date || ""; $("feedback").value = state.feedback || ""; memberSel.value = state.memberId || ""; }
 function resetProgram(keepMember){
+  dropMedia(!state.id);                 // 저장하지 않은 초안의 파일은 지우고, 저장된 기록의 파일은 그대로 둔다
   state.sel = []; state.ex = {}; state.feedback = ""; state.active = null; state.id = null; state.date = today();
   if (!keepMember){ state.memberId = null; state.member = ""; }
   openPart = null; syncInputs(); render(); save();
 }
 $("newBtn").addEventListener("click", () => { resetProgram(true); note("새 프로그램을 시작했어요."); window.scrollTo(0, 0); });
+// ---------- 동작 사진 · 영상 ----------
+const MEDIA_MAX = 6, VIDEO_MAX = 50 * 1024 * 1024, DEFAULT_MEDIA_MSG = $("mediaMsg").textContent;
+function mediaNote(t, color){ const m = $("mediaMsg"); m.textContent = t || DEFAULT_MEDIA_MSG; m.style.color = color || "var(--muted)"; }
+function dropMedia(deleteFiles){
+  const paths = (state.media || []).map(x => x.p);
+  if (deleteFiles && paths.length && App && App.ready) App.removeMedia(paths);
+  state.media = []; renderMedia();
+}
+let mediaSeq = 0;
+async function renderMedia(){
+  const box = $("mediaGrid"), list = state.media || [], seq = ++mediaSeq;
+  box.textContent = "";
+  if (!list.length) return;
+  let urls = {};
+  try{ urls = await App.signMedia(list.map(x => x.p)); }catch(_){}
+  if (seq !== mediaSeq) return;
+  box.textContent = "";
+  list.forEach((x, i) => {
+    const cell = document.createElement("div"); cell.className = "mcell";
+    const u = urls[x.p];
+    if (!u){ const d = document.createElement("div"); d.className = "mnone"; d.textContent = "불러올 수 없음"; cell.appendChild(d); }
+    else if (x.t === "video"){ const v = document.createElement("video"); v.src = u + "#t=0.1"; v.preload = "metadata"; v.muted = true; v.playsInline = true; v.controls = true; v.setAttribute("aria-label", "동작 영상 " + (i + 1)); cell.appendChild(v); }
+    else { const im = document.createElement("img"); im.src = u; im.alt = "동작 사진 " + (i + 1); cell.appendChild(im); }
+    const del = document.createElement("button"); del.type = "button"; del.className = "mdel"; del.textContent = "✕"; del.setAttribute("aria-label", (x.t === "video" ? "영상 " : "사진 ") + (i + 1) + " 빼기");
+    del.addEventListener("click", () => {
+      state.media = state.media.filter(y => y !== x); App.removeMedia([x.p]); save(); renderMedia();
+      mediaNote(state.id ? "뺐어요. 「회원 폴더에 저장」을 눌러야 회원 화면에도 반영됩니다." : "", state.id ? "#f5b84a" : "");
+    });
+    cell.appendChild(del); box.appendChild(cell);
+  });
+}
+function shrinkImage(file){
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const s = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas");
+      c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s);
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      c.toBlob(b => b ? res(b) : rej(new Error("사진을 처리하지 못했어요.")), "image/jpeg", 0.85);
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error("사진을 열 수 없어요.")); };
+    im.src = url;
+  });
+}
+let mediaBusy = false;
+$("mediaInput").addEventListener("change", async e => {
+  const files = Array.from(e.target.files || []); e.target.value = "";
+  if (!files.length || mediaBusy) return;
+  if (!App || !App.ready || !(await App.session())){ mediaNote("사진 · 영상을 올리려면 「회원」 탭에서 먼저 로그인해 주세요.", "#f5b84a"); return; }
+  if (!state.memberId){ memberSel.focus(); mediaNote("어느 회원의 수업인지 먼저 골라주세요.", "#f5b84a"); return; }
+  state.media = state.media || [];
+  mediaBusy = true; let done = 0; const problems = [];
+  for (const f of files){
+    if (state.media.length >= MEDIA_MAX){ problems.push("수업당 " + MEDIA_MAX + "개까지만 올릴 수 있어요."); break; }
+    const isVideo = /^video\//.test(f.type) || /\.(mp4|mov|webm|m4v)$/i.test(f.name);
+    mediaNote((isVideo ? "영상" : "사진") + " 올리는 중… (" + (done + 1) + "/" + files.length + ") 화면을 닫지 마세요.");
+    try{
+      const id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2));
+      if (isVideo){
+        if (f.size > VIDEO_MAX){ problems.push("「" + f.name + "」은 " + Math.round(f.size / 1048576) + "MB라 올릴 수 없어요. 50MB 이하(20초 안쪽)로 다시 찍어주세요."); continue; }
+        const type = /quicktime|\.mov$/i.test(f.type + f.name) ? "video/quicktime" : /webm/i.test(f.type + f.name) ? "video/webm" : "video/mp4";
+        const path = state.memberId + "/l-" + id + "." + (type === "video/quicktime" ? "mov" : type === "video/webm" ? "webm" : "mp4");
+        await App.uploadMedia(path, f, type); state.media.push({p:path, t:"video"});
+      } else {
+        const path = state.memberId + "/l-" + id + ".jpg";
+        await App.uploadMedia(path, await shrinkImage(f), "image/jpeg"); state.media.push({p:path, t:"image"});
+      }
+      done++; save();
+    }catch(err){ problems.push("「" + f.name + "」을 올리지 못했어요. " + ((err && err.message) || "")); }
+  }
+  mediaBusy = false; renderMedia();
+  if (problems.length) mediaNote(problems.join(" "), "#f2675a");
+  else mediaNote(done + "개를 올렸어요. 「회원 폴더에 저장」을 눌러야 회원 화면에 보입니다.", "#5ad28c");
+});
+
 memberSel.addEventListener("change", () => {
   const id = memberSel.value;
+  if ((state.media || []).length){ dropMedia(!state.id); mediaNote("회원을 바꿔서 올려둔 사진 · 영상은 뺐어요. 이 회원 것으로 다시 올려주세요.", "#f5b84a"); }
   state.memberId = id || null; state.member = id ? names[id] : ""; $("member").value = state.member;
   state.id = null;                       // 다른 회원으로 바꾸면 새 기록으로 저장한다
   if (App) App.setCurrent(id ? {id, name:names[id]} : null); save();
@@ -429,7 +520,7 @@ $("cloudBtn").addEventListener("click", async () => {
   const ex = {}; state.sel.forEach(k => { ex[k] = (state.ex[k] || []).filter(r => (r.name || "").trim()); });
   b.disabled = true; note("저장하는 중…");
   try{
-    const r = await App.saveProgram(state.id, state.memberId, state.date || today(), {sel: state.sel, ex, feedback: state.feedback});
+    const r = await App.saveProgram(state.id, state.memberId, state.date || today(), {sel: state.sel, ex, feedback: state.feedback, media: state.media || []});
     state.id = r.id; save(); App.notify(state.memberId, "program", state.date || today()); note((names[state.memberId] || "") + " 회원 폴더에 저장했어요.", "#5ad28c");
   }catch(e){ note("저장하지 못했어요. " + ((e && e.message) || ""), "#f2675a"); }
   b.disabled = false;
@@ -446,9 +537,9 @@ $("cloudBtn").addEventListener("click", async () => {
     try{
       const p = await App.getProgram(decodeURIComponent(want[1])), d = p.data || {};
       state.id = p.id; state.memberId = p.member_id; state.member = names[p.member_id] || ""; state.date = p.workout_date;
-      state.sel = (d.sel || []).filter(k => muscleOf(k)); state.ex = d.ex || {}; state.feedback = d.feedback || ""; state.active = null;
+      state.sel = (d.sel || []).filter(k => muscleOf(k)); state.ex = d.ex || {}; state.feedback = d.feedback || ""; state.active = null; state.media = Array.isArray(d.media) ? d.media : [];
       state.sel.forEach(k => { if (!state.ex[k] || !state.ex[k].length) state.ex[k] = [blank()]; });
-      syncInputs(); render(); save(); note("저장된 프로그램을 불러왔어요. 고친 뒤 다시 저장하면 덮어씁니다.");
+      syncInputs(); render(); renderMedia(); save(); note("저장된 프로그램을 불러왔어요. 고친 뒤 다시 저장하면 덮어씁니다.");
       return;
     }catch(_){ note("프로그램을 불러오지 못했어요.", "#f2675a"); }
   }
@@ -456,10 +547,11 @@ $("cloudBtn").addEventListener("click", async () => {
   if (/[?&]new=1/.test(location.search) && state.id){ resetProgram(true); history.replaceState(null, "", location.pathname); }   // 저장해 둔 지난 기록 위에 덮어쓰지 않도록 새로 시작
   if (cur && names[cur.id] && cur.id !== state.memberId){
     if (state.id) resetProgram(true);                  // 다른 회원의 저장본이 열려 있었다면 새로 시작
+    else if ((state.media || []).length) dropMedia(true);   // 다른 회원 초안에 올려둔 파일은 따라가지 않게 지운다
     state.memberId = cur.id; state.member = names[cur.id]; save();
   }
   if (state.memberId && !names[state.memberId]){ state.memberId = null; state.id = null; }
-  syncInputs();
+  syncInputs(); renderMedia();
 })();
 
 // ---------- JPG 저장 ----------
