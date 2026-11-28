@@ -70,16 +70,18 @@
   </nav>
   <header>
     <h1>자세 정렬 측정</h1>
-    <span class="tag">정면 · 실시간</span>
+    <span class="tag" id="viewTag">정면</span>
   </header>
 
+  <div class="seg" id="viewSeg" style="margin:0 0 12px">
+    <button data-v="front" class="on">정면</button>
+    <button data-v="left">좌측</button>
+    <button data-v="right">우측</button>
+  </div>
+
   <div class="card" id="intro">
-    <div class="muted">회원의 정면 전신 사진 한 장으로 어깨·골반·머리의 좌우 기울기를 잽니다.</div>
-    <ul class="tips muted">
-      <li>머리부터 발끝까지 전신이 나오게</li>
-      <li>카메라는 가슴 높이에서 수평으로</li>
-      <li>몸에 붙는 옷, 팔은 자연스럽게 내리고</li>
-    </ul>
+    <div class="muted" id="guideLead"></div>
+    <ul class="tips muted" id="guideTips"></ul>
     <div class="row">
       <button class="primary" id="camBtn">카메라로 측정</button>
       <div class="btn ghost pick">사진에서 선택<input id="fileInput" type="file" accept="image/*" aria-label="사진에서 선택"></div>
@@ -95,6 +97,10 @@
       <button class="ghost" id="flipBtn">카메라 전환</button>
       <button class="ghost" id="cancelBtn">취소</button>
     </div>
+    <div class="seg hidden" id="faceSeg">
+      <button data-f="-1">얼굴이 화면 왼쪽을 봄</button>
+      <button data-f="1">얼굴이 화면 오른쪽을 봄</button>
+    </div>
     <div class="seg" id="mirrorSeg">
       <button data-m="0" class="on">후면 카메라 사진</button>
       <button data-m="1">셀카(좌우 반전)</button>
@@ -104,14 +110,15 @@
   <div class="card hidden" id="resultCard">
     <div class="score">
       <div class="num" id="scoreNum">–</div>
-      <div class="lbl"><b style="color:var(--text)">좌우 대칭 점수</b><br>기울기 4개 항목을 합산한 참고 지표</div>
+      <div class="lbl"><b style="color:var(--text)" id="scoreLbl">좌우 대칭 점수</b><br>4개 항목을 합산한 참고 지표</div>
     </div>
     <div id="metrics" style="margin-top:12px"></div>
     <div class="legend">
-      <span><i class="dot" style="background:var(--good)"></i>양호 (1.5° 미만)</span>
-      <span><i class="dot" style="background:var(--warn)"></i>주의 (3° 미만)</span>
+      <span><i class="dot" style="background:var(--good)"></i>양호</span>
+      <span><i class="dot" style="background:var(--warn)"></i>주의</span>
       <span><i class="dot" style="background:var(--bad)"></i>교정 필요</span>
     </div>
+    <button class="primary hidden" id="nextBtn" style="margin-top:14px"></button>
   </div>
 
   <div class="card hidden" id="saveCard">
@@ -120,7 +127,7 @@
       <input type="text" id="member" placeholder="회원 이름" maxlength="20" autocomplete="off">
       <button class="primary" id="saveBtn" style="flex:0 0 96px">저장</button>
     </div>
-    <div class="muted" style="margin-top:8px">같은 이름으로 다시 재면 이전 측정과의 변화가 표시됩니다. 사진은 저장하지 않고 수치만 이 기기에 남습니다.</div>
+    <div class="muted" style="margin-top:8px">측정한 정면·좌측·우측 수치가 한 번에 저장됩니다. 같은 이름으로 다시 재면 이전 측정과의 변화가 표시돼요. 사진은 저장하지 않고 수치만 이 기기에 남습니다.</div>
     <div class="row" style="margin-top:12px">
       <button class="ghost" id="retryBtn">카메라로 다시 측정</button>
       <div class="btn ghost pick">사진에서 선택<input type="file" accept="image/*" aria-label="사진에서 선택"></div>
@@ -172,12 +179,24 @@
   var $ = function(id){ return document.getElementById(id); };
   var cv = $("cv"), ctx = cv.getContext("2d");
   var img = null, pts = null, mirrored = false, dragging = null, lastMetrics = null;
+  var view = "front", facing = -1;              // facing: 측면에서 얼굴이 보는 화면 방향 (-1 왼쪽, 1 오른쪽)
+  var store = {front:null, left:null, right:null}, measured = {front:null, left:null, right:null};
+  var VIEW_NAME = {front:"정면", left:"좌측", right:"우측"};
 
   // 회원 기준 좌/우. 후면 카메라 사진에서는 회원의 오른쪽이 화면 왼쪽에 있다.
-  var KEYS = ["earR","earL","shR","shL","hipR","hipL","kneeR","kneeL","ankR","ankL"];
-  var MP = {earL:7, earR:8, shL:11, shR:12, hipL:23, hipR:24, kneeL:25, kneeR:26, ankL:27, ankR:28};
-  var DEFAULTS = {earR:[.45,.12],earL:[.55,.12],shR:[.38,.24],shL:[.62,.24],hipR:[.43,.52],hipL:[.57,.52],
-                  kneeR:[.44,.72],kneeL:[.56,.72],ankR:[.45,.92],ankL:[.55,.92]};
+  var FRONT_KEYS = ["earR","earL","shR","shL","hipR","hipL","kneeR","kneeL","ankR","ankL"];
+  var SIDE_KEYS = ["ear","sh","hip","knee","ank"];
+  var MP_FRONT = {earL:7, earR:8, shL:11, shR:12, hipL:23, hipR:24, kneeL:25, kneeR:26, ankL:27, ankR:28};
+  var MP_SIDE = {left:{ear:7, sh:11, hip:23, knee:25, ank:27}, right:{ear:8, sh:12, hip:24, knee:26, ank:28}};
+  var DEF_FRONT = {earR:[.45,.12],earL:[.55,.12],shR:[.38,.24],shL:[.62,.24],hipR:[.43,.52],hipL:[.57,.52],
+                   kneeR:[.44,.72],kneeL:[.56,.72],ankR:[.45,.92],ankL:[.55,.92]};
+  var DEF_SIDE = {ear:[.5,.12], sh:[.5,.24], hip:[.5,.52], knee:[.5,.72], ank:[.5,.92]};
+  function K(){ return view === "front" ? FRONT_KEYS : SIDE_KEYS; }
+  function idx(k){ return view === "front" ? MP_FRONT[k] : MP_SIDE[view][k]; }
+  function def(k){ return view === "front" ? DEF_FRONT[k] : DEF_SIDE[k]; }
+  function defaultFacing(){ return (view === "left" ? -1 : 1) * (mirrored ? -1 : 1); }
+  // 코가 귀보다 어느 쪽에 있는지로 얼굴 방향을 정한다
+  function facingFrom(lm){ var n = lm[0], e = lm[idx("ear")]; return (n && e && Math.abs(n.x - e.x) > 0.005) ? (n.x < e.x ? -1 : 1) : defaultFacing(); }
   var css = getComputedStyle(document.documentElement);
   var C = {accent:css.getPropertyValue("--accent").trim(), good:css.getPropertyValue("--good").trim(),
            warn:css.getPropertyValue("--warn").trim(), bad:css.getPropertyValue("--bad").trim()};
@@ -219,7 +238,7 @@
     var f = e.target.files && e.target.files[0];
     e.target.value = "";
     if (!f) return;
-    stopCam(); $("liveBar").classList.add("hidden"); $("mirrorSeg").classList.remove("hidden");
+    stopCam(); $("liveBar").classList.add("hidden"); $("mirrorSeg").classList.toggle("hidden", view !== "front");
     mirrored = !!document.querySelector("#mirrorSeg button.on[data-m='1']");
     var url = URL.createObjectURL(f);
     var im = new Image();
@@ -241,9 +260,9 @@
         var lm = r && r.poseLandmarks;
         if (!lm){ manual("사람을 찾지 못했어요."); return; }
         pts = {};
-        KEYS.forEach(function(k){ var p = lm[MP[k]]; pts[k] = {x:p.x*cv.width, y:p.y*cv.height}; });
+        K().forEach(function(k){ var p = lm[idx(k)]; pts[k] = {x:p.x*cv.width, y:p.y*cv.height}; });
         // 셀카처럼 좌우가 뒤집힌 사진이어도 모델은 화면 기준으로 좌우를 잡으므로, 화면 왼쪽 점을 R로 통일
-        normalizeSides();
+        if (view === "front") normalizeSides(); else facing = facingFrom(lm);
         setStatus("<b>분석 완료.</b> 점이 어긋나 보이면 손가락으로 끌어서 맞춰주세요.");
         update();
       }).catch(function(){ if (img === off) manual("자동 인식을 쓸 수 없어요."); });
@@ -253,8 +272,9 @@
   }
   function manual(why){
     pts = {};
-    KEYS.forEach(function(k){ pts[k] = {x:DEFAULTS[k][0]*cv.width, y:DEFAULTS[k][1]*cv.height}; });
-    setStatus("<b>" + why + "</b> 점 10개를 귀·어깨·골반·무릎·발목 위치로 끌어다 놓으면 바로 계산됩니다.");
+    K().forEach(function(k){ pts[k] = {x:def(k)[0]*cv.width, y:def(k)[1]*cv.height}; });
+    if (view !== "front") facing = defaultFacing();
+    setStatus("<b>" + why + "</b> 점 " + K().length + "개를 귀·어깨·골반·무릎·발목 위치로 끌어다 놓으면 바로 계산됩니다.");
     update();
   }
   function normalizeSides(){
@@ -273,24 +293,49 @@
     return subjLeft ? "왼쪽" : "오른쪽";
   }
   function compute(){
+    if (view !== "front") return computeSide();
     var sh = tilt(pts.shR, pts.shL), hip = tilt(pts.hipR, pts.hipL), ear = tilt(pts.earR, pts.earL);
     var ms = mid(pts.shR, pts.shL), mh = mid(pts.hipR, pts.hipL);
     var trunk = Math.atan2(ms.x - mh.x, mh.y - ms.y) * 180 / Math.PI; // 양수면 화면 오른쪽으로 기움
-    function m(key, name, v, descFn){
+    function m(key, name, v, flat, descFn){
       var a = Math.abs(v);
-      return {key:key, name:name, value:a, desc: a < 0.5 ? "거의 수평" : descFn(v > 0)};
+      return {key:key, name:name, value:a, t:[1.5, 3], desc: a < 0.5 ? flat : descFn(v > 0)};
     }
     var list = [
-      m("shoulder","어깨 기울기", sh, function(r){ return sideName(r) + " 어깨가 높음"; }),
-      m("pelvis","골반 기울기", hip, function(r){ return sideName(r) + " 골반이 높음"; }),
-      m("head","머리 기울기", ear, function(r){ return sideName(!r) + "으로 머리가 기욺"; }),
-      m("trunk","몸통 중심선", trunk, function(r){ return "상체가 " + sideName(r) + "으로 치우침"; })
+      m("shoulder","어깨 기울기", sh, "거의 수평", function(r){ return sideName(r) + " 어깨가 높음"; }),
+      m("pelvis","골반 기울기", hip, "거의 수평", function(r){ return sideName(r) + " 골반이 높음"; }),
+      m("head","머리 기울기", ear, "거의 수평", function(r){ return sideName(!r) + "으로 머리가 기욺"; }),
+      m("trunk","몸통 중심선", trunk, "거의 수직", function(r){ return "상체가 " + sideName(r) + "으로 치우침"; })
     ];
-    list[3].desc = list[3].value < 0.5 ? "거의 수직" : list[3].desc;
     var pen = list[0].value*4 + list[1].value*4 + list[2].value*2 + list[3].value*4;
     return {list:list, score: Math.max(40, Math.round(100 - pen))};
   }
-  function level(v){ return v < 1.5 ? "good" : v < 3 ? "warn" : "bad"; }
+  // 측면: 발목에서 올린 수직선을 기준으로 귀·어깨·골반·무릎이 앞뒤로 얼마나 벗어났는지 잰다. 앞쪽이 양수.
+  function computeSide(){
+    var f = facing, D = 180 / Math.PI;
+    function lean(top, bottom){ return Math.atan2((top.x - bottom.x) * f, bottom.y - top.y) * D; }
+    var head = lean(pts.ear, pts.sh), trunk = lean(pts.sh, pts.hip), bodyL = lean(pts.ear, pts.ank);
+    var v1 = {x:pts.hip.x - pts.knee.x, y:pts.hip.y - pts.knee.y}, v2 = {x:pts.ank.x - pts.knee.x, y:pts.ank.y - pts.knee.y};
+    var cosv = (v1.x*v2.x + v1.y*v2.y) / (Math.hypot(v1.x, v1.y) * Math.hypot(v2.x, v2.y) || 1);
+    var bend = 180 - Math.acos(Math.max(-1, Math.min(1, cosv))) * D;
+    var dy = (pts.ank.y - pts.hip.y) || 1, lineX = pts.hip.x + (pts.ank.x - pts.hip.x) * ((pts.knee.y - pts.hip.y) / dy);
+    var kneeFwd = (pts.knee.x - lineX) * f > 0;
+    var p = view + "_";
+    function m(key, name, v, t, flatAt, flat, fwd, back, positive){
+      var a = Math.abs(v);
+      return {key:p + key, name:name, value:a, t:t, desc: a < flatAt ? flat : (positive ? fwd : back)};
+    }
+    var list = [
+      m("head", "머리 위치 (거북목)", head, [10, 18], 4, "어깨 바로 위에 가까움", "머리가 어깨보다 앞으로 나옴", "머리가 어깨보다 뒤에 있음", head > 0),
+      m("trunk", "상체 기울기", trunk, [4, 8], 1.5, "거의 수직", "어깨가 골반보다 앞으로 나옴", "상체가 뒤로 젖혀짐", trunk > 0),
+      m("knee", "무릎 정렬", bend, [5, 10], 2, "거의 일직선", "무릎이 앞으로 굽어 있음", "무릎이 뒤로 밀림 (과신전)", kneeFwd),
+      m("body", "전신 중심선", bodyL, [3, 6], 1, "거의 수직", "몸 전체가 앞으로 쏠림", "몸 전체가 뒤로 쏠림", bodyL > 0)
+    ];
+    var pen = 0;
+    list.forEach(function(x, i){ pen += Math.max(0, x.value - x.t[0] * 0.5) * [1.5, 3, 1.5, 3][i]; });
+    return {list:list, score: Math.max(40, Math.round(100 - pen))};
+  }
+  function level(m){ return m.value < m.t[0] ? "good" : m.value < m.t[1] ? "warn" : "bad"; }
 
   // ---------- 그리기 ----------
   function line(a, b, color, w){ ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); }
@@ -305,7 +350,8 @@
     for (var y = step; y < H; y += step){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
     if (!pts) return;
     var met = lastMetrics ? lastMetrics.list : null;
-    function col(i){ return met ? C[level(met[i].value)] : C.accent; }
+    function col(i){ return met ? C[level(met[i])] : C.accent; }
+    if (view !== "front"){ drawSide(u, col, met); return; }
     var ms = mid(pts.shR, pts.shL), mh = mid(pts.hipR, pts.hipL), ma = mid(pts.ankR, pts.ankL);
     // 발 중심에서 올린 수직 기준선
     ctx.setLineDash([8*u, 8*u]); line({x:ma.x,y:0},{x:ma.x,y:H},"rgba(255,255,255,.55)",1.5*u); ctx.setLineDash([]);
@@ -319,7 +365,7 @@
     line(pts.earR, pts.earL, col(2), 3*u);
     line(pts.shR, pts.shL, col(0), 4*u);
     line(pts.hipR, pts.hipL, col(1), 4*u);
-    KEYS.forEach(function(k){
+    K().forEach(function(k){
       var p = pts[k];
       ctx.beginPath(); ctx.arc(p.x, p.y, 7*u, 0, 6.2832);
       ctx.fillStyle = dragging === k ? C.accent : "#fff"; ctx.fill();
@@ -337,6 +383,30 @@
     }
   }
 
+  function drawSide(u, col, met){
+    var W = cv.width, H = cv.height;
+    ctx.setLineDash([8*u, 8*u]); line({x:pts.ank.x, y:0}, {x:pts.ank.x, y:H}, "rgba(255,255,255,.6)", 1.5*u); ctx.setLineDash([]);
+    line(pts.hip, pts.knee, col(2), 4*u); line(pts.knee, pts.ank, col(2), 4*u);
+    line(pts.sh, pts.hip, col(1), 4*u);
+    line(pts.ear, pts.sh, col(0), 4*u);
+    SIDE_KEYS.forEach(function(k){
+      var p = pts[k];
+      ctx.beginPath(); ctx.arc(p.x, p.y, 7*u, 0, 6.2832);
+      ctx.fillStyle = dragging === k ? C.accent : "#fff"; ctx.fill();
+      ctx.lineWidth = 2*u; ctx.strokeStyle = "rgba(0,0,0,.55)"; ctx.stroke();
+    });
+    if (met){
+      ctx.font = "700 " + Math.round(15*u) + "px sans-serif"; ctx.textBaseline = "middle";
+      [[0, pts.ear], [1, pts.sh], [2, pts.knee]].forEach(function(t){
+        var txt = met[t[0]].value.toFixed(1) + "°", tw = ctx.measureText(txt).width, pad = 6*u;
+        var x = facing > 0 ? t[1].x - 14*u - tw - pad*2 : t[1].x + 14*u; x = Math.max(4, Math.min(x, W - tw - pad*2 - 4));
+        var y = t[1].y;
+        ctx.fillStyle = "rgba(10,12,15,.8)"; ctx.fillRect(x, y - 12*u, tw + pad*2, 24*u);
+        ctx.fillStyle = col(t[0]); ctx.fillText(txt, x + pad, y);
+      });
+    }
+  }
+
   // ---------- 결과 표시 ----------
   function prevFor(name){
     var h = loadHist();
@@ -345,6 +415,11 @@
   }
   function update(){
     lastMetrics = compute();
+    store[view] = {img:img, pts:pts, mirrored:mirrored, facing:facing}; measured[view] = lastMetrics;
+    $("scoreLbl").textContent = view === "front" ? "좌우 대칭 점수" : VIEW_NAME[view] + " 측면 정렬 점수";
+    $("faceSeg").classList.toggle("hidden", view === "front");
+    Array.prototype.forEach.call($("faceSeg").children, function(c){ c.classList.toggle("on", parseInt(c.dataset.f, 10) === facing); });
+    syncViews();
     draw();
     var name = $("member").value.trim(), prev = name ? prevFor(name) : null;
     $("scoreNum").textContent = lastMetrics.score;
@@ -352,7 +427,7 @@
     var box = $("metrics"); box.textContent = "";
     lastMetrics.list.forEach(function(m){
       var row = document.createElement("div"); row.className = "metric";
-      var dot = document.createElement("i"); dot.className = "dot"; dot.style.background = C[level(m.value)];
+      var dot = document.createElement("i"); dot.className = "dot"; dot.style.background = C[level(m)];
       var mid_ = document.createElement("div");
       var n = document.createElement("div"); n.className = "name"; n.textContent = m.name;
       var d = document.createElement("div"); d.className = "desc"; d.textContent = m.desc;
@@ -377,7 +452,7 @@
   cv.addEventListener("pointerdown", function(e){
     if (!pts) return;
     var p = toCanvas(e), best = null, bd = 34 * p.k;
-    KEYS.forEach(function(k){ var d = Math.hypot(pts[k].x - p.x, pts[k].y - p.y); if (d < bd){ bd = d; best = k; } });
+    K().forEach(function(k){ var d = Math.hypot(pts[k].x - p.x, pts[k].y - p.y); if (d < bd){ bd = d; best = k; } });
     if (best){ dragging = best; try{ cv.setPointerCapture(e.pointerId); }catch(_){} e.preventDefault(); draw(); }
   });
   cv.addEventListener("pointermove", function(e){
@@ -413,6 +488,7 @@
     }
     stopCam();
     img = null; pts = null; lastMetrics = null; liveLm = null; readySince = 0; samples = []; liveState = ""; mirrored = false;
+    $("faceSeg").classList.add("hidden");
     $("intro").classList.add("hidden"); $("stageCard").style.display = "block";
     $("resultCard").classList.add("hidden"); $("saveCard").classList.add("hidden");
     $("liveBar").classList.remove("hidden"); $("mirrorSeg").classList.add("hidden");
@@ -448,15 +524,16 @@
   }
   function onLive(r){
     liveLm = r.poseLandmarks || null;
-    var ok = !!liveLm && KEYS.every(function(k){
-      var p = liveLm[MP[k]];
+    var ok = !!liveLm && K().every(function(k){
+      var p = liveLm[idx(k)];
       return (p.visibility === undefined || p.visibility > 0.6) && p.x > 0.02 && p.x < 0.98 && p.y > 0.02 && p.y < 0.98;
     });
     var now = performance.now();
     if (!ok){
       readySince = 0; samples = [];
       liveStatus(liveLm ? "partial" : "none", liveLm ? "머리부터 발끝까지 화면에 들어오게 <b>조금 더 뒤로</b> 가주세요."
-                                                     : "회원이 화면 가운데에 서도록 맞춰주세요.");
+                                                     : (view === "front" ? "회원이 화면 가운데에 서도록 맞춰주세요."
+                                                                         : "회원의 <b>" + VIEW_NAME[view] + " 옆모습</b>이 카메라를 향하게 서 주세요."));
       return;
     }
     if (!readySince){ readySince = now; samples = []; }
@@ -473,11 +550,13 @@
     for (var x = step; x < W; x += step){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
     for (var y = step; y < H; y += step){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
     if (liveLm){
-      var P = function(k){ var p = liveLm[MP[k]]; return {x:p.x*W, y:p.y*H}; };
+      var P = function(k){ var p = liveLm[idx(k)]; return {x:p.x*W, y:p.y*H}; };
       var c = readySince ? C.accent : "rgba(255,255,255,.75)";
-      [["shR","shL"],["hipR","hipL"],["shR","hipR"],["shL","hipL"],["hipR","kneeR"],["hipL","kneeL"],["kneeR","ankR"],["kneeL","ankL"],["earR","earL"]]
+      (view === "front"
+        ? [["shR","shL"],["hipR","hipL"],["shR","hipR"],["shL","hipL"],["hipR","kneeR"],["hipL","kneeL"],["kneeR","ankR"],["kneeL","ankL"],["earR","earL"]]
+        : [["ear","sh"],["sh","hip"],["hip","knee"],["knee","ank"]])
         .forEach(function(b){ line(P(b[0]), P(b[1]), c, 3*u); });
-      KEYS.forEach(function(k){ var p = P(k); ctx.beginPath(); ctx.arc(p.x, p.y, 5*u, 0, 6.2832); ctx.fillStyle = "#fff"; ctx.fill(); });
+      K().forEach(function(k){ var p = P(k); ctx.beginPath(); ctx.arc(p.x, p.y, 5*u, 0, 6.2832); ctx.fillStyle = "#fff"; ctx.fill(); });
     }
     if (readySince){
       var left = Math.max(1, Math.ceil((HOLD - (performance.now() - readySince)) / 1000));
@@ -498,12 +577,12 @@
     img = off; cv.width = off.width; cv.height = off.height;
     if (!use.length){ manual("사람을 찾지 못했어요."); return; }
     pts = {};
-    KEYS.forEach(function(k){
+    K().forEach(function(k){
       var sx = 0, sy = 0;
-      use.forEach(function(s){ var p = s.lm[MP[k]]; sx += p.x; sy += p.y; });
+      use.forEach(function(s){ var p = s.lm[idx(k)]; sx += p.x; sy += p.y; });
       pts[k] = {x: sx / use.length * cv.width, y: sy / use.length * cv.height};
     });
-    normalizeSides();
+    if (view === "front") normalizeSides(); else facing = facingFrom(use[use.length - 1].lm);
     setStatus("<b>측정 완료.</b> 점이 어긋나 보이면 손가락으로 끌어서 맞춰주세요.");
     update();
   }
@@ -513,6 +592,51 @@
   $("cancelBtn").addEventListener("click", function(){ backToIntro(""); });
   $("flipBtn").addEventListener("click", function(){ facing = facing === "environment" ? "user" : "environment"; startCam(); });
   document.addEventListener("visibilitychange", function(){ if (document.hidden && live) backToIntro(""); });
+
+  // ---------- 정면 / 좌측 / 우측 전환 ----------
+  var GUIDE = {
+    front:["회원의 정면 전신으로 어깨·골반·머리의 좌우 기울기를 잽니다.", ["머리부터 발끝까지 전신이 나오게", "카메라는 가슴 높이에서 수평으로", "몸에 붙는 옷, 팔은 자연스럽게 내리고"]],
+    left: ["회원의 왼쪽 옆모습으로 거북목, 상체 기울기, 무릎 정렬을 잽니다.", ["왼쪽 어깨가 카메라를 향하게 옆으로 서기", "시선은 정면, 평소 서 있는 자세 그대로", "팔이 골반을 가리지 않게 살짝 앞으로"]],
+    right:["회원의 오른쪽 옆모습으로 거북목, 상체 기울기, 무릎 정렬을 잽니다.", ["오른쪽 어깨가 카메라를 향하게 옆으로 서기", "시선은 정면, 평소 서 있는 자세 그대로", "팔이 골반을 가리지 않게 살짝 앞으로"]]
+  };
+  function nextView(){ var o = ["front","left","right"]; for (var i = 0; i < 3; i++) if (!store[o[i]] && o[i] !== view) return o[i]; return null; }
+  function syncViews(){
+    Array.prototype.forEach.call($("viewSeg").children, function(c){
+      var v = c.dataset.v; c.classList.toggle("on", v === view); c.textContent = VIEW_NAME[v] + (store[v] ? " ✓" : "");
+    });
+    $("viewTag").textContent = VIEW_NAME[view];
+    $("guideLead").textContent = GUIDE[view][0];
+    var ul = $("guideTips"); ul.textContent = "";
+    GUIDE[view][1].forEach(function(t){ var li = document.createElement("li"); li.textContent = t; ul.appendChild(li); });
+    var n = nextView(), nb = $("nextBtn");
+    nb.classList.toggle("hidden", !n); if (n) nb.textContent = "다음: " + VIEW_NAME[n] + " 측정 →";
+  }
+  function setView(v){
+    stopCam(); $("liveBar").classList.add("hidden");
+    view = v; dragging = null;
+    var s = store[v];
+    if (s){
+      img = s.img; pts = s.pts; mirrored = s.mirrored; facing = s.facing;
+      cv.width = img.width; cv.height = img.height;
+      $("intro").classList.add("hidden"); $("stageCard").style.display = "block";
+      $("mirrorSeg").classList.toggle("hidden", v !== "front");
+      setStatus("<b>" + VIEW_NAME[v] + " 측정 결과.</b> 점을 끌어서 고칠 수 있어요.");
+      update();
+    } else {
+      img = null; pts = null; lastMetrics = null;
+      $("stageCard").style.display = "none"; $("intro").classList.remove("hidden");
+      $("resultCard").classList.add("hidden"); $("saveCard").classList.toggle("hidden", !(store.front || store.left || store.right));
+      $("camMsg").textContent = "전신이 화면에 들어오면 2초 뒤 자동으로 촬영됩니다.";
+      syncViews();
+    }
+    window.scrollTo(0, 0);
+  }
+  $("viewSeg").addEventListener("click", function(e){ var b = e.target.closest("button"); if (b && b.dataset.v !== view) setView(b.dataset.v); });
+  $("nextBtn").addEventListener("click", function(){ var n = nextView(); if (n){ setView(n); startCam(); } });
+  $("faceSeg").addEventListener("click", function(e){
+    var b = e.target.closest("button"); if (!b || !pts) return;
+    facing = parseInt(b.dataset.f, 10); update();
+  });
 
   // ---------- 좌우 반전 선택 ----------
   $("mirrorSeg").addEventListener("click", function(e){
@@ -535,17 +659,25 @@
       var d = document.createElement("div"); d.className = "muted"; d.style.fontSize = "12px"; d.textContent = r.date;
       a.appendChild(w); a.appendChild(d);
       var n = document.createElement("div"); n.className = "nums";
-      n.textContent = "점수 " + r.score + " · 어깨 " + r.m.shoulder.toFixed(1) + "° · 골반 " + r.m.pelvis.toFixed(1) + "°";
+      var parts = [];
+      if (typeof r.m.shoulder === "number") parts.push("정면 " + r.score + "점 · 어깨 " + r.m.shoulder.toFixed(1) + "° · 골반 " + r.m.pelvis.toFixed(1) + "°");
+      ["left","right"].forEach(function(v){ if (typeof r.m[v + "_head"] === "number") parts.push(VIEW_NAME[v] + " 거북목 " + r.m[v + "_head"].toFixed(1) + "°"); });
+      n.textContent = parts.join(" / ");
       row.appendChild(a); row.appendChild(n); box.appendChild(row);
     });
   }
   $("saveBtn").addEventListener("click", function(){
-    if (!lastMetrics) return;
+    if (!(measured.front || measured.left || measured.right)) return;
     var name = $("member").value.trim();
     if (!name){ $("member").focus(); $("member").placeholder = "이름을 먼저 적어주세요"; return; }
     var d = new Date(), m = {};
-    lastMetrics.list.forEach(function(x){ m[x.key] = Math.round(x.value * 10) / 10; });
-    var rec = {name:name, score:lastMetrics.score, m:m,
+    var scores = {};
+    ["front","left","right"].forEach(function(v){
+      if (!measured[v] || !store[v]) return;
+      measured[v].list.forEach(function(x){ m[x.key] = Math.round(x.value * 10) / 10; });
+      scores[v] = measured[v].score;
+    });
+    var rec = {name:name, score: scores.front !== undefined ? scores.front : lastMetrics.score, scores:scores, m:m,
       date: d.getFullYear() + "." + ("0"+(d.getMonth()+1)).slice(-2) + "." + ("0"+d.getDate()).slice(-2) + " " +
             ("0"+d.getHours()).slice(-2) + ":" + ("0"+d.getMinutes()).slice(-2)};
     var h = loadHist(); h.unshift(rec); h = h.slice(0, 50);
@@ -558,10 +690,10 @@
   $("member").addEventListener("input", function(){ if (pts) update(); });
 
   Array.prototype.forEach.call(document.querySelectorAll("input[type=file]"), function(i){ i.addEventListener("change", onFile); });
-  renderHist();
+  renderHist(); syncViews();
   // 모델을 미리 받아 둔다 (실패해도 수동 모드로 동작)
   initPose().catch(function(){});
-  window.__test = {onFile:onFile, get pts(){ return pts; }, get metrics(){ return lastMetrics; }};
+  window.__test = {onFile:onFile, setView:setView, get store(){ return store; }, get pts(){ return pts; }, get metrics(){ return lastMetrics; }};
 })();
 </script>
 </body>
