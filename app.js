@@ -93,6 +93,18 @@
         var m = {}; (list || []).forEach(function(x){ if (x && x.signedUrl) m[x.path] = x.signedUrl; }); return m;
       });
     },
+    // ---------- 개인운동 인증 ----------
+    listWorkoutLogs: function(memberId, sinceIso){
+      return need().from("workout_logs").select("id,done_at,photo_path,note").eq("member_id", memberId).gte("done_at", sinceIso)
+        .order("done_at", {ascending:false}).limit(120).then(ok);
+    },
+    addWorkoutLog: function(row){ return need().from("workout_logs").insert(row).select("id").single().then(ok); },
+    deleteWorkoutLog: function(log){
+      var del = function(){ return need().from("workout_logs").delete().eq("id", log.id).then(ok); };
+      if (!log.photo_path) return del();
+      return need().storage.from("meal-photos").remove([log.photo_path]).then(del, del);
+    },
+
     // 식약처 식품영양성분DB 검색 (서버 함수 경유). 실패하면 빈 목록을 돌려준다.
     searchFoods: function(q){
       return need().functions.invoke("food-search", {body:{q:q}}).then(function(r){

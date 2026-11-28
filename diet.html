@@ -80,6 +80,21 @@
   .seg{display:flex;background:#0f1215;border:1px solid var(--line);border-radius:10px;padding:3px}
   .seg button{flex:1;min-height:38px;padding:6px;font-size:14px;background:transparent;color:var(--muted);border-radius:8px}
   .seg button.on{background:var(--line);color:var(--text)}
+  .wk{display:grid;grid-template-columns:minmax(0,1.25fr) 1fr 1fr;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line);font-size:13.5px}
+  .wk.h{border-top:0;padding:0 0 6px;font-size:11.5px;color:var(--muted);font-weight:600}
+  .wk .w b{display:block;font-size:14px}
+  .wk .w small{color:var(--muted);font-size:11.5px}
+  .st{display:inline-flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums;font-weight:700}
+  .st i{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;font-style:normal;font-size:13px;font-weight:900;color:#0e1013;flex:none}
+  .st.ok i{background:var(--good)} .st.no i{background:var(--bad)} .st.ing i{background:var(--line);color:var(--muted)}
+  .st.no{color:var(--bad)} .st.ok{color:var(--good)} .st.ing{color:var(--text)}
+  .st.off{color:var(--muted);font-weight:500}
+  .log{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line);align-items:flex-start}
+  .log:first-child{border-top:0}
+  .log img,.log .ph{flex:0 0 96px;width:96px;height:96px;border-radius:10px;object-fit:cover;background:#0f1215}
+  .log .body{flex:1;min-width:0}
+  .log .t{font-weight:700;font-size:14px}
+  .log .d{color:var(--muted);font-size:13px;margin-top:3px;line-height:1.5;word-break:break-word}
   .cls-date{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
   .cls-date b{font-size:17px;letter-spacing:-.01em}
   .cls-date span{color:var(--muted);font-size:13px}
@@ -130,12 +145,33 @@
       <dl class="prof" id="prof"></dl>
     </div>
 
+    <div class="card" id="goalCard">
+      <h2>주간 목표</h2>
+      <div class="muted" id="goalLead" style="margin-top:6px"></div>
+      <div id="goalRows" style="margin-top:8px"></div>
+    </div>
+
     <div class="seg" id="paneTabs" style="margin-bottom:12px">
       <button type="button" data-p="diet" class="on">식단</button>
       <button type="button" data-p="class">수업 기록</button>
+      <button type="button" data-p="self">개인운동</button>
     </div>
 
     <div id="classPane" class="hidden"></div>
+
+    <div id="selfPane" class="hidden">
+      <div class="card">
+        <h2>개인운동 인증</h2>
+        <div class="muted" style="margin:6px 0 10px">운동한 뒤 사진을 올려주세요. 올린 날짜와 시간이 사진에 함께 찍힙니다.</div>
+        <div class="btn ghost pick" style="width:100%">사진 찍기 · 선택<input type="file" id="selfPhoto" accept="image/*" aria-label="개인운동 인증 사진"></div>
+        <img id="selfPrev" class="hidden" alt="선택한 인증 사진" style="width:100%;border-radius:10px;margin-top:8px">
+        <label class="f" for="selfNote">어디 운동했나요?</label>
+        <input id="selfNote" type="text" maxlength="200" placeholder="예: 하체, 스쿼트와 런지 40분">
+        <button class="primary" id="selfSave" style="width:100%;margin-top:12px">인증 올리기</button>
+        <div id="smsg" class="muted" style="min-height:18px;margin-top:8px"></div>
+      </div>
+      <div id="selfList"></div>
+    </div>
 
     <div id="dietPane">
     <div class="datebar">
@@ -529,11 +565,116 @@
   }
   $("paneTabs").addEventListener("click", function(e){
     var b = e.target.closest("button"); if (!b) return;
-    var cls = b.dataset.p === "class";
+    var pane = b.dataset.p;
     Array.prototype.forEach.call(this.children, function(c){ c.classList.toggle("on", c === b); });
-    $("classPane").classList.toggle("hidden", !cls); $("dietPane").classList.toggle("hidden", cls);
-    if (cls){ closeEditor(); loadClasses(); }
+    $("classPane").classList.toggle("hidden", pane !== "class"); $("dietPane").classList.toggle("hidden", pane !== "diet");
+    $("selfPane").classList.toggle("hidden", pane !== "self");
+    if (pane !== "diet") closeEditor();
+    if (pane === "class") loadClasses();
+    if (pane === "self") loadSelf();
   });
+
+  // ---------- 주간 목표: 수업은 저장된 수업 기록, 개인운동은 인증으로 센다 (월~일, 하루에 여러 번은 1회) ----------
+  function ymd(d){ return d.getFullYear() + "-" + ("0"+(d.getMonth()+1)).slice(-2) + "-" + ("0"+d.getDate()).slice(-2); }
+  function weekStart(d){ var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+  var WEEKS = 5;
+  function stat(n, goal, over){
+    var s = el("span", "st");
+    if (!goal){ s.className = "st off"; s.textContent = n + "회 · 목표 없음"; return s; }
+    var ok = n >= goal, cls = ok ? "ok" : over ? "no" : "ing";
+    s.className = "st " + cls; var i = document.createElement("i"); i.textContent = ok ? "✓" : over ? "✕" : "…";
+    i.setAttribute("aria-label", ok ? "달성" : over ? "미달성" : "진행 중");
+    s.appendChild(i); s.appendChild(document.createTextNode(n + " / " + goal + "회")); return s;
+  }
+  function loadGoals(){
+    var box = $("goalRows"), m = member, start = weekStart(new Date()); start.setDate(start.getDate() - 7 * (WEEKS - 1));
+    $("goalLead").textContent = "수업 " + (m.lesson_per_week ? "주 " + m.lesson_per_week + "회" : "목표 없음") + " · 개인운동 " + (m.self_per_week ? "주 " + m.self_per_week + "회" : "목표 없음");
+    return Promise.all([App.listPrograms(m.id), App.listWorkoutLogs(m.id, start.toISOString())]).then(function(r){
+      if (member !== m) return;
+      var lessonDays = {}, selfDays = {};
+      (r[0] || []).forEach(function(p){ lessonDays[String(p.workout_date)] = 1; });
+      (r[1] || []).forEach(function(l){ selfDays[ymd(new Date(l.done_at))] = 1; });
+      box.textContent = "";
+      var head = el("div", "wk h"); ["주", "수업", "개인운동"].forEach(function(t){ head.appendChild(el("span", null, t)); }); box.appendChild(head);
+      var thisWeek = weekStart(new Date());
+      for (var w = 0; w < WEEKS; w++){
+        var s = new Date(thisWeek); s.setDate(s.getDate() - 7 * w);
+        var e = new Date(s); e.setDate(e.getDate() + 6);
+        var nl = 0, ns = 0;
+        for (var d = 0; d < 7; d++){ var x = new Date(s); x.setDate(x.getDate() + d); var k = ymd(x); if (lessonDays[k]) nl++; if (selfDays[k]) ns++; }
+        var row = el("div", "wk"), wc = el("div", "w");
+        wc.appendChild(el("b", null, w === 0 ? "이번 주" : w === 1 ? "지난주" : w + "주 전"));
+        wc.appendChild(el("small", null, (s.getMonth()+1) + "." + s.getDate() + " ~ " + (e.getMonth()+1) + "." + e.getDate()));
+        row.appendChild(wc); row.appendChild(stat(nl, m.lesson_per_week, w > 0)); row.appendChild(stat(ns, m.self_per_week, w > 0));
+        box.appendChild(row);
+      }
+    }, function(e){ box.textContent = ""; box.appendChild(el("div", "none", errText(e))); });
+  }
+
+  // ---------- 개인운동 인증 ----------
+  var selfBlob = null, selfBusy = false;
+  function stampText(d){ return d.getFullYear() + "." + ("0"+(d.getMonth()+1)).slice(-2) + "." + ("0"+d.getDate()).slice(-2) + " (" + WD[d.getDay()] + ") " + ("0"+d.getHours()).slice(-2) + ":" + ("0"+d.getMinutes()).slice(-2); }
+  $("selfPhoto").addEventListener("change", function(e){
+    var f = e.target.files && e.target.files[0]; if (!f) return;
+    var url = URL.createObjectURL(f), im = new Image();
+    im.onload = function(){
+      var s = Math.min(1, 1280 / Math.max(im.naturalWidth, im.naturalHeight));
+      var c = document.createElement("canvas"); c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s);
+      var x = c.getContext("2d"); x.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      // 올린 날짜와 시간을 사진 아래쪽에 찍는다
+      var fs = Math.max(18, Math.round(c.width * 0.042)), band = Math.round(fs * 2.1), g = x.createLinearGradient(0, c.height - band * 1.6, 0, c.height);
+      g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,.72)"); x.fillStyle = g; x.fillRect(0, c.height - band * 1.6, c.width, band * 1.6);
+      x.font = "700 " + fs + "px sans-serif"; x.textAlign = "right"; x.textBaseline = "alphabetic"; x.fillStyle = "#fff";
+      x.fillText(stampText(new Date()), c.width - fs * 0.7, c.height - fs * 0.7);
+      x.textAlign = "left"; x.fillStyle = "#c8f251"; x.fillText("HH 개인운동", fs * 0.7, c.height - fs * 0.7);
+      c.toBlob(function(b){
+        selfBlob = b; if (!b){ say("smsg", "사진을 처리하지 못했어요.", "var(--bad)"); return; }
+        var p = $("selfPrev"); p.src = URL.createObjectURL(b); p.classList.remove("hidden"); say("smsg", "");
+      }, "image/jpeg", 0.82);
+    };
+    im.onerror = function(){ URL.revokeObjectURL(url); say("smsg", "사진을 열 수 없어요. 다른 사진으로 시도해 주세요.", "var(--bad)"); };
+    im.src = url;
+  });
+  $("selfSave").addEventListener("click", function(){
+    if (selfBusy) return;
+    if (!selfBlob){ say("smsg", "인증 사진을 먼저 올려주세요.", "var(--carb)"); return; }
+    selfBusy = true; say("smsg", "올리는 중…");
+    var id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2);
+    var path = member.id + "/w-" + id + ".jpg";
+    App.uploadPhoto(path, selfBlob).then(function(){
+      return App.addWorkoutLog({member_id:member.id, photo_path:path, note:$("selfNote").value.trim() || null});
+    }).then(function(){
+      selfBusy = false; selfBlob = null; $("selfPhoto").value = ""; $("selfPrev").classList.add("hidden"); $("selfNote").value = "";
+      say("smsg", "인증을 올렸어요.", "var(--good)"); loadSelf(); loadGoals();
+    }, function(e){ selfBusy = false; say("smsg", "올리지 못했어요. " + errText(e), "var(--bad)"); });
+  });
+  function loadSelf(){
+    var box = $("selfList"), m = member, since = new Date(); since.setDate(since.getDate() - 60);
+    box.textContent = "";
+    App.listWorkoutLogs(m.id, since.toISOString()).then(function(rows){
+      if (member !== m) return;
+      var card = el("div", "card"); card.appendChild(el("h2", null, "최근 인증")); box.textContent = ""; box.appendChild(card);
+      if (!rows.length){ card.appendChild(el("div", "none", "아직 올린 인증이 없어요.")); return; }
+      var wrap = el("div"); wrap.style.marginTop = "8px"; card.appendChild(wrap);
+      function draw(urls){
+        wrap.textContent = "";
+        rows.forEach(function(r){
+          var it = el("div", "log");
+          if (r.photo_path && urls[r.photo_path]){ var im = document.createElement("img"); im.src = urls[r.photo_path]; im.alt = "개인운동 인증 사진"; im.loading = "lazy"; it.appendChild(im); }
+          else it.appendChild(el("div", "ph"));
+          var b = el("div", "body"); b.appendChild(el("div", "t", stampText(new Date(r.done_at)))); b.appendChild(el("div", "d", r.note || "메모 없음")); it.appendChild(b);
+          var del = el("button", "danger sm", "삭제"); del.type = "button"; var armed = false;
+          del.addEventListener("click", function(){
+            if (!armed){ armed = true; del.textContent = "한 번 더"; setTimeout(function(){ armed = false; del.textContent = "삭제"; }, 3000); return; }
+            del.disabled = true; var again = function(){ loadSelf(); loadGoals(); }; App.deleteWorkoutLog(r).then(again, again);
+          });
+          it.appendChild(del); wrap.appendChild(it);
+        });
+      }
+      draw({});
+      App.signPhotos(rows.map(function(r){ return r.photo_path; }).filter(Boolean)).then(function(u){ if (member === m) draw(u); }, function(){});
+    }, function(e){ box.textContent = ""; box.appendChild(el("div", "card muted", errText(e))); });
+  }
 
   // ---------- 피드백(트레이너) ----------
   $("fbSave").addEventListener("click", function(){
@@ -560,7 +701,7 @@
     $("outBtn2").classList.toggle("hidden", asTrainer);
     $("fbEdit").classList.toggle("hidden", !asTrainer); $("fbRead").classList.toggle("hidden", asTrainer);
     $("day").value = today(); $("day").max = shift(today(), 1);
-    renderProfile(); show("mainView"); loadDay();
+    renderProfile(); show("mainView"); loadDay(); loadGoals();
   }
   (function init(){
     var qs = new URLSearchParams(location.search), invite = qs.get("invite"), mid = qs.get("m");
