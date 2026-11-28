@@ -68,8 +68,12 @@
   .item .n{flex:1;min-width:0;font-size:14px}
   .item .n small{display:block;color:var(--muted);font-size:12px}
   .item .q{display:flex;align-items:center;gap:6px}
-  .item .q button{min-height:34px;width:34px;padding:0;font-size:17px}
-  .item .q b{min-width:30px;text-align:center;font-variant-numeric:tabular-nums}
+  .item .q button{min-height:38px;width:36px;padding:0;font-size:17px;flex:none}
+  .item .q .qin{width:64px;min-height:38px;padding:6px 4px;text-align:center;font-variant-numeric:tabular-nums}
+  .item .q .unit{width:auto;min-width:40px;padding:0 8px;font-size:13px;color:var(--accent)}
+  .item .q .unit:disabled{color:var(--muted);opacity:1}
+  .item{flex-wrap:wrap}
+  .item .n{flex:1 1 150px}
   .four{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
   .four input{padding:10px 6px;text-align:center}
   #msg,#emsg,#fmsg,#lmsg{font-size:13px;min-height:18px;margin-top:10px;color:var(--muted)}
@@ -177,7 +181,7 @@
       </div>
       <button class="ghost" id="cAdd" style="width:100%;margin-top:6px">직접 입력한 음식 담기</button>
 
-      <label class="f">담은 음식</label>
+      <label class="f">담은 음식 <span style="font-weight:500">· 숫자를 눌러 양을 직접 적고, 단위(개/g)를 눌러 바꿀 수 있어요</span></label>
       <div id="items"></div>
       <div class="muted" id="edTotal" style="margin-top:8px"></div>
 
@@ -219,6 +223,7 @@
   function say(id, text, color){ var e = $(id); e.textContent = text || ""; e.style.color = color || ""; }
   function show(v){ ["loginView","linkView","mainView"].forEach(function(id){ $(id).classList.toggle("hidden", id !== v); }); }
   function r1(n){ return Math.round(n * 10) / 10; }
+  function r2(n){ return Math.round(n * 100) / 100; }
   function today(){ var d = new Date(); return d.getFullYear() + "-" + ("0"+(d.getMonth()+1)).slice(-2) + "-" + ("0"+d.getDate()).slice(-2); }
   function shift(day, n){ var p = day.split("-"), d = new Date(+p[0], +p[1]-1, +p[2] + n); return d.getFullYear() + "-" + ("0"+(d.getMonth()+1)).slice(-2) + "-" + ("0"+d.getDate()).slice(-2); }
   function total(items){
@@ -288,7 +293,8 @@
         var b = el("div", "body");
         (m.items || []).forEach(function(i){
           var line = el("div", "line", i.name + " "), q = +i.qty || 1;
-          line.appendChild(el("small", null, (q !== 1 ? "×" + q + " · " : "") + Math.round((+i.kcal||0) * q) + " kcal")); b.appendChild(line);
+          var how = i.amt ? i.amt + (i.amtUnit || "g") + " · " : (q !== 1 ? "×" + r2(q) + " · " : "");
+          line.appendChild(el("small", null, how + Math.round((+i.kcal||0) * q) + " kcal")); b.appendChild(line);
         });
         if (!(m.items || []).length) b.appendChild(el("div", "line", "사진만 기록"));
         if (m.memo) b.appendChild(el("div", "tot", "메모: " + m.memo));
@@ -341,20 +347,72 @@
   }
   function closeEditor(){ draft = null; photoBlob = null; $("editor").classList.add("hidden"); }
   $("edClose").addEventListener("click", closeEditor);
+  // "1공기(210g)", "100g", "1컵(200ml)" 같은 기준량에서 무게를 읽는다. 못 읽으면 개수로만 고른다.
+  function parseBase(unit){
+    var m = /\(\s*(?:[^\d()]*?)([\d.]+)\s*(g|ml)\s*\)/i.exec(unit || "") || /^\s*([\d.]+)\s*(g|ml)\s*$/i.exec(unit || "");
+    if (!m) return null;
+    var n = parseFloat(m[1]); if (!(n > 0)) return null;
+    return {amt:n, unit: m[2].toLowerCase() === "ml" ? "mL" : "g"};
+  }
+  // 음식을 담는다. 무게 기준만 있는 제품(100g 등)은 g 단위로, 나머지는 개수로 시작한다.
+  function addItem(f){
+    var base = f.baseAmt ? {amt:f.baseAmt, unit:f.baseUnit || "g"} : parseBase(f.unit);
+    var same = draft.items.filter(function(i){ return i.name === f.name && i.unit === f.unit; })[0];
+    if (same){ if (same.mode === "amt") same.amt = r1(same.amt + same.baseAmt); else same.qty = r1(same.qty + 1); sync(same); return; }
+    var it = {name:f.name, unit:f.unit || "", kcal:f.kcal, carb:f.carb, prot:f.prot, fat:f.fat, qty:1,
+              baseAmt: base ? base.amt : 0, baseUnit: base ? base.unit : "", mode:"count", amt:0};
+    if (base && (f.whole === false || /^\s*[\d.]+\s*(g|ml)\s*$/i.test(f.unit || ""))){ it.mode = "amt"; it.amt = base.amt; }
+    draft.items.push(it);
+  }
+  function sync(i){ if (i.mode === "amt") i.qty = i.baseAmt ? i.amt / i.baseAmt : 1; }
+  function subText(i){
+    var how = i.mode === "amt" ? r1(i.amt) + i.baseUnit : (i.unit ? r2(i.qty) + " × " + i.unit : r2(i.qty) + "개");
+    return how + " · " + Math.round(i.kcal * i.qty) + " kcal";
+  }
+  function showTotal(){
+    var t = total(draft.items);
+    $("edTotal").textContent = draft.items.length ? "합계 " + Math.round(t.kcal) + " kcal · 탄 " + Math.round(t.carb) + "g · 단 " + Math.round(t.prot) + "g · 지 " + Math.round(t.fat) + "g" : "";
+  }
   function renderItems(){
     var box = $("items"); box.textContent = "";
     if (!draft.items.length) box.appendChild(el("div", "none", "위에서 음식을 검색해 담아주세요. 사진만 올려도 됩니다."));
     draft.items.forEach(function(i, idx){
-      var row = el("div", "item"), n = el("div", "n", i.name);
-      n.appendChild(el("small", null, (i.unit ? i.unit + " · " : "") + Math.round(i.kcal * i.qty) + " kcal"));
-      var q = el("div", "q"), minus = el("button", "ghost", "−"), plus = el("button", "ghost", "+"), b = el("b", null, String(i.qty));
-      minus.type = plus.type = "button"; minus.setAttribute("aria-label", i.name + " 줄이기"); plus.setAttribute("aria-label", i.name + " 늘리기");
-      minus.addEventListener("click", function(){ i.qty = r1(i.qty - 0.5); if (i.qty <= 0) draft.items.splice(idx, 1); renderItems(); });
-      plus.addEventListener("click", function(){ i.qty = Math.min(20, r1(i.qty + 0.5)); renderItems(); });
-      q.appendChild(minus); q.appendChild(b); q.appendChild(plus); row.appendChild(n); row.appendChild(q); box.appendChild(row);
+      var row = el("div", "item"), n = el("div", "n", i.name), sub = el("small", null, subText(i)); n.appendChild(sub);
+      var q = el("div", "q"), minus = el("button", "ghost", "−"), plus = el("button", "ghost", "+");
+      var inp = document.createElement("input"); inp.type = "number"; inp.inputMode = "decimal"; inp.min = "0"; inp.className = "qin";
+      var uni = el("button", "ghost unit"); uni.type = minus.type = plus.type = "button";
+      minus.setAttribute("aria-label", i.name + " 줄이기"); plus.setAttribute("aria-label", i.name + " 늘리기");
+      function paint(){
+        inp.value = String(i.mode === "amt" ? r1(i.amt) : r2(i.qty));
+        inp.step = i.mode === "amt" ? "10" : "0.5";
+        inp.setAttribute("aria-label", i.name + (i.mode === "amt" ? " 양(" + i.baseUnit + ")" : " 개수"));
+        uni.textContent = i.mode === "amt" ? i.baseUnit : "개";
+        uni.disabled = !i.baseAmt; uni.setAttribute("aria-label", i.baseAmt ? "단위 바꾸기 (개수 또는 " + i.baseUnit + ")" : "개수");
+        sub.textContent = subText(i); showTotal();
+      }
+      function set(v){
+        v = Math.max(0, Math.min(v, i.mode === "amt" ? 5000 : 50));
+        if (i.mode === "amt") i.amt = v; else i.qty = v;
+        sync(i);
+      }
+      minus.addEventListener("click", function(){
+        var cur = i.mode === "amt" ? i.amt : i.qty, next = r1(cur - (i.mode === "amt" ? 10 : 0.5));
+        if (next <= 0){ draft.items.splice(idx, 1); renderItems(); return; }
+        set(next); paint();
+      });
+      plus.addEventListener("click", function(){ set(r1((i.mode === "amt" ? i.amt : i.qty) + (i.mode === "amt" ? 10 : 0.5))); paint(); });
+      inp.addEventListener("input", function(){ var v = parseFloat(inp.value); set(isFinite(v) ? v : 0); sub.textContent = subText(i); showTotal(); });
+      inp.addEventListener("blur", function(){ if (!((i.mode === "amt" ? i.amt : i.qty) > 0)){ draft.items.splice(idx, 1); renderItems(); } else paint(); });
+      uni.addEventListener("click", function(){
+        if (!i.baseAmt) return;
+        if (i.mode === "amt"){ i.mode = "count"; i.qty = r2(i.amt / i.baseAmt) || 1; i.amt = 0; }
+        else { i.mode = "amt"; i.amt = Math.round(i.qty * i.baseAmt); sync(i); }
+        paint();
+      });
+      q.appendChild(minus); q.appendChild(inp); q.appendChild(uni); q.appendChild(plus);
+      row.appendChild(n); row.appendChild(q); box.appendChild(row); paint();
     });
-    var t = total(draft.items);
-    $("edTotal").textContent = draft.items.length ? "합계 " + Math.round(t.kcal) + " kcal · 탄 " + Math.round(t.carb) + "g · 단 " + Math.round(t.prot) + "g · 지 " + Math.round(t.fat) + "g" : "";
+    showTotal();
   }
   // 검색: 기본 목록은 바로 보여주고, 식약처 등록 제품은 잠시 뒤 서버에서 받아 아래에 덧붙인다
   var searchSeq = 0, searchTimer = null;
@@ -362,8 +420,7 @@
     var b = el("button"); b.type = "button";
     b.appendChild(el("span", null, f.name + (sub ? " · " + sub : ""))); b.appendChild(el("small", null, f.kcal + " kcal"));
     b.addEventListener("click", function(){
-      var same = draft.items.filter(function(i){ return i.name === f.name && i.unit === f.unit; })[0];
-      if (same) same.qty = r1(same.qty + 1); else draft.items.push({name:f.name, unit:f.unit, kcal:f.kcal, carb:f.carb, prot:f.prot, fat:f.fat, qty:1});
+      addItem(f);
       $("search").value = ""; $("found").textContent = ""; searchSeq++; renderItems();
     });
     return b;
@@ -392,7 +449,7 @@
     if (!name){ $("cName").focus(); say("emsg", "음식 이름을 적어주세요.", "var(--carb)"); return; }
     var c = num("cCarb"), p = num("cProt"), f = num("cFat"), k = num("cKcal");
     if (!k && (c || p || f)) k = Math.round(c*4 + p*4 + f*9);        // 칼로리를 비우면 탄단지로 계산
-    draft.items.push({name:name, unit:"", kcal:k, carb:c, prot:p, fat:f, qty:1});
+    addItem({name:name, unit:"", kcal:k, carb:c, prot:p, fat:f});
     ["cName","cKcal","cCarb","cProt","cFat"].forEach(function(id){ $(id).value = ""; });
     say("emsg", ""); renderItems();
   });
@@ -421,7 +478,11 @@
     var up = photoBlob ? App.uploadPhoto(member.id + "/" + id + ".jpg", photoBlob).then(function(){ path = member.id + "/" + id + ".jpg"; }) : Promise.resolve();
     up.then(function(){
       return App.addMeal({member_id:member.id, eaten_on:day, meal_type:draft.type, photo_path:path, memo:$("memo").value.trim() || null,
-        items: draft.items.map(function(i){ return {name:i.name, unit:i.unit, kcal:i.kcal, carb:i.carb, prot:i.prot, fat:i.fat, qty:i.qty}; })});
+        items: draft.items.map(function(i){
+          var o = {name:i.name, unit:i.unit, kcal:i.kcal, carb:i.carb, prot:i.prot, fat:i.fat, qty:Math.round(i.qty * 1000) / 1000};
+          if (i.mode === "amt"){ o.amt = r1(i.amt); o.amtUnit = i.baseUnit; }
+          return o;
+        })});
     }).then(function(){ busy = false; closeEditor(); loadDay(); },
       function(e){ busy = false; say("emsg", "저장하지 못했어요. " + errText(e), "var(--bad)"); });
   });
