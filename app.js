@@ -46,13 +46,18 @@
     deleteMember: function(id){ return need().from("members").delete().eq("id", id).then(ok); },
 
     listPosture: function(memberId, limit){
-      return need().from("posture_records").select("id,measured_at,scores,metrics").eq("member_id", memberId)
+      return need().from("posture_records").select("id,measured_at,scores,metrics,photos").eq("member_id", memberId)
         .order("measured_at", {ascending:false}).limit(limit || 30).then(ok);
     },
-    addPosture: function(memberId, scores, metrics){
-      return need().from("posture_records").insert({member_id:memberId, scores:scores, metrics:metrics}).then(ok);
+    addPosture: function(memberId, scores, metrics, photos){
+      return need().from("posture_records").insert({member_id:memberId, scores:scores, metrics:metrics, photos:photos || null}).then(ok);
     },
-    deletePosture: function(id){ return need().from("posture_records").delete().eq("id", id).then(ok); },
+    deletePosture: function(rec){
+      var del = function(){ return need().from("posture_records").delete().eq("id", rec.id).then(ok); };
+      var paths = Object.keys(rec.photos || {}).map(function(k){ return rec.photos[k]; }).filter(Boolean);
+      if (!paths.length) return del();
+      return need().storage.from("meal-photos").remove(paths).then(del, del);
+    },
 
     listPrograms: function(memberId){
       return need().from("programs").select("id,workout_date,data,updated_at").eq("member_id", memberId)

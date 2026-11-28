@@ -183,7 +183,7 @@
 })();
 </script>
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=11290039"></script>
+<script src="app.js?v=11290043"></script>
 <script src="mp/pose.js"></script>
 <script>
 (function(){
@@ -419,6 +419,11 @@
     }
   }
 
+  function snap(){
+    var s = Math.min(1, 1000 / Math.max(cv.width, cv.height)), c = document.createElement("canvas");
+    c.width = Math.round(cv.width * s); c.height = Math.round(cv.height * s);
+    c.getContext("2d").drawImage(cv, 0, 0, c.width, c.height); return c;
+  }
   // ---------- 결과 표시 ----------
   var prevRec = null;                 // 선택한 회원의 가장 최근 저장 기록
   function prevFor(){ return prevRec ? {m: prevRec.metrics || {}} : null; }
@@ -430,6 +435,7 @@
     Array.prototype.forEach.call($("faceSeg").children, function(c){ c.classList.toggle("on", parseInt(c.dataset.f, 10) === facing); });
     syncViews();
     draw();
+    store[view].shot = snap();          // 측정선이 그려진 지금 화면을 저장용으로 남긴다
     var prev = prevFor();
     $("scoreNum").textContent = lastMetrics.score;
     $("scoreNum").style.color = lastMetrics.score >= 85 ? C.good : lastMetrics.score >= 70 ? C.warn : C.bad;
@@ -702,9 +708,18 @@
       scores[v] = measured[v].score;
     });
     var btn = this; btn.disabled = true; btn.textContent = "저장 중";
-    App.addPosture(id, scores, m).then(function(){
+    // 측정한 방향마다 사진을 회원 폴더에 올린 뒤 기록을 저장한다. 사진이 실패해도 수치는 저장한다.
+    var photos = {}, key = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2);
+    var ups = ["front","left","right"].filter(function(v){ return measured[v] && store[v] && store[v].shot; }).map(function(v){
+      return new Promise(function(res){ store[v].shot.toBlob(res, "image/jpeg", 0.8); }).then(function(b){
+        if (!b) return;
+        var path = id + "/p-" + key + "-" + v + ".jpg";
+        return App.uploadPhoto(path, b).then(function(){ photos[v] = path; });
+      }).then(null, function(){});
+    });
+    Promise.all(ups).then(function(){ return App.addPosture(id, scores, m, Object.keys(photos).length ? photos : null); }).then(function(){
       btn.disabled = false; btn.textContent = "저장";
-      say((memberNames[id] || "") + " 회원 폴더에 저장했어요.", "var(--good)"); loadHistory();
+      say((memberNames[id] || "") + " 회원 폴더에 저장했어요." + (ups.length && Object.keys(photos).length < ups.length ? " (사진 일부는 올리지 못했어요.)" : ""), "var(--good)"); loadHistory();
     }, function(e){
       btn.disabled = false; btn.textContent = "저장";
       say("저장하지 못했어요. " + ((e && e.message) || ""), "var(--bad)");

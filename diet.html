@@ -114,6 +114,10 @@
   .rpl span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .rpl b{font-variant-numeric:tabular-nums}
   .rpl i{font-style:normal;color:var(--muted);font-size:13px;min-width:64px;text-align:right;font-variant-numeric:tabular-nums}
+  .pshot{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+  .pshot img{width:100%;border-radius:10px;display:block;background:#0f1215}
+  .pshot small{display:block;text-align:center;color:var(--muted);font-size:12px;margin-top:4px}
+  .pshot .ph{aspect-ratio:3/4;border-radius:10px;background:#0f1215;color:var(--muted);font-size:12.5px;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px}
   .pcmp .pr{display:grid;grid-template-columns:1.5fr 1fr 1fr .9fr;gap:6px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}
   .pcmp .pr.h{border-top:0;color:var(--muted);font-size:12px;padding:0 0 4px}
   .pcmp .pr small{display:block;color:var(--muted);font-size:11px}
@@ -180,6 +184,7 @@
       <li>식사 기록과 식사 사진</li>
       <li>개인운동 인증 사진과 메모</li>
       <li>인바디 수치와 결과지 사진 (「자동으로 읽기」를 누르면 사진이 AI 판독 서비스로 전송됩니다)</li>
+      <li>자세 측정 사진과 수치 (트레이너가 측정해 저장)</li>
       <li>카카오 계정 식별 정보 (로그인용)</li>
     </ul>
     <div class="muted" style="margin-bottom:12px">이 정보는 <b style="color:var(--text)">회원님 본인과 담당 트레이너만</b> 볼 수 있고, 언제든 탈퇴하면 삭제됩니다. 자세한 내용은 <a href="privacy.html" style="color:var(--accent)">개인정보 처리방침</a>에 있습니다.</div>
@@ -385,8 +390,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11290039"></script>
-<script src="foods.js?v=11290039"></script>
+<script src="app.js?v=11290043"></script>
+<script src="foods.js?v=11290043"></script>
 <script>
 (function(){
   "use strict";
@@ -946,7 +951,7 @@
 
   // ---------- 리포트: 월간 요약, 운동별 성장, 자세 변화 ----------
   var rp = {month:null, programs:[], posture:[], inbody:[], sum:null, seq:0};
-  function md(s){ var p = String(s).slice(0, 10).split("-"); return (+p[1]) + "." + (+p[2]); }
+  function md(s){ if (String(s).length > 10){ var d = new Date(s); return (d.getMonth() + 1) + "." + d.getDate(); } var p = String(s).split("-"); return (+p[1]) + "." + (+p[2]); }
   function ymdOf(d){ return d.getFullYear() + "-" + ("0"+(d.getMonth()+1)).slice(-2) + "-" + ("0"+d.getDate()).slice(-2); }
   function signed(n, unit){ return (n > 0 ? "+" : "") + n + unit; }
   // pts: [{label, v}] 시간순. 처음과 마지막의 차이를 함께 보여주는 작은 선 그래프.
@@ -1020,6 +1025,30 @@
       row.appendChild(ch); tb.appendChild(row);
     });
     if (!any){ box.appendChild(el("div", "none", "비교할 수치가 없어요.")); return; }
+    // 사진: 방향마다 처음 찍은 것과 가장 최근 것을 나란히
+    var VN = {front:"정면", left:"좌측", right:"우측"}, pairs = [], paths = [];
+    ["front","left","right"].forEach(function(v){
+      var have = rows.filter(function(r){ return r.photos && r.photos[v]; }); if (!have.length) return;
+      var a = have[0], b = have[have.length - 1]; pairs.push({v:v, a:a, b:b !== a ? b : null});
+      paths.push(a.photos[v]); if (b !== a) paths.push(b.photos[v]);
+    });
+    if (pairs.length){
+      var wrap = el("div", "pshots"); box.appendChild(wrap); var m = member;
+      App.signPhotos(paths).then(function(urls){
+        if (member !== m) return;
+        pairs.forEach(function(p){
+          var row = el("div", "pshot");
+          [[p.a, "첫 측정"], [p.b, "최근"]].forEach(function(x){
+            var cell = el("div"); if (!x[0]){ cell.appendChild(el("div", "ph", "한 번 더 측정하면 비교 사진이 나와요")); row.appendChild(cell); return; }
+            var u = urls[x[0].photos[p.v]];
+            if (u){ var a = el("a"); a.href = u; a.target = "_blank"; a.rel = "noopener"; var im = document.createElement("img"); im.src = u; im.alt = VN[p.v] + " " + x[1] + " 자세 사진 " + md(x[0].measured_at); a.appendChild(im); cell.appendChild(a); }
+            else cell.appendChild(el("div", "ph", "사진 없음"));
+            cell.appendChild(el("small", null, VN[p.v] + " · " + x[1] + " " + md(x[0].measured_at))); row.appendChild(cell);
+          });
+          wrap.appendChild(row);
+        });
+      }, function(){});
+    }
     box.appendChild(tb);
     box.appendChild(el("div", "none", rows.length > 1 ? "점수는 높을수록, 기울기 각도는 작을수록 좋아요. 초록은 좋아진 항목이에요." : "한 번 더 측정하면 변화가 표시됩니다."));
   }
