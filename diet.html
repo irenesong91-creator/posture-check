@@ -76,6 +76,19 @@
   .seg{display:flex;background:#0f1215;border:1px solid var(--line);border-radius:10px;padding:3px}
   .seg button{flex:1;min-height:38px;padding:6px;font-size:14px;background:transparent;color:var(--muted);border-radius:8px}
   .seg button.on{background:var(--line);color:var(--text)}
+  .cls-date{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
+  .cls-date b{font-size:17px;letter-spacing:-.01em}
+  .cls-date span{color:var(--muted);font-size:13px}
+  .tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+  .tags span{font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:99px;color:#11140a;background:var(--c)}
+  .mus{border-left:3px solid var(--c);padding:2px 0 2px 10px;margin-bottom:12px}
+  .mus h3{font-size:14px;margin:0 0 6px}
+  .mus h3 small{color:var(--muted);font-weight:500;margin-left:6px}
+  .exr{display:grid;grid-template-columns:minmax(0,1fr) 62px 48px 48px;gap:6px;font-size:14px;padding:5px 0;font-variant-numeric:tabular-nums}
+  .exr span:not(:first-child){text-align:center;color:var(--muted)}
+  .exr.h{font-size:11.5px;color:var(--muted);font-weight:600;padding-top:0}
+  .fbbox{background:#0f1215;border-radius:10px;padding:12px;font-size:14px;line-height:1.6;white-space:pre-wrap;margin-top:4px}
+  .fbbox small{display:block;color:var(--muted);font-size:12px;font-weight:600;margin-bottom:4px}
   #photoPrev{width:100%;max-height:240px;object-fit:cover;border-radius:10px;margin-top:8px}
   .pick{position:relative;overflow:hidden}
   .pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
@@ -113,6 +126,14 @@
       <dl class="prof" id="prof"></dl>
     </div>
 
+    <div class="seg" id="paneTabs" style="margin-bottom:12px">
+      <button type="button" data-p="diet" class="on">식단</button>
+      <button type="button" data-p="class">수업 기록</button>
+    </div>
+
+    <div id="classPane" class="hidden"></div>
+
+    <div id="dietPane">
     <div class="datebar">
       <button class="ghost" id="prevDay" aria-label="이전 날">‹</button>
       <input type="date" id="day" aria-label="날짜">
@@ -179,6 +200,7 @@
     </div>
 
     <div class="muted" style="padding:0 4px">기본 음식 목록의 영양 성분은 1회 분량 기준의 대략값입니다. 「식약처 등록 제품」은 식품의약품안전처 식품영양성분 데이터베이스의 값이며, 제품 리뉴얼로 실제 포장 표기와 다를 수 있어요.</div>
+    </div>
   </div>
 </div>
 
@@ -402,6 +424,54 @@
         items: draft.items.map(function(i){ return {name:i.name, unit:i.unit, kcal:i.kcal, carb:i.carb, prot:i.prot, fat:i.fat, qty:i.qty}; })});
     }).then(function(){ busy = false; closeEditor(); loadDay(); },
       function(e){ busy = false; say("emsg", "저장하지 못했어요. " + errText(e), "var(--bad)"); });
+  });
+
+  // ---------- 수업 기록 (트레이너가 저장한 운동 프로그램) ----------
+  var MUS = {glute:["둔근","하체"],quad:["대퇴사두","하체"],ham:["햄스트링","하체"],adductor:["내전근","하체"],calf:["비복근","하체"],legs_etc:["하체 기타","하체"],
+    trap:["승모근","등"],lat:["광배근","등"],erector:["척추기립근","등"],back_etc:["능형근·대원근","등"],pec:["대흉근","가슴"],
+    delt_f:["전면 삼각근","어깨"],delt_m:["측면 삼각근","어깨"],delt_r:["후면 삼각근","어깨"],cuff:["회전근개","어깨"],
+    biceps:["이두","팔"],triceps:["삼두","팔"],forearm:["전완근","팔"],abs:["복직근","복근"],oblique:["복사근","복근"],etc:["기타",""]};
+  var PCOL = {"하체":"#4f8df7","등":"#34c38f","가슴":"#f2675a","어깨":"#f5a742","팔":"#b07cf7","복근":"#f2d94a","":"#8b94a1"};
+  var WD = ["일","월","화","수","목","금","토"];
+  function loadClasses(){
+    var box = $("classPane"); box.textContent = ""; box.appendChild(el("div", "card muted", "불러오는 중…"));
+    App.listPrograms(member.id).then(function(rows){
+      box.textContent = "";
+      if (!rows.length){ box.appendChild(el("div", "card muted", "아직 수업 기록이 없어요. 트레이너가 수업 내용을 저장하면 여기에 나타납니다.")); return; }
+      rows.forEach(function(r){
+        var d = r.data || {}, sel = (d.sel || []).filter(function(k){ return MUS[k]; }), card = el("div", "card");
+        var p = String(r.workout_date).split("-"), dt = new Date(+p[0], +p[1]-1, +p[2]);
+        var head = el("div", "cls-date"); head.appendChild(el("b", null, p.join(".") + " (" + WD[dt.getDay()] + ")")); card.appendChild(head);
+        var parts = []; sel.forEach(function(k){ var n = MUS[k][1]; if (n && parts.indexOf(n) < 0) parts.push(n); });
+        if (parts.length){ var tags = el("div", "tags"); parts.forEach(function(n){ var t = el("span", null, n); t.style.setProperty("--c", PCOL[n]); tags.appendChild(t); }); card.appendChild(tags); }
+        var any = false;
+        sel.forEach(function(k){
+          var list = ((d.ex || {})[k] || []).filter(function(x){ return (x.name || "").trim(); });
+          var m = el("div", "mus"); m.style.setProperty("--c", PCOL[MUS[k][1]]);
+          var h3 = el("h3", null, MUS[k][0]); if (MUS[k][1]) h3.appendChild(el("small", null, MUS[k][1])); m.appendChild(h3);
+          if (list.length){
+            any = true;
+            var hr = el("div", "exr h"); ["운동", "무게", "횟수", "세트"].forEach(function(t){ hr.appendChild(el("span", null, t)); }); m.appendChild(hr);
+            list.forEach(function(x){
+              var row = el("div", "exr");
+              [x.name, x.kg, x.reps, x.sets].forEach(function(v){ row.appendChild(el("span", null, String(v == null ? "" : v).trim() || "-")); });
+              m.appendChild(row);
+            });
+          } else m.appendChild(el("div", "none", "기록된 운동 없음"));
+          card.appendChild(m);
+        });
+        if (!sel.length) card.appendChild(el("div", "none", "기록된 운동이 없어요."));
+        if ((d.feedback || "").trim()){ var fb = el("div", "fbbox"); fb.appendChild(el("small", null, "트레이너 피드백")); fb.appendChild(document.createTextNode(d.feedback.trim())); card.appendChild(fb); }
+        box.appendChild(card);
+      });
+    }, function(e){ box.textContent = ""; box.appendChild(el("div", "card muted", errText(e))); });
+  }
+  $("paneTabs").addEventListener("click", function(e){
+    var b = e.target.closest("button"); if (!b) return;
+    var cls = b.dataset.p === "class";
+    Array.prototype.forEach.call(this.children, function(c){ c.classList.toggle("on", c === b); });
+    $("classPane").classList.toggle("hidden", !cls); $("dietPane").classList.toggle("hidden", cls);
+    if (cls){ closeEditor(); loadClasses(); }
   });
 
   // ---------- 피드백(트레이너) ----------
