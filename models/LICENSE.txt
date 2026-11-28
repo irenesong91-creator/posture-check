@@ -1,0 +1,12 @@
+models/body.glb
+
+This model is a derivative work: muscle and bone meshes selected from the Z-Anatomy atlas,
+merged into eight groups, simplified and rescaled for web use.
+
+Sources and attribution:
+- "Z-Anatomy - The libre 3D atlas of anatomy - CC-BY-SA 4.0"  https://github.com/Z-Anatomy
+- "BodyParts3D - The Database Center for Life Science - CC-BY-SA 2.1 Japan"
+  https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html
+
+models/body.glb is distributed under the Creative Commons Attribution-ShareAlike 4.0
+International License. https://creativecommons.org/licenses/by-sa/4.0/

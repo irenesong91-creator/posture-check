@@ -71,6 +71,7 @@
         <button class="ghost sm" data-view="3.1416">뒤</button>
       </div>
       <div class="hint">손가락으로 끌어서 돌려볼 수 있어요</div>
+      <div class="hint" style="font-size:10.5px;opacity:.7">3D 모델: Z-Anatomy (CC BY-SA 4.0) · BodyParts3D (CC BY-SA 2.1 JP)</div>
     </div>
 
     <div class="card">
@@ -97,8 +98,11 @@
   </div>
 </div>
 
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <script type="module">
-import * as THREE from "./vendor/three.module.js";
+import * as THREE from "three";
+import { GLTFLoader } from "./vendor/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "./vendor/jsm/libs/meshopt_decoder.module.js";
 
 const PARTS = [
   {key:"legs",     name:"하체", color:"#4f8df7"},
@@ -125,8 +129,9 @@ const key = new THREE.DirectionalLight(0xffffff, 1.9); key.position.set(1.4, 2.6
 const rim = new THREE.DirectionalLight(0xbfd0ff, 0.8); rim.position.set(-2, 1.5, -3); scene.add(rim);
 
 const body = new THREE.Group(); scene.add(body);
+const mannequin = new THREE.Group(); body.add(mannequin);
 const BASE = new THREE.MeshStandardMaterial({color:0xcdd2d9, roughness:.75, metalness:0});
-const IDLE = new THREE.Color(0xa9b0ba);
+const IDLE = new THREE.Color(0x9c8a88);
 const muscleMat = {};
 PARTS.forEach(p => { muscleMat[p.key] = new THREE.MeshStandardMaterial({color:IDLE.clone(), roughness:.55, metalness:0}); });
 const SPH = new THREE.SphereGeometry(1, 28, 20);
@@ -139,24 +144,24 @@ function limb(parent, mat, r1, r2, len, y){
   ell(parent, mat, 0, y + len/2, 0, r1, r1, r1); ell(parent, mat, 0, y - len/2, 0, r2, r2, r2); return m;
 }
 // 몸통·머리
-ell(body, BASE, 0, 1.63, 0, .105, .125, .115);
-limb(body, BASE, .05, .055, .1, 1.5);
-ell(body, BASE, 0, 1.3, 0, .185, .2, .105);
-ell(body, BASE, 0, 1.1, 0, .15, .17, .095);
-ell(body, BASE, 0, .94, 0, .175, .11, .11);
+ell(mannequin, BASE, 0, 1.63, 0, .105, .125, .115);
+limb(mannequin, BASE, .05, .055, .1, 1.5);
+ell(mannequin, BASE, 0, 1.3, 0, .185, .2, .105);
+ell(mannequin, BASE, 0, 1.1, 0, .15, .17, .095);
+ell(mannequin, BASE, 0, .94, 0, .175, .11, .11);
 // 가슴
-[-1, 1].forEach(s => ell(body, muscleMat.chest, s*.088, 1.345, .07, .092, .068, .05, s*-.12));
+[-1, 1].forEach(s => ell(mannequin, muscleMat.chest, s*.088, 1.345, .07, .092, .068, .05, s*-.12));
 // 복근
-[-1, 1].forEach(s => { [1.215, 1.14, 1.065, .99].forEach((y, i) => ell(body, muscleMat.core, s*.04, y, .082 - i*.004, .036, .034, .022)); });
-[-1, 1].forEach(s => ell(body, muscleMat.core, s*.125, 1.1, .035, .035, .12, .06, s*.12));
+[-1, 1].forEach(s => { [1.215, 1.14, 1.065, .99].forEach((y, i) => ell(mannequin, muscleMat.core, s*.04, y, .082 - i*.004, .036, .034, .022)); });
+[-1, 1].forEach(s => ell(mannequin, muscleMat.core, s*.125, 1.1, .035, .035, .12, .06, s*.12));
 // 등
-[-1, 1].forEach(s => ell(body, muscleMat.back, s*.105, 1.24, -.062, .085, .16, .05, s*.2));
-ell(body, muscleMat.back, 0, 1.43, -.06, .15, .085, .045);
-ell(body, muscleMat.back, 0, 1.33, -.085, .06, .13, .03);
-[-1, 1].forEach(s => ell(body, muscleMat.back, s*.045, 1.06, -.075, .036, .1, .03));
+[-1, 1].forEach(s => ell(mannequin, muscleMat.back, s*.105, 1.24, -.062, .085, .16, .05, s*.2));
+ell(mannequin, muscleMat.back, 0, 1.43, -.06, .15, .085, .045);
+ell(mannequin, muscleMat.back, 0, 1.33, -.085, .06, .13, .03);
+[-1, 1].forEach(s => ell(mannequin, muscleMat.back, s*.045, 1.06, -.075, .036, .1, .03));
 // 팔 (어깨 포함)
 [-1, 1].forEach(s => {
-  const arm = new THREE.Group(); arm.position.set(s*.225, 1.44, 0); arm.rotation.z = s*.13; body.add(arm);
+  const arm = new THREE.Group(); arm.position.set(s*.225, 1.44, 0); arm.rotation.z = s*.13; mannequin.add(arm);
   ell(arm, muscleMat.shoulder, s*.012, -.01, 0, .078, .088, .082);
   limb(arm, BASE, .047, .04, .27, -.19);
   ell(arm, muscleMat.arms, 0, -.2, .026, .04, .1, .04);
@@ -168,7 +173,7 @@ ell(body, muscleMat.back, 0, 1.33, -.085, .06, .13, .03);
 });
 // 다리
 [-1, 1].forEach(s => {
-  const leg = new THREE.Group(); leg.position.set(s*.095, .9, 0); leg.rotation.z = s*.03; body.add(leg);
+  const leg = new THREE.Group(); leg.position.set(s*.095, .9, 0); leg.rotation.z = s*.03; mannequin.add(leg);
   limb(leg, BASE, .078, .054, .4, -.22);
   ell(leg, muscleMat.legs, 0, .0, -.062, .088, .085, .07);          // 둔근
   ell(leg, muscleMat.legs, s*.006, -.21, .034, .07, .19, .062);      // 대퇴사두
@@ -178,6 +183,18 @@ ell(body, muscleMat.back, 0, 1.33, -.085, .06, .13, .03);
   ell(leg, muscleMat.legs, 0, -.57, -.03, .05, .13, .048);           // 종아리
   ell(leg, BASE, 0, -.875, .045, .042, .028, .095);
 });
+
+// 해부학 모델(Z-Anatomy)을 불러오면 마네킹과 교체한다. 실패하면 마네킹을 그대로 쓴다.
+const BONE = new THREE.MeshStandardMaterial({color:0xe9e3d6, roughness:.8, metalness:0});
+const OTHER = new THREE.MeshStandardMaterial({color:0x9c8a88, roughness:.6, metalness:0});
+new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load("./models/body.glb", gltf => {
+  gltf.scene.traverse(o => {
+    if (!o.isMesh) return;
+    const n = (o.name || (o.parent && o.parent.name) || "").replace(/_\d+$/, "");
+    o.material = n === "bone" ? BONE : (muscleMat[n] || OTHER);
+  });
+  body.remove(mannequin); body.add(gltf.scene); window.__modelReady = true;
+}, undefined, () => { window.__modelReady = "fallback"; });
 
 let rotY = .45, rotX = 0, targetY = null;
 function resize(){
@@ -308,6 +325,7 @@ function buildSheet(){
   x.drawImage(snapshot(0, vw, vh), 10, vy); x.drawImage(snapshot(Math.PI, vw, vh), LW - vw - 10, vy);
   x.fillStyle = "#7a8290"; x.font = "600 22px " + F; x.textAlign = "center";
   x.fillText("앞", 10 + vw/2, vy + vh + 34); x.fillText("뒤", LW - vw/2 - 10, vy + vh + 34);
+  x.fillStyle = "#a3aab5"; x.font = "400 15px " + F; x.fillText("3D model: Z-Anatomy (CC BY-SA 4.0) · BodyParts3D (CC BY-SA 2.1 JP)", LW/2, H - 18);
   x.textAlign = "start"; x.textBaseline = "alphabetic";
   // 제목
   let y = PAD + 44;
