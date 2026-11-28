@@ -38,6 +38,10 @@
   .sm{min-height:36px;padding:5px 12px;font-size:13px}
   .row{display:flex;gap:8px}
   .row>*{flex:1;min-width:0}
+  dl.prof{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:12px 0 0;font-size:14px}
+  dl.prof dt{color:var(--muted);font-size:12.5px;font-weight:600;white-space:nowrap;padding-top:1px}
+  dl.prof dd{margin:0;line-height:1.5;word-break:keep-all;white-space:pre-wrap}
+  .grow{flex:1;min-width:0}
   .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .hidden{display:none!important}
   .brow{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);color:var(--text);text-decoration:none;font-size:14.5px}
@@ -108,7 +112,7 @@
       <h2>알림 · 계정</h2>
       <div class="muted" style="margin-top:4px">회원이 식사, 개인운동, 인바디를 올리면 알림으로 알려드려요.</div>
       <button class="ghost" id="pushBtn" type="button" style="width:100%;margin-top:10px">알림 켜기</button>
-      <div id="pmsg" class="muted" style="min-height:18px;margin-top:6px"></div>
+      <div id="pushMsg" class="muted" style="min-height:18px;margin-top:6px"></div>
       <div class="row" style="margin-top:8px">
         <a class="btn ghost" href="privacy.html">개인정보 처리방침</a>
         <button class="danger" id="quitBtn" type="button">탈퇴</button>
@@ -122,6 +126,37 @@
     <div class="head">
       <button class="ghost sm" id="backBtn">← 회원 목록</button>
       <h1 id="dName" style="flex:1;text-align:right"></h1>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <h2 class="grow">기본 정보</h2>
+        <button class="ghost sm" id="profEdit" type="button" style="flex:none">수정</button>
+      </div>
+      <dl class="prof" id="profSum"></dl>
+      <form id="profForm" class="hidden" style="margin-top:12px">
+        <label class="f" for="pName" style="margin-top:0">이름</label>
+        <input id="pName" type="text" maxlength="40" required>
+        <div class="two">
+          <div><label class="f" for="pBirth">출생년도</label><input id="pBirth" type="number" inputmode="numeric" min="1900" max="2100" placeholder="예: 1990"></div>
+          <div><label class="f" for="pGender">성별</label><select id="pGender"><option value="">선택 안 함</option><option>여</option><option>남</option></select></div>
+        </div>
+        <label class="f" for="pGoal">운동 목적</label>
+        <input id="pGoal" type="text" maxlength="100" placeholder="예: 체지방 감량, 자세 교정">
+        <div class="two">
+          <div><label class="f" for="pLesson">수업 목표</label><select id="pLesson"></select></div>
+          <div><label class="f" for="pSelf">개인운동 목표</label><select id="pSelf"></select></div>
+        </div>
+        <label class="f" for="pKcal">일일 권장 섭취 칼로리 (kcal)</label>
+        <input id="pKcal" type="number" inputmode="numeric" min="0" max="10000" placeholder="예: 1800">
+        <label class="f" for="pNotes">특이 사항</label>
+        <textarea id="pNotes" maxlength="1000" placeholder="부상 이력, 주의할 동작 등"></textarea>
+        <div class="row" style="margin-top:14px">
+          <button class="primary" type="submit">저장</button>
+          <button class="ghost" type="button" id="profCancel">취소</button>
+        </div>
+      </form>
+      <div id="pmsg"></div>
     </div>
 
     <div class="card">
@@ -156,30 +191,6 @@
     </div>
 
     <div class="card">
-      <h2>기본 정보</h2>
-      <form id="profForm">
-        <label class="f" for="pName" style="margin-top:0">이름</label>
-        <input id="pName" type="text" maxlength="40" required>
-        <div class="two">
-          <div><label class="f" for="pBirth">출생년도</label><input id="pBirth" type="number" inputmode="numeric" min="1900" max="2100" placeholder="예: 1990"></div>
-          <div><label class="f" for="pGender">성별</label><select id="pGender"><option value="">선택 안 함</option><option>여</option><option>남</option></select></div>
-        </div>
-        <label class="f" for="pGoal">운동 목적</label>
-        <input id="pGoal" type="text" maxlength="100" placeholder="예: 체지방 감량, 자세 교정">
-        <div class="two">
-          <div><label class="f" for="pLesson">수업 목표</label><select id="pLesson"></select></div>
-          <div><label class="f" for="pSelf">개인운동 목표</label><select id="pSelf"></select></div>
-        </div>
-        <label class="f" for="pKcal">일일 권장 섭취 칼로리 (kcal)</label>
-        <input id="pKcal" type="number" inputmode="numeric" min="0" max="10000" placeholder="예: 1800">
-        <label class="f" for="pNotes">특이 사항</label>
-        <textarea id="pNotes" maxlength="1000" placeholder="부상 이력, 주의할 동작 등"></textarea>
-        <button class="primary" type="submit" style="width:100%;margin-top:14px">기본 정보 저장</button>
-      </form>
-      <div id="pmsg"></div>
-    </div>
-
-    <div class="card">
       <h2>자세 측정 기록</h2>
       <div id="postureList"></div>
     </div>
@@ -195,7 +206,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11290028"></script>
+<script src="app.js?v=11290033"></script>
 <script>
 (function(){
   "use strict";
@@ -300,7 +311,7 @@
       if (!any) box.appendChild(el("div", "muted", "지금 확인할 것이 없어요."));
     }, function(e){ wait.textContent = "불러오지 못했어요. " + ((e && e.message) || ""); });
   }
-  App.wirePush($("pushBtn"), $("pmsg"));
+  App.wirePush($("pushBtn"), $("pushMsg"));
   (function(){
     var b = $("quitBtn"), armed = false, t = null, msg = $("qmsg");
     b.addEventListener("click", function(){
@@ -342,13 +353,28 @@
     App.getMember(id).then(function(m){
       cur = m; App.setCurrent(m); show("detailView");
       $("dName").textContent = m.name;
-      $("pName").value = m.name || ""; $("pBirth").value = m.birth_year || ""; $("pGender").value = m.gender || "";
-      $("pGoal").value = m.goal || ""; $("pLesson").value = m.lesson_per_week || ""; $("pSelf").value = m.self_per_week || "";
-      $("pKcal").value = m.daily_kcal || ""; $("pNotes").value = m.notes || "";
+      fillProf(); editProf(false);
       say($("pmsg"), ""); armDelete(false); syncLink();
       loadPosture(); loadPrograms();
     }, function(err){ openList(); });
   }
+  // 기본 정보: 평소에는 요약만 보이고, [수정]을 눌러야 입력칸이 열린다
+  function fillProf(){
+    var m = cur, dl = $("profSum"); dl.textContent = "";
+    var who = [m.birth_year ? m.birth_year + "년생" : "", m.gender || ""].filter(Boolean).join(" · ");
+    [["이름", m.name + (who ? " [" + who + "]" : "")], ["운동 목적", m.goal], ["수업 목표", m.lesson_per_week ? "주 " + m.lesson_per_week + "회" : ""],
+     ["개인운동 목표", m.self_per_week ? "주 " + m.self_per_week + "회" : ""], ["일일 권장 섭취", m.daily_kcal ? m.daily_kcal + " kcal" : ""], ["특이 사항", m.notes]].forEach(function(r){
+      dl.appendChild(el("dt", null, r[0])); var dd = el("dd", null, r[1] || "미입력"); if (!r[1]) dd.style.color = "var(--muted)"; dl.appendChild(dd);
+    });
+    $("pName").value = m.name || ""; $("pBirth").value = m.birth_year || ""; $("pGender").value = m.gender || "";
+    $("pGoal").value = m.goal || ""; $("pLesson").value = m.lesson_per_week || ""; $("pSelf").value = m.self_per_week || "";
+    $("pKcal").value = m.daily_kcal || ""; $("pNotes").value = m.notes || "";
+  }
+  function editProf(on){
+    $("profForm").classList.toggle("hidden", !on); $("profSum").classList.toggle("hidden", on); $("profEdit").classList.toggle("hidden", on);
+  }
+  $("profEdit").addEventListener("click", function(){ say($("pmsg"), ""); editProf(true); $("pName").focus(); });
+  $("profCancel").addEventListener("click", function(){ fillProf(); editProf(false); say($("pmsg"), ""); });
   $("backBtn").addEventListener("click", openList);
   function syncLink(){
     var linked = !!cur.user_id;
@@ -390,7 +416,8 @@
     if (!f.name) return;
     say($("pmsg"), "저장하는 중…");
     App.updateMember(cur.id, f).then(function(){
-      cur.name = f.name; App.setCurrent(cur); $("dName").textContent = f.name; say($("pmsg"), "저장했어요.", "ok");
+      Object.keys(f).forEach(function(k){ cur[k] = f[k]; });
+      App.setCurrent(cur); $("dName").textContent = f.name; fillProf(); editProf(false); say($("pmsg"), "저장했어요.", "ok");
     }, function(err){ say($("pmsg"), korErr(err), "err"); });
   });
 
