@@ -178,7 +178,7 @@
       <div id="fmsg"></div>
     </div>
 
-    <div class="muted" style="padding:0 4px">음식 목록의 영양 성분은 1회 분량 기준의 대략값입니다. 조리법과 양에 따라 실제와 다를 수 있어요.</div>
+    <div class="muted" style="padding:0 4px">기본 음식 목록의 영양 성분은 1회 분량 기준의 대략값입니다. 「식약처 등록 제품」은 식품의약품안전처 식품영양성분 데이터베이스의 값이며, 제품 리뉴얼로 실제 포장 표기와 다를 수 있어요.</div>
   </div>
 </div>
 
@@ -334,21 +334,36 @@
     var t = total(draft.items);
     $("edTotal").textContent = draft.items.length ? "합계 " + Math.round(t.kcal) + " kcal · 탄 " + Math.round(t.carb) + "g · 단 " + Math.round(t.prot) + "g · 지 " + Math.round(t.fat) + "g" : "";
   }
-  $("search").addEventListener("input", function(){
-    var q = this.value.trim().replace(/\s+/g, ""), box = $("found"); box.textContent = "";
-    if (!q) return;
-    var hits = (window.FOODS || []).filter(function(f){ return f[0].replace(/\s+/g, "").indexOf(q) >= 0; }).slice(0, 8);
-    if (!hits.length){ box.appendChild(el("div", "none", "목록에 없어요. 아래에서 직접 입력해 주세요.")); return; }
-    hits.forEach(function(f){
-      var b = el("button"); b.type = "button";
-      b.appendChild(el("span", null, f[0] + " · " + f[1])); b.appendChild(el("small", null, f[2] + " kcal"));
-      b.addEventListener("click", function(){
-        var same = draft.items.filter(function(i){ return i.name === f[0]; })[0];
-        if (same) same.qty = r1(same.qty + 1); else draft.items.push({name:f[0], unit:f[1], kcal:f[2], carb:f[3], prot:f[4], fat:f[5], qty:1});
-        $("search").value = ""; box.textContent = ""; renderItems();
-      });
-      box.appendChild(b);
+  // 검색: 기본 목록은 바로 보여주고, 식약처 등록 제품은 잠시 뒤 서버에서 받아 아래에 덧붙인다
+  var searchSeq = 0, searchTimer = null;
+  function foundButton(f, sub){
+    var b = el("button"); b.type = "button";
+    b.appendChild(el("span", null, f.name + (sub ? " · " + sub : ""))); b.appendChild(el("small", null, f.kcal + " kcal"));
+    b.addEventListener("click", function(){
+      var same = draft.items.filter(function(i){ return i.name === f.name && i.unit === f.unit; })[0];
+      if (same) same.qty = r1(same.qty + 1); else draft.items.push({name:f.name, unit:f.unit, kcal:f.kcal, carb:f.carb, prot:f.prot, fat:f.fat, qty:1});
+      $("search").value = ""; $("found").textContent = ""; searchSeq++; renderItems();
     });
+    return b;
+  }
+  $("search").addEventListener("input", function(){
+    var raw = this.value.trim(), q = raw.replace(/\s+/g, ""), box = $("found"), seq = ++searchSeq;
+    box.textContent = ""; clearTimeout(searchTimer);
+    if (!q) return;
+    var hits = (window.FOODS || []).filter(function(f){ return f[0].replace(/\s+/g, "").indexOf(q) >= 0; }).slice(0, 6);
+    hits.forEach(function(f){ box.appendChild(foundButton({name:f[0], unit:f[1], kcal:f[2], carb:f[3], prot:f[4], fat:f[5]}, f[1])); });
+    if (raw.length < 2){ if (!hits.length) box.appendChild(el("div", "none", "두 글자 이상 입력해 주세요.")); return; }
+    var wait = el("div", "none", "등록 제품을 찾는 중…"); box.appendChild(wait);
+    searchTimer = setTimeout(function(){
+      App.searchFoods(raw).then(function(list){
+        if (seq !== searchSeq) return;
+        wait.remove();
+        if (list.length){
+          box.appendChild(el("div", "none", "식약처 등록 제품"));
+          list.slice(0, 25).forEach(function(f){ box.appendChild(foundButton(f, [f.maker, f.unit].filter(Boolean).join(" · "))); });
+        } else if (!hits.length) box.appendChild(el("div", "none", "찾지 못했어요. 아래에서 직접 입력해 주세요."));
+      });
+    }, 450);
   });
   $("cAdd").addEventListener("click", function(){
     var name = $("cName").value.trim(), num = function(id){ var v = parseFloat($(id).value); return isFinite(v) && v >= 0 ? Math.min(v, 5000) : 0; };

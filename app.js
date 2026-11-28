@@ -93,6 +93,12 @@
         var m = {}; (list || []).forEach(function(x){ if (x && x.signedUrl) m[x.path] = x.signedUrl; }); return m;
       });
     },
+    // 식약처 식품영양성분DB 검색 (서버 함수 경유). 실패하면 빈 목록을 돌려준다.
+    searchFoods: function(q){
+      return need().functions.invoke("food-search", {body:{q:q}}).then(function(r){
+        return (r && r.data && Array.isArray(r.data.items)) ? r.data.items : [];
+      }, function(){ return []; });
+    },
     getFeedback: function(memberId, day){
       return need().from("diet_feedback").select("body,updated_at").eq("member_id", memberId).eq("day", day).limit(1).then(ok)
         .then(function(r){ return r[0] || null; });
