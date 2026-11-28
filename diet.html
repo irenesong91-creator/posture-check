@@ -95,6 +95,28 @@
   .log .body{flex:1;min-width:0}
   .log .t{font-weight:700;font-size:14px}
   .log .d{color:var(--muted);font-size:13px;margin-top:3px;line-height:1.5;word-break:break-word}
+  .seg button{font-size:13.5px;padding:6px 2px}
+  .ibgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+  .chart{padding:12px 0;border-top:1px solid var(--line)}
+  .chart:first-child{border-top:0;padding-top:0}
+  .chart .top{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
+  .chart .top b{font-size:14px}
+  .chart .top .now{margin-left:auto;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+  .chart .top .now small{font-size:12px;font-weight:600;color:var(--muted);margin-left:2px}
+  .chart .diff{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .chart svg{display:block;width:100%;height:auto;overflow:visible}
+  .ibrow{border-top:1px solid var(--line)}
+  .ibrow:first-child{border-top:0}
+  .ibhead{display:flex;align-items:center;gap:10px;width:100%;background:transparent;color:var(--text);border:0;border-radius:0;padding:12px 0;text-align:left;justify-content:flex-start}
+  .ibhead .no{flex:none;min-width:44px;font-weight:800;color:var(--accent)}
+  .ibhead .dt{font-weight:600}
+  .ibhead .sm2{margin-left:auto;color:var(--muted);font-size:12.5px;font-weight:500;font-variant-numeric:tabular-nums;text-align:right}
+  .ibbody{padding:0 0 14px}
+  .ibvals{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+  .ibvals div{background:#0f1215;border-radius:10px;padding:9px 10px}
+  .ibvals small{display:block;color:var(--muted);font-size:11.5px}
+  .ibvals b{font-size:15px;font-variant-numeric:tabular-nums}
+  .ibbody img{width:100%;border-radius:10px;display:block}
   .cls-date{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
   .cls-date b{font-size:17px;letter-spacing:-.01em}
   .cls-date span{color:var(--muted);font-size:13px}
@@ -160,6 +182,7 @@
       <button type="button" data-p="diet" class="on">식단</button>
       <button type="button" data-p="class">수업 기록</button>
       <button type="button" data-p="self">개인운동</button>
+      <button type="button" data-p="inbody">인바디</button>
     </div>
 
     <div id="classPane" class="hidden"></div>
@@ -176,6 +199,37 @@
         <div id="smsg" class="muted" style="min-height:18px;margin-top:8px"></div>
       </div>
       <div id="selfList"></div>
+    </div>
+
+    <div id="inbodyPane" class="hidden">
+      <div class="card">
+        <h2>변화 그래프</h2>
+        <div id="ibCharts" style="margin-top:10px"></div>
+      </div>
+      <div class="card">
+        <h2>측정 기록</h2>
+        <div id="ibList" style="margin-top:6px"></div>
+      </div>
+      <div class="card">
+        <h2>인바디 기록 추가</h2>
+        <div class="muted" style="margin:6px 0 2px">결과지를 사진으로 찍어 올리고, 용지에 적힌 수치를 옮겨 적어주세요. 그래프는 적은 수치로 그려집니다.</div>
+        <label class="f" for="ibDate">측정일</label>
+        <input id="ibDate" type="date">
+        <label class="f">결과지 사진</label>
+        <div class="btn ghost pick" style="width:100%">사진 찍기 · 선택<input type="file" id="ibPhoto" accept="image/*" aria-label="인바디 결과지 사진"></div>
+        <img id="ibPrev" class="hidden" alt="선택한 인바디 결과지" style="width:100%;border-radius:10px;margin-top:8px">
+        <div class="ibgrid">
+          <div><label class="f" for="ibWeight">체중 (kg)</label><input id="ibWeight" type="number" inputmode="decimal" step="0.1" min="0"></div>
+          <div><label class="f" for="ibSmm">골격근량 (kg)</label><input id="ibSmm" type="number" inputmode="decimal" step="0.1" min="0"></div>
+          <div><label class="f" for="ibFat">체지방량 (kg)</label><input id="ibFat" type="number" inputmode="decimal" step="0.1" min="0"></div>
+          <div><label class="f" for="ibPct">체지방률 (%)</label><input id="ibPct" type="number" inputmode="decimal" step="0.1" min="0"></div>
+          <div><label class="f" for="ibBmi">BMI</label><input id="ibBmi" type="number" inputmode="decimal" step="0.1" min="0"></div>
+          <div><label class="f" for="ibBmr">기초대사량 (kcal)</label><input id="ibBmr" type="number" inputmode="numeric" step="1" min="0"></div>
+          <div><label class="f" for="ibScore">인바디 점수</label><input id="ibScore" type="number" inputmode="numeric" step="1" min="0"></div>
+        </div>
+        <button class="primary" id="ibSave" style="width:100%;margin-top:14px">기록 저장</button>
+        <div id="imsg" class="muted" style="min-height:18px;margin-top:8px"></div>
+      </div>
     </div>
 
     <div id="dietPane">
@@ -250,8 +304,8 @@
 </div>
 
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=11282328"></script>
-<script src="foods.js?v=11282328"></script>
+<script src="app.js?v=11282333"></script>
+<script src="foods.js?v=11282333"></script>
 <script>
 (function(){
   "use strict";
@@ -573,7 +627,8 @@
     var pane = b.dataset.p;
     Array.prototype.forEach.call(this.children, function(c){ c.classList.toggle("on", c === b); });
     $("classPane").classList.toggle("hidden", pane !== "class"); $("dietPane").classList.toggle("hidden", pane !== "diet");
-    $("selfPane").classList.toggle("hidden", pane !== "self");
+    $("selfPane").classList.toggle("hidden", pane !== "self"); $("inbodyPane").classList.toggle("hidden", pane !== "inbody");
+    if (pane === "inbody") loadInbody();
     if (pane !== "diet") closeEditor();
     if (pane === "class") loadClasses();
     if (pane === "self") loadSelf();
@@ -636,6 +691,116 @@
   }
   $("goalPrev").addEventListener("click", function(){ if (!goalMonth) return; goalMonth = new Date(goalMonth.getFullYear(), goalMonth.getMonth() - 1, 1); loadGoals(); });
   $("goalNext").addEventListener("click", function(){ if (!goalMonth || this.disabled) return; goalMonth = new Date(goalMonth.getFullYear(), goalMonth.getMonth() + 1, 1); loadGoals(); });
+
+  // ---------- 인바디 ----------
+  var ibBlob = null, ibBusy = false, ibOpen = null;
+  var IB = [["weight","체중","kg","var(--accent)"],["smm","골격근량","kg","var(--prot)"],["fat_pct","체지방률","%","var(--carb)"]];
+  var IBALL = [["weight","체중","kg"],["smm","골격근량","kg"],["fat_mass","체지방량","kg"],["fat_pct","체지방률","%"],["bmi","BMI",""],["bmr","기초대사량","kcal"],["score","인바디 점수","점"]];
+  function svgEl(tag, attrs){ var e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
+  function drawCharts(rows){
+    var box = $("ibCharts"); box.textContent = "";
+    var used = 0;
+    IB.forEach(function(s){
+      var pts = rows.map(function(r, i){ return {n:i + 1, v: r[s[0]] == null ? null : +r[s[0]], d:r.measured_on}; }).filter(function(p){ return p.v != null && isFinite(p.v); });
+      if (!pts.length) return;
+      used++;
+      var first = pts[0], last = pts[pts.length - 1], diff = r1(last.v - first.v);
+      var c = el("div", "chart"), top = el("div", "top");
+      top.appendChild(el("b", null, s[1]));
+      top.appendChild(el("span", "diff", pts.length > 1 ? first.n + "차 대비 " + (diff > 0 ? "+" : "") + diff + (s[2] === "%" ? "%p" : s[2]) : "기록 1개"));
+      var now = el("span", "now", String(last.v)); now.appendChild(el("small", null, s[2])); top.appendChild(now); c.appendChild(top);
+      var W = 320, H = 96, L = 14, R = 14, T = 20, B = 20, lo = Math.min.apply(null, pts.map(function(p){ return p.v; })), hi = Math.max.apply(null, pts.map(function(p){ return p.v; }));
+      if (hi - lo < 0.001){ hi += 1; lo -= 1; }
+      var pad = (hi - lo) * 0.18; lo -= pad; hi += pad;
+      var X = function(i){ return pts.length === 1 ? W / 2 : L + (W - L - R) * i / (pts.length - 1); }, Y = function(v){ return T + (H - T - B) * (1 - (v - lo) / (hi - lo)); };
+      var svg = svgEl("svg", {viewBox:"0 0 " + W + " " + H, role:"img", "aria-label": s[1] + " 변화: " + pts.map(function(p){ return p.n + "차 " + p.v + s[2]; }).join(", ")});
+      svg.appendChild(svgEl("line", {x1:L, x2:W - R, y1:H - B, y2:H - B, stroke:"#262b33", "stroke-width":1}));
+      if (pts.length > 1) svg.appendChild(svgEl("polyline", {points: pts.map(function(p, i){ return X(i) + "," + Y(p.v); }).join(" "), fill:"none", stroke:s[3], "stroke-width":2.5, "stroke-linejoin":"round", "stroke-linecap":"round"}));
+      var every = Math.ceil(pts.length / 7);                 // 기록이 많으면 라벨을 띄엄띄엄
+      pts.forEach(function(p, i){
+        svg.appendChild(svgEl("circle", {cx:X(i), cy:Y(p.v), r:4, fill:s[3], stroke:"#171a1f", "stroke-width":2}));
+        if (i % every === 0 || i === pts.length - 1){
+          var t = svgEl("text", {x:X(i), y:Y(p.v) - 9, "text-anchor":"middle", "font-size":10.5, "font-weight":700, fill:"#eef1f4"}); t.textContent = String(p.v); svg.appendChild(t);
+          var n = svgEl("text", {x:X(i), y:H - 5, "text-anchor":"middle", "font-size":10, fill:"#8b94a1"}); n.textContent = p.n + "차"; svg.appendChild(n);
+        }
+      });
+      c.appendChild(svg); box.appendChild(c);
+    });
+    if (!used) box.appendChild(el("div", "none", "기록을 추가하면 체중, 골격근량, 체지방률의 변화가 그래프로 나타납니다."));
+  }
+  function loadInbody(){
+    var m = member, list = $("ibList");
+    if (!$("ibDate").value) $("ibDate").value = today();
+    return App.listInbody(m.id).then(function(rows){
+      if (member !== m) return;
+      drawCharts(rows);
+      list.textContent = "";
+      if (!rows.length){ list.appendChild(el("div", "none", "아직 기록이 없어요.")); return; }
+      var urls = {};
+      function draw(){
+        list.textContent = "";
+        rows.slice().reverse().forEach(function(r){
+          var no = rows.indexOf(r) + 1, wrap = el("div", "ibrow"), head = el("button", "ibhead"); head.type = "button";
+          head.appendChild(el("span", "no", no + "차")); head.appendChild(el("span", "dt", String(r.measured_on).replace(/-/g, ".")));
+          head.appendChild(el("span", "sm2", [r.weight != null ? r.weight + "kg" : null, r.fat_pct != null ? "체지방 " + r.fat_pct + "%" : null].filter(Boolean).join(" · ") || "수치 없음"));
+          head.setAttribute("aria-expanded", ibOpen === r.id);
+          head.addEventListener("click", function(){ ibOpen = ibOpen === r.id ? null : r.id; draw(); });
+          wrap.appendChild(head);
+          if (ibOpen === r.id){
+            var body = el("div", "ibbody"), vals = el("div", "ibvals");
+            IBALL.forEach(function(f){ if (r[f[0]] == null) return; var d = el("div"); d.appendChild(el("small", null, f[1])); d.appendChild(el("b", null, r[f[0]] + (f[2] ? " " + f[2] : ""))); vals.appendChild(d); });
+            if (vals.children.length) body.appendChild(vals);
+            if (r.photo_path){
+              if (urls[r.photo_path]){ var a = document.createElement("a"); a.href = urls[r.photo_path]; a.target = "_blank"; a.rel = "noopener";
+                var im = document.createElement("img"); im.src = urls[r.photo_path]; im.alt = no + "차 인바디 결과지"; a.appendChild(im); body.appendChild(a);
+                body.appendChild(el("div", "none", "사진을 누르면 크게 볼 수 있어요.")); }
+              else body.appendChild(el("div", "none", "결과지를 불러오는 중…"));
+            } else body.appendChild(el("div", "none", "올린 결과지 사진이 없어요."));
+            var del = el("button", "danger sm", "이 기록 삭제"); del.type = "button"; del.style.marginTop = "10px"; var armed = false;
+            del.addEventListener("click", function(){
+              if (!armed){ armed = true; del.textContent = "한 번 더 누르면 삭제"; setTimeout(function(){ armed = false; del.textContent = "이 기록 삭제"; }, 3000); return; }
+              del.disabled = true; App.deleteInbody(r).then(loadInbody, loadInbody);
+            });
+            body.appendChild(del); wrap.appendChild(body);
+          }
+          list.appendChild(wrap);
+        });
+      }
+      draw();
+      App.signPhotos(rows.map(function(r){ return r.photo_path; }).filter(Boolean)).then(function(u){ if (member === m){ urls = u; draw(); } }, function(){});
+    }, function(e){ list.textContent = ""; list.appendChild(el("div", "none", errText(e))); });
+  }
+  $("ibPhoto").addEventListener("change", function(e){
+    var f = e.target.files && e.target.files[0]; if (!f) return;
+    var url = URL.createObjectURL(f), im = new Image();
+    im.onload = function(){
+      var s = Math.min(1, 1800 / Math.max(im.naturalWidth, im.naturalHeight));      // 용지의 작은 글씨가 읽히도록 크게 남긴다
+      var c = document.createElement("canvas"); c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s);
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      c.toBlob(function(b){
+        ibBlob = b; if (!b){ say("imsg", "사진을 처리하지 못했어요.", "var(--bad)"); return; }
+        var p = $("ibPrev"); p.src = URL.createObjectURL(b); p.classList.remove("hidden"); say("imsg", "");
+      }, "image/jpeg", 0.85);
+    };
+    im.onerror = function(){ URL.revokeObjectURL(url); say("imsg", "사진을 열 수 없어요. 다른 사진으로 시도해 주세요.", "var(--bad)"); };
+    im.src = url;
+  });
+  $("ibSave").addEventListener("click", function(){
+    if (ibBusy) return;
+    var num = function(id, int){ var v = parseFloat($(id).value); if (!isFinite(v) || v < 0) return null; return int ? Math.round(v) : r1(v); };
+    var row = {member_id:member.id, measured_on:$("ibDate").value || today(), weight:num("ibWeight"), smm:num("ibSmm"), fat_mass:num("ibFat"),
+               fat_pct:num("ibPct"), bmi:num("ibBmi"), bmr:num("ibBmr", true), score:num("ibScore", true), photo_path:null};
+    var any = ["weight","smm","fat_mass","fat_pct","bmi","bmr","score"].some(function(k){ return row[k] != null; });
+    if (!any && !ibBlob){ say("imsg", "결과지 사진을 올리거나 수치를 하나 이상 적어주세요.", "var(--carb)"); return; }
+    ibBusy = true; say("imsg", "저장하는 중…");
+    var id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2);
+    var up = ibBlob ? App.uploadPhoto(member.id + "/ib-" + id + ".jpg", ibBlob).then(function(){ row.photo_path = member.id + "/ib-" + id + ".jpg"; }) : Promise.resolve();
+    up.then(function(){ return App.addInbody(row); }).then(function(r){
+      ibBusy = false; ibBlob = null; $("ibPhoto").value = ""; $("ibPrev").classList.add("hidden");
+      ["ibWeight","ibSmm","ibFat","ibPct","ibBmi","ibBmr","ibScore"].forEach(function(k){ $(k).value = ""; });
+      say("imsg", "기록을 저장했어요.", "var(--good)"); ibOpen = r && r.id; loadInbody().then(function(){ $("inbodyPane").scrollIntoView({behavior:"smooth", block:"start"}); });
+    }, function(e){ ibBusy = false; say("imsg", "저장하지 못했어요. " + errText(e), "var(--bad)"); });
+  });
 
   // ---------- 개인운동 인증 ----------
   var selfBlob = null, selfBusy = false;

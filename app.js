@@ -112,6 +112,18 @@
       return need().storage.from("meal-photos").remove([log.photo_path]).then(del, del);
     },
 
+    // ---------- 인바디 ----------
+    listInbody: function(memberId){
+      return need().from("inbody_records").select("id,measured_on,weight,smm,fat_mass,fat_pct,bmi,bmr,score,photo_path,created_at")
+        .eq("member_id", memberId).order("measured_on").order("created_at").limit(200).then(ok);
+    },
+    addInbody: function(row){ return need().from("inbody_records").insert(row).select("id").single().then(ok); },
+    deleteInbody: function(rec){
+      var del = function(){ return need().from("inbody_records").delete().eq("id", rec.id).then(ok); };
+      if (!rec.photo_path) return del();
+      return need().storage.from("meal-photos").remove([rec.photo_path]).then(del, del);
+    },
+
     // 식약처 식품영양성분DB 검색 (서버 함수 경유). 실패하면 빈 목록을 돌려준다.
     searchFoods: function(q){
       return need().functions.invoke("food-search", {body:{q:q}}).then(function(r){
