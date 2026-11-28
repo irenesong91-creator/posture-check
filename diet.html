@@ -88,9 +88,16 @@
   .seg{display:flex;background:#0f1215;border:1px solid var(--line);border-radius:10px;padding:3px}
   .seg button{flex:1;min-height:38px;padding:6px;font-size:14px;background:transparent;color:var(--muted);border-radius:8px}
   .seg button.on{background:var(--line);color:var(--text)}
-  .wk{display:grid;grid-template-columns:minmax(0,1.25fr) 1fr 1fr;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line);font-size:13.5px}
+  .wk{display:grid;grid-template-columns:minmax(0,1.5fr) 1fr 1fr;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:13px}
+  #goalCard{padding-top:12px;padding-bottom:12px}
+  .gnow{display:flex;align-items:center;gap:10px}
+  .gnow h2{margin:0;flex:none;font-size:14.5px}
+  .gpills{display:flex;gap:6px 12px;flex:1;min-width:0;flex-wrap:wrap;font-size:13.5px}
+  .gpills .st small{color:var(--muted);font-weight:500;font-size:12.5px}
+  .gpills .st i{width:18px;height:18px;font-size:11px}
+  .wk .st i{width:18px;height:18px;font-size:11px}
   .wk.h{border-top:0;padding:0 0 6px;font-size:11.5px;color:var(--muted);font-weight:600}
-  .wk .w b{display:block;font-size:14px}
+  .wk .w b{font-size:13.5px;margin-right:6px}
   .wk .w small{color:var(--muted);font-size:11.5px}
   .st{display:inline-flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums;font-weight:700}
   .st i{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;font-style:normal;font-size:13px;font-weight:900;color:#0e1013;flex:none}
@@ -212,14 +219,19 @@
     </div>
 
     <div class="card" id="goalCard">
-      <div class="row">
-        <h2 class="grow">주간 목표</h2>
-        <button class="ghost sm" id="goalPrev" type="button" aria-label="이전 달">‹</button>
-        <b id="goalMonth" style="min-width:92px;text-align:center;font-size:14px"></b>
-        <button class="ghost sm" id="goalNext" type="button" aria-label="다음 달">›</button>
+      <div class="gnow">
+        <h2>이번 주</h2>
+        <div id="goalNow" class="gpills"></div>
+        <button class="ghost sm" id="goalToggle" type="button" aria-expanded="false" style="flex:none">월별 ▾</button>
       </div>
-      <div class="muted" id="goalLead" style="margin-top:6px"></div>
-      <div id="goalRows" style="margin-top:8px"></div>
+      <div id="goalMore" class="hidden">
+        <div class="row" style="margin-top:12px;justify-content:center">
+          <button class="ghost sm" id="goalPrev" type="button" aria-label="이전 달" style="flex:none">‹</button>
+          <b id="goalMonth" style="min-width:104px;text-align:center;font-size:14px"></b>
+          <button class="ghost sm" id="goalNext" type="button" aria-label="다음 달" style="flex:none">›</button>
+        </div>
+        <div id="goalRows" style="margin-top:8px"></div>
+      </div>
     </div>
 
     <div class="seg" id="paneTabs" style="margin-bottom:12px">
@@ -390,8 +402,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11290048"></script>
-<script src="foods.js?v=11290048"></script>
+<script src="app.js?v=11290051"></script>
+<script src="foods.js?v=11290051"></script>
 <script>
 (function(){
   "use strict";
@@ -778,12 +790,12 @@
   // future: 아직 오지 않은 주, over: 이미 끝난 주
   function stat(n, goal, over, future){
     var s = el("span", "st");
-    if (future){ s.className = "st off"; s.textContent = future === "before" ? "등록 전" : "예정"; return s; }
-    if (!goal){ s.className = "st off"; s.textContent = n + "회 · 목표 없음"; return s; }
+    if (future){ s.className = "st off"; s.textContent = "–"; s.title = future === "before" ? "등록 전" : "예정"; return s; }
+    if (!goal){ s.className = "st off"; s.textContent = n + "회"; s.title = "목표 없음"; return s; }
     var ok = n >= goal, cls = ok ? "ok" : over ? "no" : "ing";
     s.className = "st " + cls; var i = document.createElement("i"); i.textContent = ok ? "✓" : over ? "✕" : "…";
     i.setAttribute("aria-label", ok ? "달성" : over ? "미달성" : "진행 중");
-    s.appendChild(i); s.appendChild(document.createTextNode(n + " / " + goal + "회")); return s;
+    s.appendChild(i); s.appendChild(document.createTextNode(n + "/" + goal)); return s;
   }
   // 그 달에 속한 주: 월요일이 그 달에 들어 있는 주(월~일). 달마다 4주 또는 5주가 된다.
   function weeksOf(first){
@@ -802,7 +814,6 @@
     $("goalMonth").textContent = month.getFullYear() + "년 " + (month.getMonth() + 1) + "월";
     $("goalNext").disabled = month.getFullYear() === new Date(thisWeek).getFullYear() && month.getMonth() === new Date(thisWeek).getMonth();
     $("goalNext").style.opacity = $("goalNext").disabled ? ".35" : "";
-    $("goalLead").textContent = "수업 " + (m.lesson_per_week ? "주 " + m.lesson_per_week + "회" : "목표 없음") + " · 개인운동 " + (m.self_per_week ? "주 " + m.self_per_week + "회" : "목표 없음");
     return Promise.all([App.listProgramDays(m.id, ymd(from), ymd(last)), App.listWorkoutTimes(m.id, from.toISOString(), to.toISOString())]).then(function(r){
       if (member !== m || goalMonth !== month) return;
       var lessonDays = {}, selfDays = {};
@@ -818,13 +829,24 @@
         // 회원 폴더가 만들어지기 전에 끝난 주는 미달성으로 치지 않는다
         if (m.created_at && e.getTime() + 86400000 <= new Date(m.created_at).getTime()) future = "before";
         var row = el("div", "wk"), wc = el("div", "w");
-        wc.appendChild(el("b", null, WEEK_NAME[idx] + (!over && !future ? " · 이번 주" : "")));
+        wc.appendChild(el("b", null, WEEK_NAME[idx]));
+        if (!over && !future){                              // 이번 주는 카드 맨 위에 한 줄로 따로 보여준다
+          row.style.background = "rgba(200,242,81,.06)";
+          var now2 = $("goalNow"); now2.textContent = "";
+          [["수업", nl, m.lesson_per_week], ["개인운동", ns, m.self_per_week]].forEach(function(g){
+            var st = stat(g[1], g[2], false, false); st.insertBefore(el("small", null, g[0]), st.firstChild); now2.appendChild(st);
+          });
+        }
         wc.appendChild(el("small", null, (s.getMonth()+1) + "." + s.getDate() + " ~ " + (e.getMonth()+1) + "." + e.getDate()));
         row.appendChild(wc); row.appendChild(stat(nl, m.lesson_per_week, over, future)); row.appendChild(stat(ns, m.self_per_week, over, future));
         box.appendChild(row);
       });
     }, function(e){ box.textContent = ""; box.appendChild(el("div", "none", errText(e))); });
   }
+  $("goalToggle").addEventListener("click", function(){
+    var open = $("goalMore").classList.toggle("hidden") === false;
+    this.setAttribute("aria-expanded", open); this.textContent = open ? "접기 ▴" : "월별 ▾";
+  });
   $("goalPrev").addEventListener("click", function(){ if (!goalMonth) return; goalMonth = new Date(goalMonth.getFullYear(), goalMonth.getMonth() - 1, 1); loadGoals(); });
   $("goalNext").addEventListener("click", function(){ if (!goalMonth || this.disabled) return; goalMonth = new Date(goalMonth.getFullYear(), goalMonth.getMonth() + 1, 1); loadGoals(); });
 
