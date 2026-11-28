@@ -19,7 +19,7 @@
     },
     signIn: function(email, password){ return need().auth.signInWithPassword({email:email, password:password}).then(ok); },
     signUp: function(email, password){
-      var back = location.origin + location.pathname.replace(/[^/]*$/, "") + "members.html";
+      var back = location.origin + location.pathname.replace(/[^/]*$/, "") + "welcome.html";
       return need().auth.signUp({email:email, password:password, options:{emailRedirectTo: back}}).then(ok);
     },
     signOut: function(){ App.setCurrent(null); return need().auth.signOut(); },

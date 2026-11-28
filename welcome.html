@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HH 가입 완료</title>
+<style>
+  :root{ --bg:#0e1013; --panel:#171a1f; --line:#262b33; --text:#eef1f4; --muted:#8b94a1; --accent:#c8f251; --bad:#f2675a; }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:520px;margin:0 auto;padding:12vh 20px 48px;text-align:center}
+  .mark{display:inline-flex;align-items:center;justify-content:center;width:84px;height:84px;border-radius:24px;background:var(--accent);
+    color:#11140a;font-weight:900;font-size:38px;letter-spacing:-.04em}
+  .sub{color:var(--muted);font-size:14px;font-weight:600;letter-spacing:.02em;margin-top:14px}
+  h1{font-size:25px;line-height:1.4;margin:30px 0 14px;letter-spacing:-.02em;word-break:keep-all}
+  p{color:var(--muted);font-size:15.5px;line-height:1.7;margin:0;word-break:keep-all}
+  a.btn{display:flex;align-items:center;justify-content:center;margin-top:34px;min-height:54px;border-radius:14px;background:var(--accent);
+    color:#11140a;font-weight:800;font-size:16px;text-decoration:none}
+  .hidden{display:none}
+  #bad h1{color:var(--bad)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="mark" aria-hidden="true">HH</div>
+  <div class="sub">Healthy Life, Happy Workout</div>
+
+  <div id="ok">
+    <h1>HH 가입을 축하드립니다.</h1>
+    <p>더 나은 서비스가 제공되도록 함께하겠습니다.<br>감사합니다.</p>
+    <a class="btn" href="members.html">시작하기</a>
+  </div>
+
+  <div id="bad" class="hidden">
+    <h1>링크를 확인하지 못했어요.</h1>
+    <p id="why">확인 링크가 만료됐거나 이미 사용된 링크입니다. 이미 가입을 마쳤다면 바로 로그인해 주세요.</p>
+    <a class="btn" href="members.html">로그인 화면으로</a>
+  </div>
+</div>
+<script src="vendor/supabase.js"></script>
+<script src="app.js"></script>
+<script>
+(function(){
+  // 확인 링크에 문제가 있으면 주소 끝에 오류 정보가 붙어 온다
+  var err = /error(_code|_description)?=/.test(location.hash + location.search);
+  if (err){ document.getElementById("ok").classList.add("hidden"); document.getElementById("bad").classList.remove("hidden"); }
+})();
+</script>
+</body>
+</html>
