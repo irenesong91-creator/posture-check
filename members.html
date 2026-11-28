@@ -109,6 +109,7 @@
       <div class="muted" id="linkState"></div>
       <div class="row" style="margin-top:10px">
         <a class="btn primary" id="goDiet" href="diet.html">식단 · 목표 보기</a>
+        <a class="btn ghost" id="goInbody" href="diet.html">인바디 대신 입력</a>
         <button class="ghost" id="inviteBtn" type="button">초대 링크 만들기</button>
       </div>
       <div id="inviteBox" class="hidden" style="margin-top:10px">
@@ -158,7 +159,7 @@
 </div>
 
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=11282333"></script>
+<script src="app.js?v=11282335"></script>
 <script>
 (function(){
   "use strict";
@@ -261,6 +262,7 @@
     $("linkState").textContent = linked ? "회원의 카카오 계정이 연결되어 있어요. 회원이 직접 식단을 올릴 수 있습니다."
                                         : "아직 회원 계정이 연결되지 않았어요. 초대 링크를 보내 연결해 주세요.";
     $("goDiet").href = "diet.html?m=" + encodeURIComponent(cur.id);
+    $("goInbody").href = "diet.html?m=" + encodeURIComponent(cur.id) + "&tab=inbody";
     $("inviteBtn").classList.toggle("hidden", linked); $("unlinkBtn").classList.toggle("hidden", !linked);
     $("inviteBox").classList.add("hidden"); $("imsg").textContent = ""; $("unlinkBtn").textContent = "회원 계정 연결 끊기";
   }

@@ -212,6 +212,7 @@
       </div>
       <div class="card">
         <h2>인바디 기록 추가</h2>
+        <div class="muted hidden" id="ibTrainerNote" style="margin:6px 0 0;color:var(--accent)">트레이너가 대신 입력하는 중이에요. 저장하면 회원 앱의 인바디 탭에 바로 보입니다.</div>
         <div class="muted" style="margin:6px 0 2px">결과지를 사진으로 찍어 올리고, 용지에 적힌 수치를 옮겨 적어주세요. 그래프는 적은 수치로 그려집니다.</div>
         <label class="f" for="ibDate">측정일</label>
         <input id="ibDate" type="date">
@@ -304,8 +305,8 @@
 </div>
 
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=11282333"></script>
-<script src="foods.js?v=11282333"></script>
+<script src="app.js?v=11282335"></script>
+<script src="foods.js?v=11282335"></script>
 <script>
 (function(){
   "use strict";
@@ -731,6 +732,7 @@
   function loadInbody(){
     var m = member, list = $("ibList");
     if (!$("ibDate").value) $("ibDate").value = today();
+    $("ibTrainerNote").classList.toggle("hidden", mode !== "trainer");
     return App.listInbody(m.id).then(function(rows){
       if (member !== m) return;
       drawCharts(rows);
@@ -742,6 +744,7 @@
         rows.slice().reverse().forEach(function(r){
           var no = rows.indexOf(r) + 1, wrap = el("div", "ibrow"), head = el("button", "ibhead"); head.type = "button";
           head.appendChild(el("span", "no", no + "차")); head.appendChild(el("span", "dt", String(r.measured_on).replace(/-/g, ".")));
+          if (r.created_by && r.created_by === m.trainer_id){ var tg = el("span", null, "트레이너 입력"); tg.style.cssText = "font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 7px;flex:none"; head.appendChild(tg); }
           head.appendChild(el("span", "sm2", [r.weight != null ? r.weight + "kg" : null, r.fat_pct != null ? "체지방 " + r.fat_pct + "%" : null].filter(Boolean).join(" · ") || "수치 없음"));
           head.setAttribute("aria-expanded", ibOpen === r.id);
           head.addEventListener("click", function(){ ibOpen = ibOpen === r.id ? null : r.id; draw(); });
@@ -902,7 +905,8 @@
     App.session().then(function(s){
       if (!s){ show("loginView"); if (oauthErr) say("lmsg", "로그인하지 못했어요. " + decodeURIComponent(oauthErr[1].replace(/\+/g, " ")), "var(--bad)"); return; }
       if (mid){                                   // 트레이너가 폴더에서 들어온 경우
-        return App.getMember(mid).then(function(m){ start(m, m.trainer_id === s.user.id); }, function(){ show("linkView"); say("msg", "이 회원 폴더를 볼 권한이 없어요.", "var(--bad)"); });
+        return App.getMember(mid).then(function(m){ start(m, m.trainer_id === s.user.id);
+          var tb = qs.get("tab") && document.querySelector('#paneTabs button[data-p="' + qs.get("tab").replace(/[^a-z]/g, "") + '"]'); if (tb) tb.click(); }, function(){ show("linkView"); say("msg", "이 회원 폴더를 볼 권한이 없어요.", "var(--bad)"); });
       }
       var claim = invite ? App.claimInvite(invite).then(function(){ try{ localStorage.removeItem(INV); }catch(e){} }, function(e){
         try{ localStorage.removeItem(INV); }catch(_){}

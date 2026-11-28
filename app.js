@@ -114,7 +114,7 @@
 
     // ---------- 인바디 ----------
     listInbody: function(memberId){
-      return need().from("inbody_records").select("id,measured_on,weight,smm,fat_mass,fat_pct,bmi,bmr,score,photo_path,created_at")
+      return need().from("inbody_records").select("id,measured_on,weight,smm,fat_mass,fat_pct,bmi,bmr,score,photo_path,created_by,created_at")
         .eq("member_id", memberId).order("measured_on").order("created_at").limit(200).then(ok);
     },
     addInbody: function(row){ return need().from("inbody_records").insert(row).select("id").single().then(ok); },
