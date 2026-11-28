@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>자세 정렬 측정</title>
+<style>
+  :root{
+    --bg:#0e1013; --panel:#171a1f; --line:#262b33; --text:#eef1f4; --muted:#8b94a1;
+    --accent:#c8f251; --good:#5ad28c; --warn:#f5b84a; --bad:#f2675a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:560px;margin:0 auto;padding:20px 16px 48px}
+  header{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+  h1{font-size:20px;margin:0;letter-spacing:-.02em}
+  .tag{font-size:11px;color:var(--bg);background:var(--accent);padding:3px 8px;border-radius:99px;font-weight:700}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+  .muted{color:var(--muted);font-size:13px;line-height:1.55}
+  button,.btn{font:inherit;border:0;border-radius:12px;padding:14px 16px;font-weight:700;font-size:15px;cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px}
+  .primary{background:var(--accent);color:#11140a;width:100%}
+  .ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+  .row{display:flex;gap:8px}
+  .row>*{flex:1;min-width:0}
+  .pick{position:relative;overflow:hidden}
+  .pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
+  input[type=text]{font:inherit;width:100%;background:#0f1215;color:var(--text);border:1px solid var(--line);
+    border-radius:12px;padding:13px 14px;font-size:15px;min-height:48px}
+  ul.tips{margin:10px 0 14px;padding-left:18px}
+  ul.tips li{margin:3px 0}
+  #stageCard{padding:10px;display:none}
+  .stage{position:relative;border-radius:10px;overflow:hidden;background:#000;line-height:0}
+  canvas{width:100%;height:auto;display:block;touch-action:none}
+  #status{font-size:13px;color:var(--muted);padding:10px 4px 2px;line-height:1.5;min-height:20px}
+  #status b{color:var(--accent);font-weight:700}
+  .score{display:flex;align-items:center;gap:14px}
+  .score .num{font-size:44px;font-weight:800;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+  .score .lbl{font-size:13px;color:var(--muted);line-height:1.5}
+  .metric{display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px solid var(--line)}
+  .metric:first-of-type{border-top:0}
+  .dot{width:10px;height:10px;border-radius:50%;flex:none}
+  .metric .name{font-size:14px;font-weight:600}
+  .metric .desc{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .metric .val{margin-left:auto;text-align:right;font-weight:800;font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .metric .delta{display:block;font-size:11.5px;font-weight:600;color:var(--muted)}
+  .legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-top:10px;flex-wrap:wrap}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+  .hist{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-top:1px solid var(--line);font-size:13px}
+  .hist:first-child{border-top:0}
+  .hist .who{font-weight:700}
+  .hist .nums{color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
+  h2{font-size:15px;margin:0 0 10px}
+  .hidden{display:none!important}
+  .seg{display:flex;background:#0f1215;border:1px solid var(--line);border-radius:10px;padding:3px;margin-top:10px}
+  .seg button{flex:1;min-height:36px;padding:6px;font-size:13px;background:transparent;color:var(--muted);border-radius:8px}
+  .seg button.on{background:var(--line);color:var(--text)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>자세 정렬 측정</h1>
+    <span class="tag">정면 · 실시간</span>
+  </header>
+
+  <div class="card" id="intro">
+    <div class="muted">회원의 정면 전신 사진 한 장으로 어깨·골반·머리의 좌우 기울기를 잽니다.</div>
+    <ul class="tips muted">
+      <li>머리부터 발끝까지 전신이 나오게</li>
+      <li>카메라는 가슴 높이에서 수평으로</li>
+      <li>몸에 붙는 옷, 팔은 자연스럽게 내리고</li>
+    </ul>
+    <div class="row">
+      <button class="primary" id="camBtn">카메라로 측정</button>
+      <div class="btn ghost pick">사진에서 선택<input id="fileInput" type="file" accept="image/*" aria-label="사진에서 선택"></div>
+    </div>
+    <div class="muted" id="camMsg" style="margin-top:10px">전신이 화면에 들어오면 3초 뒤 자동으로 촬영됩니다.</div>
+  </div>
+
+  <div class="card" id="stageCard">
+    <div class="stage"><canvas id="cv"></canvas></div>
+    <div id="status"></div>
+    <div class="row hidden" id="liveBar" style="margin-top:10px">
+      <button class="primary" id="shotBtn">지금 촬영</button>
+      <button class="ghost" id="flipBtn">카메라 전환</button>
+      <button class="ghost" id="cancelBtn">취소</button>
+    </div>
+    <div class="seg" id="mirrorSeg">
+      <button data-m="0" class="on">후면 카메라 사진</button>
+      <button data-m="1">셀카(좌우 반전)</button>
+    </div>
+  </div>
+
+  <div class="card hidden" id="resultCard">
+    <div class="score">
+      <div class="num" id="scoreNum">–</div>
+      <div class="lbl"><b style="color:var(--text)">좌우 대칭 점수</b><br>기울기 4개 항목을 합산한 참고 지표</div>
+    </div>
+    <div id="metrics" style="margin-top:12px"></div>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--good)"></i>양호 (1.5° 미만)</span>
+      <span><i class="dot" style="background:var(--warn)"></i>주의 (3° 미만)</span>
+      <span><i class="dot" style="background:var(--bad)"></i>교정 필요</span>
+    </div>
+  </div>
+
+  <div class="card hidden" id="saveCard">
+    <h2>측정 기록 저장</h2>
+    <div class="row">
+      <input type="text" id="member" placeholder="회원 이름" maxlength="20" autocomplete="off">
+      <button class="primary" id="saveBtn" style="flex:0 0 96px">저장</button>
+    </div>
+    <div class="muted" style="margin-top:8px">같은 이름으로 다시 재면 이전 측정과의 변화가 표시됩니다. 사진은 저장하지 않고 수치만 이 기기에 남습니다.</div>
+    <div class="row" style="margin-top:12px">
+      <button class="ghost" id="retryBtn">카메라로 다시 측정</button>
+      <div class="btn ghost pick">사진에서 선택<input type="file" accept="image/*" aria-label="사진에서 선택"></div>
+    </div>
+  </div>
+
+  <div class="card hidden" id="histCard">
+    <h2>최근 기록</h2>
+    <div id="hist"></div>
+  </div>
+
+  <div class="muted" style="padding:4px 4px 0">사진 한 장으로 추정한 참고 수치이며 의료 진단이 아닙니다. 촬영 각도와 옷에 따라 1~2° 정도 오차가 생길 수 있어요.</div>
+</div>
+
+<script>
+// 모델 바이너리는 base64를 담은 .js 파일로 싣고, 라이브러리가 요청할 때 메모리에서 꺼내 준다.
+(function(){
+  var BIN = {"pose_landmark_full.tflite":"mp/bin_tflite.js","pose_solution_packed_assets.data":"mp/bin_assets.js","pose_web.binarypb":"mp/bin_graph.js"};
+  var cache = {};
+  window.__mpBytes = function(url){
+    var name = String(url).split("?")[0].split("/").pop();
+    if (!BIN[name]) return null;
+    if (!cache[name]) cache[name] = new Promise(function(res, rej){
+      var s = document.createElement("script"); s.src = BIN[name];
+      s.onload = function(){
+        try{
+          var b = atob(window.__MPBIN[name]); window.__MPBIN[name] = null;
+          var u = new Uint8Array(b.length);
+          for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+          res(u.buffer);
+        }catch(e){ rej(e); }
+      };
+      s.onerror = function(){ rej(new Error("load " + name)); };
+      document.head.appendChild(s);
+    });
+    return cache[name].then(function(buf){ return buf.slice(0); });
+  };
+  var of = window.fetch;
+  window.fetch = function(u){
+    var p = typeof u === "string" ? window.__mpBytes(u) : null;
+    return p ? p.then(function(b){ return new Response(b); }) : of.apply(this, arguments);
+  };
+})();
+</script>
+<script src="mp/pose.js"></script>
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var cv = $("cv"), ctx = cv.getContext("2d");
+  var img = null, pts = null, mirrored = false, dragging = null, lastMetrics = null;
+
+  // 회원 기준 좌/우. 후면 카메라 사진에서는 회원의 오른쪽이 화면 왼쪽에 있다.
+  var KEYS = ["earR","earL","shR","shL","hipR","hipL","kneeR","kneeL","ankR","ankL"];
+  var MP = {earL:7, earR:8, shL:11, shR:12, hipL:23, hipR:24, kneeL:25, kneeR:26, ankL:27, ankR:28};
+  var DEFAULTS = {earR:[.45,.12],earL:[.55,.12],shR:[.38,.24],shL:[.62,.24],hipR:[.43,.52],hipL:[.57,.52],
+                  kneeR:[.44,.72],kneeL:[.56,.72],ankR:[.45,.92],ankL:[.55,.92]};
+  var css = getComputedStyle(document.documentElement);
+  var C = {accent:css.getPropertyValue("--accent").trim(), good:css.getPropertyValue("--good").trim(),
+           warn:css.getPropertyValue("--warn").trim(), bad:css.getPropertyValue("--bad").trim()};
+
+  function setStatus(html){ $("status").innerHTML = html; }
+
+  // ---------- 포즈 모델 ----------
+  var pose = null, poseReady = null, pending = null;
+  function initPose(){
+    if (poseReady) return poseReady;
+    poseReady = new Promise(function(resolve, reject){
+      try{
+        if (typeof Pose === "undefined") throw new Error("no Pose");
+        pose = new Pose({locateFile: function(f){ return "mp/" + f; }});
+        pose.setOptions({modelComplexity:1, smoothLandmarks:false, enableSegmentation:false,
+                         minDetectionConfidence:0.5, minTrackingConfidence:0.5});
+        pose.onResults(function(r){ if (pending){ var p = pending; pending = null; p(r); } else if (live) onLive(r); });
+        pose.initialize().then(resolve, reject);
+      }catch(e){ reject(e); }
+    });
+    return poseReady;
+  }
+  function withTimeout(p, ms){
+    return new Promise(function(res, rej){
+      var t = setTimeout(function(){ rej(new Error("timeout")); }, ms);
+      p.then(function(v){ clearTimeout(t); res(v); }, function(e){ clearTimeout(t); rej(e); });
+    });
+  }
+  function detect(source){
+    return withTimeout(initPose(), 45000).then(function(){
+      pose.reset();
+      var p = new Promise(function(res){ pending = res; });
+      return withTimeout(pose.send({image: source}).then(function(){ return p; }), 30000);
+    });
+  }
+
+  // ---------- 사진 불러오기 ----------
+  function onFile(e){
+    var f = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    stopCam(); $("liveBar").classList.add("hidden"); $("mirrorSeg").classList.remove("hidden");
+    mirrored = !!document.querySelector("#mirrorSeg button.on[data-m='1']");
+    var url = URL.createObjectURL(f);
+    var im = new Image();
+    im.onload = function(){
+      var max = 1280, s = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight));
+      var off = document.createElement("canvas");
+      off.width = Math.round(im.naturalWidth * s); off.height = Math.round(im.naturalHeight * s);
+      off.getContext("2d").drawImage(im, 0, 0, off.width, off.height);
+      URL.revokeObjectURL(url);
+      img = off; cv.width = off.width; cv.height = off.height;
+      pts = null; lastMetrics = null;
+      $("stageCard").style.display = "block";
+      $("intro").classList.add("hidden");
+      $("resultCard").classList.add("hidden"); $("saveCard").classList.add("hidden");
+      draw();
+      setStatus("자세를 분석하는 중… <span style='opacity:.7'>(첫 실행은 모델을 받느라 조금 걸려요)</span>");
+      detect(off).then(function(r){
+        if (img !== off) return;
+        var lm = r && r.poseLandmarks;
+        if (!lm){ manual("사람을 찾지 못했어요."); return; }
+        pts = {};
+        KEYS.forEach(function(k){ var p = lm[MP[k]]; pts[k] = {x:p.x*cv.width, y:p.y*cv.height}; });
+        // 셀카처럼 좌우가 뒤집힌 사진이어도 모델은 화면 기준으로 좌우를 잡으므로, 화면 왼쪽 점을 R로 통일
+        normalizeSides();
+        setStatus("<b>분석 완료.</b> 점이 어긋나 보이면 손가락으로 끌어서 맞춰주세요.");
+        update();
+      }).catch(function(){ if (img === off) manual("자동 인식을 쓸 수 없어요."); });
+    };
+    im.onerror = function(){ setStatus("사진을 열 수 없어요. 다른 사진으로 시도해 주세요."); };
+    im.src = url;
+  }
+  function manual(why){
+    pts = {};
+    KEYS.forEach(function(k){ pts[k] = {x:DEFAULTS[k][0]*cv.width, y:DEFAULTS[k][1]*cv.height}; });
+    setStatus("<b>" + why + "</b> 점 10개를 귀·어깨·골반·무릎·발목 위치로 끌어다 놓으면 바로 계산됩니다.");
+    update();
+  }
+  function normalizeSides(){
+    [["earR","earL"],["shR","shL"],["hipR","hipL"],["kneeR","kneeL"],["ankR","ankL"]].forEach(function(p){
+      if (pts[p[0]].x > pts[p[1]].x){ var t = pts[p[0]]; pts[p[0]] = pts[p[1]]; pts[p[1]] = t; }
+    });
+  }
+
+  // ---------- 계산 ----------
+  // 화면 왼쪽 점(a) → 오른쪽 점(b)의 기울기. 양수면 화면 오른쪽이 높다.
+  function tilt(a, b){ return Math.atan2(a.y - b.y, b.x - a.x) * 180 / Math.PI; }
+  function mid(a, b){ return {x:(a.x+b.x)/2, y:(a.y+b.y)/2}; }
+  function sideName(screenRightHigher){
+    // 후면 카메라: 화면 오른쪽 = 회원의 왼쪽. 셀카(반전): 화면 오른쪽 = 회원의 오른쪽.
+    var subjLeft = mirrored ? !screenRightHigher : screenRightHigher;
+    return subjLeft ? "왼쪽" : "오른쪽";
+  }
+  function compute(){
+    var sh = tilt(pts.shR, pts.shL), hip = tilt(pts.hipR, pts.hipL), ear = tilt(pts.earR, pts.earL);
+    var ms = mid(pts.shR, pts.shL), mh = mid(pts.hipR, pts.hipL);
+    var trunk = Math.atan2(ms.x - mh.x, mh.y - ms.y) * 180 / Math.PI; // 양수면 화면 오른쪽으로 기움
+    function m(key, name, v, descFn){
+      var a = Math.abs(v);
+      return {key:key, name:name, value:a, desc: a < 0.5 ? "거의 수평" : descFn(v > 0)};
+    }
+    var list = [
+      m("shoulder","어깨 기울기", sh, function(r){ return sideName(r) + " 어깨가 높음"; }),
+      m("pelvis","골반 기울기", hip, function(r){ return sideName(r) + " 골반이 높음"; }),
+      m("head","머리 기울기", ear, function(r){ return sideName(!r) + "으로 머리가 기욺"; }),
+      m("trunk","몸통 중심선", trunk, function(r){ return "상체가 " + sideName(r) + "으로 치우침"; })
+    ];
+    list[3].desc = list[3].value < 0.5 ? "거의 수직" : list[3].desc;
+    var pen = list[0].value*4 + list[1].value*4 + list[2].value*2 + list[3].value*4;
+    return {list:list, score: Math.max(40, Math.round(100 - pen))};
+  }
+  function level(v){ return v < 1.5 ? "good" : v < 3 ? "warn" : "bad"; }
+
+  // ---------- 그리기 ----------
+  function line(a, b, color, w){ ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke(); }
+  function draw(){
+    if (!img) return;
+    var W = cv.width, H = cv.height, u = Math.max(W, H) / 640;
+    ctx.drawImage(img, 0, 0);
+    ctx.fillStyle = "rgba(8,10,14,.28)"; ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle = "rgba(255,255,255,.13)"; ctx.lineWidth = 1;
+    var step = W / 8;
+    for (var x = step; x < W; x += step){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+    for (var y = step; y < H; y += step){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+    if (!pts) return;
+    var met = lastMetrics ? lastMetrics.list : null;
+    function col(i){ return met ? C[level(met[i].value)] : C.accent; }
+    var ms = mid(pts.shR, pts.shL), mh = mid(pts.hipR, pts.hipL), ma = mid(pts.ankR, pts.ankL);
+    // 발 중심에서 올린 수직 기준선
+    ctx.setLineDash([8*u, 8*u]); line({x:ma.x,y:0},{x:ma.x,y:H},"rgba(255,255,255,.55)",1.5*u); ctx.setLineDash([]);
+    // 뼈대
+    var bone = "rgba(255,255,255,.55)";
+    line(pts.shR, pts.hipR, bone, 2*u); line(pts.shL, pts.hipL, bone, 2*u);
+    line(pts.hipR, pts.kneeR, bone, 2*u); line(pts.hipL, pts.kneeL, bone, 2*u);
+    line(pts.kneeR, pts.ankR, bone, 2*u); line(pts.kneeL, pts.ankL, bone, 2*u);
+    // 측정선
+    line(ms, mh, col(3), 3*u);
+    line(pts.earR, pts.earL, col(2), 3*u);
+    line(pts.shR, pts.shL, col(0), 4*u);
+    line(pts.hipR, pts.hipL, col(1), 4*u);
+    KEYS.forEach(function(k){
+      var p = pts[k];
+      ctx.beginPath(); ctx.arc(p.x, p.y, 7*u, 0, 6.2832);
+      ctx.fillStyle = dragging === k ? C.accent : "#fff"; ctx.fill();
+      ctx.lineWidth = 2*u; ctx.strokeStyle = "rgba(0,0,0,.55)"; ctx.stroke();
+    });
+    // 수치 라벨
+    if (met){
+      ctx.font = "700 " + Math.round(15*u) + "px sans-serif"; ctx.textBaseline = "middle";
+      [[0, pts.shL],[1, pts.hipL]].forEach(function(t){
+        var txt = met[t[0]].value.toFixed(1) + "°", tw = ctx.measureText(txt).width, pad = 6*u;
+        var x = Math.min(t[1].x + 14*u, W - tw - pad*2 - 4), y = t[1].y - 16*u;
+        ctx.fillStyle = "rgba(10,12,15,.8)"; ctx.fillRect(x, y - 12*u, tw + pad*2, 24*u);
+        ctx.fillStyle = col(t[0]); ctx.fillText(txt, x + pad, y);
+      });
+    }
+  }
+
+  // ---------- 결과 표시 ----------
+  function prevFor(name){
+    var h = loadHist();
+    for (var i = 0; i < h.length; i++) if (h[i].name === name) return h[i];
+    return null;
+  }
+  function update(){
+    lastMetrics = compute();
+    draw();
+    var name = $("member").value.trim(), prev = name ? prevFor(name) : null;
+    $("scoreNum").textContent = lastMetrics.score;
+    $("scoreNum").style.color = lastMetrics.score >= 85 ? C.good : lastMetrics.score >= 70 ? C.warn : C.bad;
+    var box = $("metrics"); box.textContent = "";
+    lastMetrics.list.forEach(function(m){
+      var row = document.createElement("div"); row.className = "metric";
+      var dot = document.createElement("i"); dot.className = "dot"; dot.style.background = C[level(m.value)];
+      var mid_ = document.createElement("div");
+      var n = document.createElement("div"); n.className = "name"; n.textContent = m.name;
+      var d = document.createElement("div"); d.className = "desc"; d.textContent = m.desc;
+      mid_.appendChild(n); mid_.appendChild(d);
+      var v = document.createElement("div"); v.className = "val"; v.textContent = m.value.toFixed(1) + "°";
+      if (prev && prev.m && typeof prev.m[m.key] === "number"){
+        var diff = m.value - prev.m[m.key], s = document.createElement("span"); s.className = "delta";
+        s.textContent = "지난번 대비 " + (diff > 0 ? "+" : "") + diff.toFixed(1) + "°";
+        s.style.color = diff < -0.2 ? C.good : diff > 0.2 ? C.bad : "";
+        v.appendChild(s);
+      }
+      row.appendChild(dot); row.appendChild(mid_); row.appendChild(v); box.appendChild(row);
+    });
+    $("resultCard").classList.remove("hidden"); $("saveCard").classList.remove("hidden");
+  }
+
+  // ---------- 점 드래그 ----------
+  function toCanvas(e){
+    var r = cv.getBoundingClientRect();
+    return {x:(e.clientX - r.left) * cv.width / r.width, y:(e.clientY - r.top) * cv.height / r.height, k: cv.width / r.width};
+  }
+  cv.addEventListener("pointerdown", function(e){
+    if (!pts) return;
+    var p = toCanvas(e), best = null, bd = 34 * p.k;
+    KEYS.forEach(function(k){ var d = Math.hypot(pts[k].x - p.x, pts[k].y - p.y); if (d < bd){ bd = d; best = k; } });
+    if (best){ dragging = best; try{ cv.setPointerCapture(e.pointerId); }catch(_){} e.preventDefault(); draw(); }
+  });
+  cv.addEventListener("pointermove", function(e){
+    if (!dragging) return;
+    var p = toCanvas(e);
+    pts[dragging] = {x:Math.max(0, Math.min(cv.width, p.x)), y:Math.max(0, Math.min(cv.height, p.y))};
+    update();
+  });
+  function endDrag(){ if (dragging){ dragging = null; draw(); } }
+  cv.addEventListener("pointerup", endDrag); cv.addEventListener("pointercancel", endDrag);
+
+  // ---------- 실시간 카메라 ----------
+  var video = document.createElement("video"); video.playsInline = true; video.muted = true;
+  video.setAttribute("playsinline", ""); 
+  var stream = null, live = false, facing = "environment", poseOK = false, busy = false;
+  var liveLm = null, readySince = 0, samples = [], liveState = "";
+  var HOLD = 3000;
+  function liveStatus(key, html){ if (liveState !== key){ liveState = key; setStatus(html); } }
+  function stopCam(){
+    live = false;
+    if (stream){ stream.getTracks().forEach(function(t){ t.stop(); }); stream = null; }
+    video.srcObject = null;
+  }
+  function backToIntro(msg){
+    stopCam();
+    $("stageCard").style.display = "none"; $("intro").classList.remove("hidden");
+    $("resultCard").classList.add("hidden"); $("saveCard").classList.add("hidden");
+    if (msg) $("camMsg").innerHTML = "<b style='color:var(--warn)'>" + msg + "</b>";
+  }
+  function startCam(){
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      backToIntro("이 브라우저에서는 카메라를 쓸 수 없어요. 크롬이나 사파리에서 https 주소로 열어주세요."); return;
+    }
+    stopCam();
+    img = null; pts = null; lastMetrics = null; liveLm = null; readySince = 0; samples = []; liveState = ""; mirrored = false;
+    $("intro").classList.add("hidden"); $("stageCard").style.display = "block";
+    $("resultCard").classList.add("hidden"); $("saveCard").classList.add("hidden");
+    $("liveBar").classList.remove("hidden"); $("mirrorSeg").classList.add("hidden");
+    setStatus("카메라를 켜는 중…");
+    navigator.mediaDevices.getUserMedia({audio:false, video:{facingMode:{ideal:facing}, width:{ideal:1280}, height:{ideal:720}}})
+    .then(function(s){ stream = s; video.srcObject = s; return video.play(); })
+    .then(function(){
+      live = true; requestAnimationFrame(loop);
+      if (!poseOK) liveStatus("load", "자세 인식 모델을 준비하는 중… <span style='opacity:.7'>(첫 실행은 조금 걸려요)</span>");
+      withTimeout(initPose(), 60000).then(function(){ poseOK = true; }, function(){
+        liveStatus("nopose", "<b>자동 인식을 쓸 수 없어요.</b> 「지금 촬영」을 누른 뒤 점을 직접 맞춰주세요.");
+      });
+    })
+    .catch(function(e){
+      var n = e && e.name;
+      backToIntro(n === "NotAllowedError" || n === "SecurityError"
+        ? "카메라 권한이 필요해요. 주소창의 자물쇠 아이콘에서 카메라를 허용한 뒤 다시 눌러주세요."
+        : "카메라를 켤 수 없어요. 다른 앱이 카메라를 쓰고 있는지 확인해 주세요.");
+    });
+  }
+  function loop(){
+    if (!live) return;
+    if (video.readyState >= 2 && video.videoWidth){
+      if (cv.width !== video.videoWidth || cv.height !== video.videoHeight){ cv.width = video.videoWidth; cv.height = video.videoHeight; }
+      if (poseOK && !busy){
+        busy = true;
+        var done = function(){ busy = false; };
+        try{ pose.send({image: video}).then(done, done); }catch(_){ busy = false; }
+      }
+      drawLive();
+    }
+    requestAnimationFrame(loop);
+  }
+  function onLive(r){
+    liveLm = r.poseLandmarks || null;
+    var ok = !!liveLm && KEYS.every(function(k){
+      var p = liveLm[MP[k]];
+      return (p.visibility === undefined || p.visibility > 0.6) && p.x > 0.02 && p.x < 0.98 && p.y > 0.02 && p.y < 0.98;
+    });
+    var now = performance.now();
+    if (!ok){
+      readySince = 0; samples = [];
+      liveStatus(liveLm ? "partial" : "none", liveLm ? "머리부터 발끝까지 화면에 들어오게 <b>조금 더 뒤로</b> 가주세요."
+                                                     : "회원이 화면 가운데에 서도록 맞춰주세요.");
+      return;
+    }
+    if (!readySince){ readySince = now; samples = []; }
+    samples.push({t: now, lm: liveLm});
+    while (samples.length && now - samples[0].t > 1000) samples.shift();
+    liveStatus("hold", "<b>좋아요.</b> 그대로 3초간 자세를 유지해 주세요.");
+    if (now - readySince >= HOLD) capture();
+  }
+  function drawLive(){
+    var W = cv.width, H = cv.height, u = Math.max(W, H) / 640;
+    ctx.drawImage(video, 0, 0, W, H);
+    ctx.strokeStyle = "rgba(255,255,255,.13)"; ctx.lineWidth = 1;
+    var step = W / 8;
+    for (var x = step; x < W; x += step){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+    for (var y = step; y < H; y += step){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+    if (liveLm){
+      var P = function(k){ var p = liveLm[MP[k]]; return {x:p.x*W, y:p.y*H}; };
+      var c = readySince ? C.accent : "rgba(255,255,255,.75)";
+      [["shR","shL"],["hipR","hipL"],["shR","hipR"],["shL","hipL"],["hipR","kneeR"],["hipL","kneeL"],["kneeR","ankR"],["kneeL","ankL"],["earR","earL"]]
+        .forEach(function(b){ line(P(b[0]), P(b[1]), c, 3*u); });
+      KEYS.forEach(function(k){ var p = P(k); ctx.beginPath(); ctx.arc(p.x, p.y, 5*u, 0, 6.2832); ctx.fillStyle = "#fff"; ctx.fill(); });
+    }
+    if (readySince){
+      var left = Math.max(1, Math.ceil((HOLD - (performance.now() - readySince)) / 1000));
+      ctx.font = "800 " + Math.round(90*u) + "px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.lineWidth = 6*u; ctx.strokeStyle = "rgba(0,0,0,.55)"; ctx.strokeText(left, W/2, H*0.14);
+      ctx.fillStyle = C.accent; ctx.fillText(left, W/2, H*0.14);
+      ctx.textAlign = "start";
+    }
+  }
+  function capture(){
+    if (!live || !video.videoWidth) return;
+    var off = document.createElement("canvas");
+    off.width = video.videoWidth; off.height = video.videoHeight;
+    off.getContext("2d").drawImage(video, 0, 0);
+    var use = samples.length ? samples : (liveLm ? [{lm: liveLm}] : []);
+    stopCam();
+    $("liveBar").classList.add("hidden");
+    img = off; cv.width = off.width; cv.height = off.height;
+    if (!use.length){ manual("사람을 찾지 못했어요."); return; }
+    pts = {};
+    KEYS.forEach(function(k){
+      var sx = 0, sy = 0;
+      use.forEach(function(s){ var p = s.lm[MP[k]]; sx += p.x; sy += p.y; });
+      pts[k] = {x: sx / use.length * cv.width, y: sy / use.length * cv.height};
+    });
+    normalizeSides();
+    setStatus("<b>측정 완료.</b> 점이 어긋나 보이면 손가락으로 끌어서 맞춰주세요.");
+    update();
+  }
+  $("camBtn").addEventListener("click", startCam);
+  $("retryBtn").addEventListener("click", startCam);
+  $("shotBtn").addEventListener("click", capture);
+  $("cancelBtn").addEventListener("click", function(){ backToIntro(""); });
+  $("flipBtn").addEventListener("click", function(){ facing = facing === "environment" ? "user" : "environment"; startCam(); });
+  document.addEventListener("visibilitychange", function(){ if (document.hidden && live) backToIntro(""); });
+
+  // ---------- 좌우 반전 선택 ----------
+  $("mirrorSeg").addEventListener("click", function(e){
+    var b = e.target.closest("button"); if (!b) return;
+    mirrored = b.dataset.m === "1";
+    Array.prototype.forEach.call(this.children, function(c){ c.classList.toggle("on", c === b); });
+    if (pts) update();
+  });
+
+  // ---------- 기록 ----------
+  var KEY = "posture-history-v1";
+  function loadHist(){ try{ return JSON.parse(localStorage.getItem(KEY)) || []; }catch(_){ return []; } }
+  function renderHist(){
+    var h = loadHist(), box = $("hist"); box.textContent = "";
+    $("histCard").classList.toggle("hidden", !h.length);
+    h.slice(0, 8).forEach(function(r){
+      var row = document.createElement("div"); row.className = "hist";
+      var a = document.createElement("div");
+      var w = document.createElement("div"); w.className = "who"; w.textContent = r.name;
+      var d = document.createElement("div"); d.className = "muted"; d.style.fontSize = "12px"; d.textContent = r.date;
+      a.appendChild(w); a.appendChild(d);
+      var n = document.createElement("div"); n.className = "nums";
+      n.textContent = "점수 " + r.score + " · 어깨 " + r.m.shoulder.toFixed(1) + "° · 골반 " + r.m.pelvis.toFixed(1) + "°";
+      row.appendChild(a); row.appendChild(n); box.appendChild(row);
+    });
+  }
+  $("saveBtn").addEventListener("click", function(){
+    if (!lastMetrics) return;
+    var name = $("member").value.trim();
+    if (!name){ $("member").focus(); $("member").placeholder = "이름을 먼저 적어주세요"; return; }
+    var d = new Date(), m = {};
+    lastMetrics.list.forEach(function(x){ m[x.key] = Math.round(x.value * 10) / 10; });
+    var rec = {name:name, score:lastMetrics.score, m:m,
+      date: d.getFullYear() + "." + ("0"+(d.getMonth()+1)).slice(-2) + "." + ("0"+d.getDate()).slice(-2) + " " +
+            ("0"+d.getHours()).slice(-2) + ":" + ("0"+d.getMinutes()).slice(-2)};
+    var h = loadHist(); h.unshift(rec); h = h.slice(0, 50);
+    var btn = this;
+    try{ localStorage.setItem(KEY, JSON.stringify(h)); btn.textContent = "저장됨"; }
+    catch(_){ btn.textContent = "저장 불가"; }
+    setTimeout(function(){ btn.textContent = "저장"; }, 1500);
+    renderHist();
+  });
+  $("member").addEventListener("input", function(){ if (pts) update(); });
+
+  Array.prototype.forEach.call(document.querySelectorAll("input[type=file]"), function(i){ i.addEventListener("change", onFile); });
+  renderHist();
+  // 모델을 미리 받아 둔다 (실패해도 수동 모드로 동작)
+  initPose().catch(function(){});
+  window.__test = {onFile:onFile, get pts(){ return pts; }, get metrics(){ return lastMetrics; }};
+})();
+</script>
+</body>
+</html>
