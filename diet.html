@@ -437,8 +437,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11291901"></script>
-<script src="foods.js?v=11291901"></script>
+<script src="app.js?v=11291919"></script>
+<script src="foods.js?v=11291919"></script>
 <script>
 (function(){
   "use strict";
@@ -693,11 +693,11 @@
           list.slice(0, 25).forEach(function(f){ box.appendChild(foundButton(f, [f.maker, f.unit].filter(Boolean).join(" · "))); });
         } else if (!hits.length) box.appendChild(el("div", "none", "찾지 못했어요. 아래에서 직접 입력해 주세요."));
     };
-    var wait = el("div", "none", hits.length ? "식약처 등록 제품도 찾는 중…" : "식약처 등록 제품을 찾는 중… 처음 찾는 음식은 4초쯤 걸려요."); box.appendChild(wait);
+    var wait = el("div", "none", hits.length ? "식약처 등록 제품도 찾는 중…" : "식약처 등록 제품을 찾는 중…"); box.appendChild(wait);
     if (sCache[raw]){ showServer(sCache[raw]); return; }             // 이번에 이미 찾아본 검색어는 바로 보여준다
     searchTimer = setTimeout(function(){
       App.searchFoods(raw).then(function(list){ if (list.length) sCache[raw] = list; showServer(list); });
-    }, 600);
+    }, 300);
   });
   // 최근 두 달 동안 자주 담은 음식. 검색창이 비어 있을 때 바로 고를 수 있게 보여준다.
   var fav = null, favFor = null;

@@ -305,10 +305,22 @@
     },
 
     // 식약처 식품영양성분DB 검색 (서버 함수 경유). 실패하면 빈 목록을 돌려준다.
+    // 먼저 우리 DB에 복사해 둔 목록에서 바로 찾고(빠름), 복사가 덜 끝났는데 결과가 적을 때만 공공 API에 물어본다(느림)
     searchFoods: function(q){
-      return need().functions.invoke("food-search", {body:{q:q}}).then(function(r){
-        return (r && r.data && Array.isArray(r.data.items)) ? r.data.items : [];
-      }, function(){ return []; });
+      var live = function(){
+        return need().functions.invoke("food-search", {body:{q:q}}).then(function(r){
+          return (r && r.data && Array.isArray(r.data.items)) ? r.data.items : [];
+        }, function(){ return []; });
+      };
+      return need().rpc("search_foods", {p_q:q}).then(function(r){
+        var d = (r && r.data) || {}, items = Array.isArray(d.items) ? d.items : [];
+        if (r.error) return live();
+        if (d.complete || items.length >= 3) return items;
+        return live().then(function(more){
+          var seen = {}; items.forEach(function(x){ seen[x.name + "|" + x.maker + "|" + x.unit] = 1; });
+          return items.concat(more.filter(function(x){ return !seen[x.name + "|" + x.maker + "|" + x.unit]; }));
+        });
+      }, live);
     },
     getFeedback: function(memberId, day){
       return need().from("diet_feedback").select("body,updated_at").eq("member_id", memberId).eq("day", day).limit(1).then(ok)
