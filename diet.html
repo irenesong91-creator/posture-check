@@ -429,8 +429,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11291407"></script>
-<script src="foods.js?v=11291407"></script>
+<script src="app.js?v=11291417"></script>
+<script src="foods.js?v=11291417"></script>
 <script>
 (function(){
   "use strict";
@@ -673,7 +673,7 @@
     var raw = this.value.trim(), q = raw.replace(/\s+/g, ""), box = $("found"), seq = ++searchSeq;
     box.textContent = ""; clearTimeout(searchTimer);
     if (!q){ showFav(); return; }
-    var hits = (window.FOODS || []).filter(function(f){ return f[0].replace(/\s+/g, "").indexOf(q) >= 0; }).slice(0, 6);
+    var hits = (window.FOODS || []).filter(function(f){ return f[0].replace(/\s+/g, "").indexOf(q) >= 0; }).slice(0, 12);
     hits.forEach(function(f){ box.appendChild(foundButton({name:f[0], unit:f[1], kcal:f[2], carb:f[3], prot:f[4], fat:f[5]}, f[1])); });
     if (raw.length < 2){ if (!hits.length) box.appendChild(el("div", "none", "두 글자 이상 입력해 주세요.")); return; }
     var wait = el("div", "none", "등록 제품을 찾는 중…"); box.appendChild(wait);
