@@ -50,6 +50,27 @@ Deno.serve(async (req) => {
     const keys = await vapid(admin);
 
     if (body.action === "key") return json({ key: keys.public_key });
+    // AI 크레딧 알림: 보낼 때가 됐는지는 DB가 판단하고(한 번만 돌려줌), 여기서는 정해진 문구로 보내기만 한다
+    if (body.action === "ai_check") {
+      const { data: due } = await admin.rpc("ai_alert_due");
+      const d = Array.isArray(due) ? due[0] : due;
+      if (!d || !d.kind) return json({ sent: 0 });
+      const left = "$" + Number(d.remain ?? 0).toFixed(2);
+      const text = d.kind === "empty" ? "AI 크레딧이 모두 떨어져 사진 분석이 멈췄어요. Claude Console에서 충전해 주세요."
+        : d.kind === "verylow" ? `AI 사진 분석 크레딧이 거의 다 떨어졌어요. (약 ${left} 남음)`
+        : `AI 사진 분석 크레딧이 20% 아래로 내려갔어요. (약 ${left} 남음)`;
+      const ids = (d.recipients ?? []).slice(0, 5);
+      if (!ids.length) return json({ sent: 0 });
+      const { data: subs } = await admin.from("push_subs").select("id,endpoint,p256dh,auth").in("user_id", ids);
+      webpush.setVapidDetails(SITE, keys.public_key, keys.private_key);
+      const payload = JSON.stringify({ title: "HH 트레이너", body: text, url: SITE + "members.html", tag: "ai-credit" });
+      let n = 0;
+      for (const s of subs ?? []) {
+        try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 86400 }); n++; }
+        catch (e) { const code = (e as { statusCode?: number }).statusCode; if (code === 404 || code === 410) await admin.from("push_subs").delete().eq("id", s.id); }
+      }
+      return json({ sent: n, kind: d.kind });
+    }
     if (body.action !== "send") return json({ error: "action" }, 400);
 
     const kind = KINDS[String(body.kind)];

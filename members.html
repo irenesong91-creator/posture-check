@@ -42,6 +42,10 @@
   dl.prof dt{color:var(--muted);font-size:12.5px;font-weight:600;white-space:nowrap;padding-top:1px}
   dl.prof dd{margin:0;line-height:1.5;word-break:keep-all;white-space:pre-wrap}
   .grow{flex:1;min-width:0}
+  .ailine{display:flex;align-items:center;gap:10px;margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+  .ailine span{flex:1;min-width:0;line-height:1.5}
+  .aiwarn{background:rgba(242,103,90,.14);color:#ffb3aa;border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.5;margin-bottom:12px;font-weight:600}
+  #aiMsg:empty{display:none}
   .lchip{flex:none;font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 9px;border:1px solid var(--line);color:var(--muted)}
   .lchip.on{border-color:transparent;background:rgba(90,210,140,.16);color:var(--good)}
   .head{gap:6px}
@@ -111,6 +115,7 @@
     </div>
     <div id="pushMsg" class="muted" style="font-size:12.5px;text-align:right"></div>
     <div id="qmsg" class="muted" style="font-size:12.5px;text-align:right;margin-bottom:8px"></div>
+    <div id="aiWarn" class="aiwarn hidden" role="status"></div>
     <div class="card">
       <form id="addForm" class="row">
         <input id="newName" type="text" maxlength="40" placeholder="새 회원 이름" autocomplete="off" required>
@@ -119,6 +124,18 @@
       <div id="msg"></div>
     </div>
     <div id="folders"></div>
+    <div class="ailine" id="aiLine">
+      <span id="aiText">AI 사진 분석</span>
+      <button class="ghost sm" id="aiEdit" type="button" style="flex:none">크레딧 설정</button>
+    </div>
+    <div id="aiForm" class="hidden" style="margin-top:8px">
+      <div class="muted" style="font-size:12.5px;margin-bottom:6px">Claude Console의 Billing 화면에 보이는 <b style="color:var(--text)">지금 남은 크레딧(달러)</b>을 적어주세요. 여기서부터 사용량을 빼서 남은 금액을 어림하고, 20%와 5% 아래로 내려가면 알림을 보내요.</div>
+      <div class="row">
+        <input id="aiUsd" type="number" inputmode="decimal" step="0.01" min="0" placeholder="예: 100" aria-label="남은 크레딧 (달러)">
+        <button class="primary" id="aiSave" type="button" style="flex:0 0 76px">저장</button>
+      </div>
+      <div id="aiMsg" class="muted" style="font-size:12.5px;margin-top:6px"></div>
+    </div>
     <div class="muted" style="margin-top:16px;font-size:12.5px;text-align:center"><a href="privacy.html" style="color:inherit">개인정보 처리방침</a></div>
   </div>
 
@@ -208,7 +225,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11291424"></script>
+<script src="app.js?v=11291451"></script>
 <script>
 (function(){
   "use strict";
@@ -302,6 +319,31 @@
     }, function(){});
   }
   App.wirePush($("pushBtn"), $("pushMsg"), {on:"알림 켜짐", off:"알림 꺼짐"});
+  // ---------- AI 크레딧 (추정) ----------
+  function loadAi(){
+    App.aiStatus().then(function(s){
+      var warn = $("aiWarn"); warn.classList.add("hidden");
+      if (!s){ $("aiLine").classList.add("hidden"); return; }
+      $("aiLine").classList.remove("hidden");
+      if (!s.set){
+        $("aiText").textContent = "AI 사진 분석 · 이번 달 " + (s.month_calls || 0) + "회 사용. 남은 크레딧을 적어두면 떨어지기 전에 알려드려요.";
+        $("aiEdit").textContent = "크레딧 설정";
+      } else {
+        $("aiText").textContent = "AI 사진 분석 · 이번 달 " + (s.month_calls || 0) + "회 · 남은 크레딧 약 $" + Number(s.remain).toFixed(2) + " (추정, $" + Number(s.credit).toFixed(2) + " 중 $" + Number(s.spent).toFixed(2) + " 사용)";
+        $("aiEdit").textContent = "수정";
+        if (s.credit > 0 && s.remain <= s.credit * 0.2){ warn.textContent = "AI 사진 분석 크레딧이 얼마 남지 않았어요. 남은 금액 약 $" + Number(s.remain).toFixed(2) + " (추정). Claude Console에서 충전한 뒤 아래에서 금액을 다시 적어주세요."; warn.classList.remove("hidden"); }
+      }
+      if (s.empty){ warn.textContent = "AI 크레딧이 떨어져 사진 분석이 멈췄어요. Claude Console에서 충전한 뒤, 아래 「" + $("aiEdit").textContent + "」에서 남은 금액을 다시 적어주세요."; warn.classList.remove("hidden"); }
+    }, function(){ $("aiLine").classList.add("hidden"); });
+  }
+  $("aiEdit").addEventListener("click", function(){ var f = $("aiForm"); f.classList.toggle("hidden"); $("aiMsg").textContent = ""; if (!f.classList.contains("hidden")) $("aiUsd").focus(); });
+  $("aiSave").addEventListener("click", function(){
+    var v = parseFloat($("aiUsd").value), b = this;
+    if (!isFinite(v) || v < 0){ $("aiMsg").textContent = "남은 크레딧을 달러 숫자로 적어주세요. 예: 100"; return; }
+    b.disabled = true;
+    App.setAiBudget(v).then(function(){ $("aiForm").classList.add("hidden"); $("aiUsd").value = ""; loadAi(); },
+      function(e){ $("aiMsg").textContent = (e && e.message) || "저장하지 못했어요."; }).then(function(){ b.disabled = false; });
+  });
   $("quitBtn").addEventListener("click", function(){
     var b = this, msg = $("qmsg"); if (b.disabled) return;
     App.confirmQuit("탈퇴하면 모든 회원 폴더와 기록, 사진이 지워지고 되돌릴 수 없어요.").then(function(yes){
@@ -317,7 +359,7 @@
     cur = null; show("listView");
     var box = $("folders"); box.textContent = ""; box.appendChild(el("div", "muted", "불러오는 중…"));
     App.listMembers().then(function(list){
-      box.textContent = ""; rowEls = {};
+      box.textContent = ""; rowEls = {}; loadAi();
       if (!list.length){ box.appendChild(el("div", "muted", "아직 회원이 없어요. 위에서 이름을 적고 추가해 보세요.")); return; }
       list.forEach(function(m){
         var b = el("button", "folder"); b.type = "button";

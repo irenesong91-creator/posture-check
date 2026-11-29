@@ -6,6 +6,19 @@ const ANON = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const KEY = Deno.env.get("ANTHROPIC_API_KEY") ?? "";
 const MODEL = Deno.env.get("MEAL_MODEL") ?? "claude-haiku-5-5";
 const MODEL_2 = Deno.env.get("MEAL_MODEL_2") ?? "claude-sonnet-5-5";      // 첫 시도에서 음식을 못 알아봤을 때 한 번 더 시도하는 모델
+// 사용량 기록: 부를 때마다 토큰 수와 어림 비용을 남겨, 남은 크레딧이 줄면 트레이너에게 알릴 수 있게 한다.
+const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const admin = SB_URL && SERVICE ? createClient(SB_URL, SERVICE, { auth: { persistSession: false } }) : null;
+const PRICE: Record<string, [number, number]> = { "claude-haiku-5-5": [0.10, 0.50], "claude-sonnet-5-5": [2, 10] };   // 100만 토큰당 달러 [입력, 출력]
+async function record(fn: string, model: string, usage: { input_tokens?: number; output_tokens?: number } | undefined, uid: string) {
+  if (!admin) return;
+  const i = usage?.input_tokens ?? 0, o = usage?.output_tokens ?? 0, p = PRICE[model] ?? [2, 10];
+  try { await admin.rpc("ai_record", { p_fn: fn, p_model: model, p_in: i, p_out: o, p_cost: (i * p[0] + o * p[1]) / 1e6, p_user: uid }); } catch (_e) { /* 기록 실패는 무시 */ }
+}
+async function markEmpty(status: number, text: string) {
+  if (!admin || !(status === 400 || status === 402 || status === 403) || !/credit|billing|balance/i.test(text)) return;
+  try { await admin.rpc("ai_mark_empty"); } catch (_e) { /* 무시 */ }
+}
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -52,7 +65,7 @@ const clamp = (v: unknown, lo: number, hi: number) => {
 type Item = { name: string; grams: number; kcal: number; carb: number; prot: number; fat: number };
 
 // 한 번 물어보고 결과를 정리한다. 내용은 남기지 않고 진단용 숫자만 기록한다.
-async function ask(model: string, image: string, note: string): Promise<{ items: Item[]; error?: string }> {
+async function ask(model: string, image: string, note: string, uid: string): Promise<{ items: Item[]; error?: string }> {
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": KEY, "anthropic-version": "2023-06-01" },
@@ -65,10 +78,13 @@ async function ask(model: string, image: string, note: string): Promise<{ items:
     }),
   });
   if (!r.ok) {
-    console.error("anthropic", model, r.status, (await r.text()).slice(0, 300));
+    const text = (await r.text()).slice(0, 300);
+    console.error("anthropic", model, r.status, text);
+    await markEmpty(r.status, text);
     return { items: [], error: r.status === 401 ? "bad_key" : r.status === 400 || r.status === 402 || r.status === 403 || r.status === 404 ? "billing_or_request" : "upstream" };
   }
   const out = await r.json();
+  await record("meal-read", model, out.usage, uid);
   const v = (out.content ?? []).find((c: { type: string }) => c.type === "tool_use")?.input ?? null;
   const raw = Array.isArray(v?.items) ? v.items : [];
   const items: Item[] = [];
@@ -92,6 +108,7 @@ Deno.serve(async (req) => {
     const user = createClient(SB_URL, ANON, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } }, auth: { persistSession: false } });
     const { data: who } = await user.auth.getUser();
     if (!who?.user?.id) return json({ error: "sign in required" }, 401);
+    const uid = who.user.id;
     // 회원 폴더가 있는 사람(회원 본인 또는 담당 트레이너)만 쓸 수 있다
     const { data: mine } = await user.from("members").select("id").limit(1);
     if (!mine || !mine.length) return json({ error: "no access" }, 403);
@@ -102,9 +119,9 @@ Deno.serve(async (req) => {
     // 메모는 사용자가 적은 글이므로 지시가 아니라 참고 자료로만 넘긴다
     const note = String(body.note ?? "").replace(/[\u0000-\u001f<>]/g, " ").slice(0, 200).trim();
 
-    let res = await ask(MODEL, image, note);
+    let res = await ask(MODEL, image, note, uid);
     // 못 알아봤으면(오류가 아니라 인식 실패일 때만) 더 정확한 모델로 한 번 더 본다
-    if (!res.items.length && (res.error === "unreadable" || res.error === "not_food") && MODEL_2 && MODEL_2 !== MODEL) res = await ask(MODEL_2, image, note);
+    if (!res.items.length && (res.error === "unreadable" || res.error === "not_food") && MODEL_2 && MODEL_2 !== MODEL) res = await ask(MODEL_2, image, note, uid);
     if (!res.items.length) return json({ error: res.error ?? "unreadable" });
     const items = res.items;
     return json({ items });

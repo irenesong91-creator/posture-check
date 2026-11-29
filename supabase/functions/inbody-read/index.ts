@@ -5,6 +5,19 @@ const SB_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const ANON = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const KEY = Deno.env.get("ANTHROPIC_API_KEY") ?? "";
 const MODEL = Deno.env.get("INBODY_MODEL") ?? "claude-haiku-5-5";
+// 사용량 기록: 부를 때마다 토큰 수와 어림 비용을 남겨, 남은 크레딧이 줄면 트레이너에게 알릴 수 있게 한다.
+const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const admin = SB_URL && SERVICE ? createClient(SB_URL, SERVICE, { auth: { persistSession: false } }) : null;
+const PRICE: Record<string, [number, number]> = { "claude-haiku-5-5": [0.10, 0.50], "claude-sonnet-5-5": [2, 10] };   // 100만 토큰당 달러 [입력, 출력]
+async function record(fn: string, model: string, usage: { input_tokens?: number; output_tokens?: number } | undefined, uid: string) {
+  if (!admin) return;
+  const i = usage?.input_tokens ?? 0, o = usage?.output_tokens ?? 0, p = PRICE[model] ?? [2, 10];
+  try { await admin.rpc("ai_record", { p_fn: fn, p_model: model, p_in: i, p_out: o, p_cost: (i * p[0] + o * p[1]) / 1e6, p_user: uid }); } catch (_e) { /* 기록 실패는 무시 */ }
+}
+async function markEmpty(status: number, text: string) {
+  if (!admin || !(status === 400 || status === 402 || status === 403) || !/credit|billing|balance/i.test(text)) return;
+  try { await admin.rpc("ai_mark_empty"); } catch (_e) { /* 무시 */ }
+}
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -51,6 +64,7 @@ Deno.serve(async (req) => {
     const user = createClient(SB_URL, ANON, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } }, auth: { persistSession: false } });
     const { data: who } = await user.auth.getUser();
     if (!who?.user?.id) return json({ error: "sign in required" }, 401);
+    const uid = who.user.id;
     // 회원 폴더가 있는 사람(회원 본인 또는 담당 트레이너)만 쓸 수 있다
     const { data: mine } = await user.from("members").select("id").limit(1);
     if (!mine || !mine.length) return json({ error: "no access" }, 403);
@@ -71,10 +85,13 @@ Deno.serve(async (req) => {
       }),
     });
     if (!r.ok) {
-      console.error("anthropic", r.status, (await r.text()).slice(0, 300));
+      const text = (await r.text()).slice(0, 300);
+      console.error("anthropic", r.status, text);
+      await markEmpty(r.status, text);
       return json({ error: r.status === 401 ? "bad_key" : r.status === 400 || r.status === 402 || r.status === 403 ? "billing_or_request" : "upstream" });
     }
     const out = await r.json();
+    await record("inbody-read", MODEL, out.usage, uid);
     const v = (out.content ?? []).find((c: { type: string }) => c.type === "tool_use")?.input ?? null;
     if (!v) return json({ error: "unreadable" });
     if (v.is_inbody_sheet === false) return json({ error: "not_inbody" });
