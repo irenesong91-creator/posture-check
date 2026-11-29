@@ -42,6 +42,8 @@
   dl.prof dt{color:var(--muted);font-size:12.5px;font-weight:600;white-space:nowrap;padding-top:1px}
   dl.prof dd{margin:0;line-height:1.5;word-break:keep-all;white-space:pre-wrap}
   .grow{flex:1;min-width:0}
+  .lchip{flex:none;font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 9px;border:1px solid var(--line);color:var(--muted)}
+  .lchip.on{border-color:transparent;background:rgba(90,210,140,.16);color:var(--good)}
   .head{gap:6px}
   .pushb{background:transparent;border:1px solid var(--line);color:var(--muted);flex:none}
   .pushb[data-st="on"]{background:#2f6fed;border-color:#2f6fed;color:#fff}
@@ -67,7 +69,7 @@
   .item .t{font-weight:700;font-size:14px}
   .item .d{color:var(--muted);font-size:12.5px;margin-top:2px;line-height:1.45}
   #msg,#amsg,#pmsg{font-size:13px;min-height:18px;margin-top:10px;color:var(--muted)}
-  #msg:empty{display:none}
+  #msg:empty,#imsg:empty,#pmsg:empty{display:none}
   .err{color:var(--bad)!important}
   .okc{color:var(--good)!important}
 </style>
@@ -166,9 +168,10 @@
     </div>
 
     <div class="card">
-      <h2>회원 화면 · 회원 계정</h2>
-      <div class="muted" style="margin-top:4px">회원 앱에 있는 식단, 수업 기록, 개인운동 인증, 인바디, 리포트, 주간 목표를 그대로 보고 대신 입력할 수 있어요.</div>
-      <div class="muted" id="linkState"></div>
+      <div class="row">
+        <h2 class="grow">회원 화면 · 회원 계정</h2>
+        <span id="linkState" class="lchip"></span>
+      </div>
       <div class="row" style="margin-top:10px">
         <a class="btn primary" id="goDiet" href="diet.html">식단 · 목표</a>
         <a class="btn ghost" id="goClass" href="diet.html">수업 기록</a>
@@ -186,7 +189,7 @@
         <div class="muted" style="margin-top:6px">이 링크를 회원에게 카카오톡으로 보내세요. 회원이 링크를 열고 카카오로 로그인하면 이 폴더에 연결됩니다. 한 번 연결되면 링크는 다시 쓸 수 없어요.</div>
       </div>
       <button class="danger sm hidden" id="unlinkBtn" type="button" style="margin-top:10px">회원 계정 연결 끊기</button>
-      <div id="imsg" class="muted" style="min-height:18px;margin-top:8px"></div>
+      <div id="imsg" class="muted" style="margin-top:8px"></div>
     </div>
 
     <div class="card">
@@ -205,7 +208,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11290851"></script>
+<script src="app.js?v=11290909"></script>
 <script>
 (function(){
   "use strict";
@@ -367,8 +370,7 @@
   $("backBtn").addEventListener("click", openList);
   function syncLink(){
     var linked = !!cur.user_id;
-    $("linkState").textContent = linked ? "회원의 카카오 계정이 연결되어 있어요. 회원이 직접 식단을 올릴 수 있습니다."
-                                        : "아직 회원 계정이 연결되지 않았어요. 초대 링크를 보내 연결해 주세요.";
+    $("linkState").textContent = linked ? "연결됨" : "미연결"; $("linkState").classList.toggle("on", linked);
     $("goDiet").href = "diet.html?m=" + encodeURIComponent(cur.id);
     $("goInbody").href = "diet.html?m=" + encodeURIComponent(cur.id) + "&tab=inbody";
     $("goClass").href = "diet.html?m=" + encodeURIComponent(cur.id) + "&tab=class";
