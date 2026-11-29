@@ -64,6 +64,10 @@
   .entry{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
   .entry img,.entry .ph{flex:0 0 72px;width:72px;height:72px;border-radius:10px;object-fit:cover;background:#0f1215}
   .entry .body{flex:1;min-width:0}
+  .entry img{cursor:zoom-in}
+  .entry .acts{display:flex;flex-direction:column;gap:6px;flex:none}
+  .entry .hint{font-size:12.5px;color:var(--carb);margin-top:4px}
+  #amsg:empty{display:none}
   .entry .line{font-size:14px;line-height:1.5}
   .entry .line small{color:var(--muted)}
   .entry .tot{font-size:12.5px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}
@@ -205,7 +209,8 @@
     <ul style="margin:0 0 12px;padding-left:18px;line-height:1.7;font-size:14px">
       <li>식사 기록과 식사 사진</li>
       <li>개인운동 인증 사진과 메모</li>
-      <li>인바디 수치와 결과지 사진 (「자동으로 읽기」를 누르면 사진이 AI 판독 서비스로 전송됩니다)</li>
+      <li>인바디 수치와 결과지 사진</li>
+      <li>식사 사진의 「탄단지 추정하기」, 인바디의 「자동으로 읽기」를 누르면 그 사진이 AI 판독 서비스로 전송됩니다</li>
       <li>자세 측정 사진과 수치, 수업 중 동작 사진 · 영상 (트레이너가 촬영해 저장)</li>
       <li>카카오 계정 식별 정보 (로그인용)</li>
     </ul>
@@ -359,12 +364,14 @@
 
     <!-- 식사 추가 -->
     <div class="card hidden" id="editor">
-      <div class="row" style="margin-bottom:10px"><h2 class="grow">식사 추가</h2><button class="ghost sm" id="edClose">닫기</button></div>
+      <div class="row" style="margin-bottom:10px"><h2 class="grow" id="edTitle">식사 추가</h2><button class="ghost sm" id="edClose">닫기</button></div>
       <div class="seg" id="typeSeg"></div>
 
       <label class="f">사진</label>
       <div class="btn ghost pick" style="width:100%">사진 찍기 · 선택<input type="file" id="photo" accept="image/*" aria-label="식사 사진"></div>
       <img id="photoPrev" class="hidden" alt="선택한 식사 사진">
+      <button class="ghost hidden" id="aiBtn" type="button" style="width:100%;margin-top:8px">사진으로 음식 · 탄단지 추정하기</button>
+      <div id="amsg" class="muted" style="margin-top:6px"></div>
 
       <label class="f" for="search">음식 검색</label>
       <input id="search" type="search" placeholder="예: 닭가슴살, 김치찌개" autocomplete="off">
@@ -422,8 +429,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11290909"></script>
-<script src="foods.js?v=11290909"></script>
+<script src="app.js?v=11291407"></script>
+<script src="foods.js?v=11291407"></script>
 <script>
 (function(){
   "use strict";
@@ -488,8 +495,9 @@
   }
 
   // ---------- 화면: 끼니 목록 ----------
+  var mealUrls = {};
   function renderMeals(urls){
-    var box = $("meals"); box.textContent = "";
+    var box = $("meals"); box.textContent = ""; mealUrls = urls || {};
     TYPES.forEach(function(type){
       var list = meals.filter(function(m){ return m.meal_type === type; });
       var t = total([].concat.apply([], list.map(function(m){ return m.items || []; })));
@@ -501,7 +509,13 @@
       if (!list.length) card.appendChild(el("div", "none", "기록 없음"));
       list.forEach(function(m){
         var e = el("div", "entry"), mt = total(m.items);
-        if (m.photo_path && urls[m.photo_path]){ var im = document.createElement("img"); im.src = urls[m.photo_path]; im.alt = type + " 식사 사진"; im.loading = "lazy"; e.appendChild(im); }
+        if (m.photo_path && urls[m.photo_path]){
+          var im = document.createElement("img"); im.src = urls[m.photo_path]; im.alt = type + " 식사 사진"; im.loading = "lazy"; im.tabIndex = 0; im.setAttribute("role", "button");
+          im.title = "누르면 크게 보여요";
+          var big = function(){ App.zoom(urls[m.photo_path], type + " 식사 사진"); };
+          im.addEventListener("click", big); im.addEventListener("keydown", function(ev){ if (ev.key === "Enter" || ev.key === " "){ ev.preventDefault(); big(); } });
+          e.appendChild(im);
+        }
         else e.appendChild(el("div", "ph"));
         var b = el("div", "body");
         (m.items || []).forEach(function(i){
@@ -511,14 +525,17 @@
         });
         if (!(m.items || []).length) b.appendChild(el("div", "line", "사진만 기록"));
         if (m.memo) b.appendChild(el("div", "tot", "메모: " + m.memo));
-        b.appendChild(el("div", "tot", "탄 " + Math.round(mt.carb) + "g · 단 " + Math.round(mt.prot) + "g · 지 " + Math.round(mt.fat) + "g"));
+        if ((m.items || []).length) b.appendChild(el("div", "tot", "탄 " + Math.round(mt.carb) + "g · 단 " + Math.round(mt.prot) + "g · 지 " + Math.round(mt.fat) + "g"));
+        else b.appendChild(el("div", "hint", "음식을 입력해야 탄단지가 계산돼요."));
         e.appendChild(b);
+        var acts = el("div", "acts"), edit = el("button", (m.items || []).length ? "ghost sm" : "primary sm", (m.items || []).length ? "수정" : "음식 입력"); edit.type = "button";
+        edit.addEventListener("click", function(){ openEditor(type, m); }); acts.appendChild(edit);
         var del = el("button", "danger sm", "삭제"); del.type = "button"; var armed = false;
         del.addEventListener("click", function(){
           if (!armed){ armed = true; del.textContent = "한 번 더"; setTimeout(function(){ armed = false; del.textContent = "삭제"; }, 3000); return; }
           del.disabled = true; App.deleteMeal(m).then(loadDay, loadDay);
         });
-        e.appendChild(del); card.appendChild(e);
+        acts.appendChild(del); e.appendChild(acts); card.appendChild(e);
       });
       box.appendChild(card);
     });
@@ -552,9 +569,21 @@
     $("typeSeg").appendChild(b);
   });
   function syncType(){ Array.prototype.forEach.call($("typeSeg").children, function(c){ c.classList.toggle("on", draft && c.dataset.t === draft.type); }); }
-  function openEditor(type){
-    draft = {type:type, items:[]}; photoBlob = null;
-    $("photo").value = ""; $("photoPrev").classList.add("hidden"); $("search").value = ""; $("found").textContent = ""; $("memo").value = "";
+  // meal을 주면 이미 저장한 식사를 고친다 (사진만 올린 기록에 음식을 채울 때도 이 길)
+  function openEditor(type, meal){
+    draft = {type:type, items:[], editId: meal ? meal.id : null, photoPath: meal ? meal.photo_path || null : null}; photoBlob = null;
+    $("photo").value = ""; $("photoPrev").classList.add("hidden"); $("search").value = ""; $("found").textContent = ""; $("memo").value = meal ? meal.memo || "" : "";
+    $("edTitle").textContent = meal ? "식사 수정" : "식사 추가"; $("edSave").textContent = meal ? "수정한 내용 저장" : "이 식사 저장";
+    $("aiBtn").classList.add("hidden"); say("amsg", "");
+    if (meal){
+      (meal.items || []).forEach(function(o){
+        var q = +o.qty || 1, base = parseBase(o.unit);
+        var it = {name:o.name, unit:o.unit || "", kcal:+o.kcal || 0, carb:+o.carb || 0, prot:+o.prot || 0, fat:+o.fat || 0, qty:q, baseAmt: base ? base.amt : 0, baseUnit: base ? base.unit : "", mode:"count", amt:0};
+        if (o.amt){ it.mode = "amt"; it.amt = +o.amt; it.baseUnit = o.amtUnit || it.baseUnit || "g"; it.baseAmt = r1(o.amt / q); }
+        draft.items.push(it);
+      });
+      if (draft.photoPath && mealUrls[draft.photoPath]){ var pv = $("photoPrev"); pv.src = mealUrls[draft.photoPath]; pv.classList.remove("hidden"); $("aiBtn").classList.remove("hidden"); }
+    }
     ["cName","cKcal","cCarb","cProt","cFat"].forEach(function(id){ $(id).value = ""; });
     say("emsg", ""); syncType(); renderItems();
     if (fav) showFav(); else loadFav();
@@ -720,25 +749,45 @@
       c.toBlob(function(b){
         photoBlob = b; if (!b){ say("emsg", "사진을 처리하지 못했어요.", "var(--bad)"); return; }
         var p = $("photoPrev"); p.src = URL.createObjectURL(b); p.classList.remove("hidden");
+        $("aiBtn").classList.remove("hidden"); say("amsg", "");
       }, "image/jpeg", 0.82);
     };
     im.onerror = function(){ URL.revokeObjectURL(url); say("emsg", "사진을 열 수 없어요. 다른 사진으로 시도해 주세요.", "var(--bad)"); };
     im.src = url;
   });
+  // 사진 속 음식과 탄단지를 추정해서 담아준다. 추정값이라 사람이 양을 확인하고 고쳐야 한다.
+  var aiBusy = false;
+  $("aiBtn").addEventListener("click", function(){
+    if (!draft || aiBusy) return;
+    var b = this, d = draft, src = photoBlob ? Promise.resolve(photoBlob)
+      : fetch(mealUrls[d.photoPath]).then(function(r){ if (!r.ok) throw new Error("사진을 불러오지 못했어요."); return r.blob(); });
+    aiBusy = true; b.disabled = true; say("amsg", "사진을 분석하는 중… (10초쯤 걸려요)");
+    src.then(function(blob){ return App.readMeal(blob, $("memo").value.trim()); }).then(function(items){
+      if (draft !== d) return;
+      items.forEach(function(x){ addItem({name:x.name, unit:x.grams + "g", kcal:x.kcal, carb:x.carb, prot:x.prot, fat:x.fat}); });
+      renderItems();
+      say("amsg", items.length + "가지 음식을 담았어요. 사진으로 추정한 값이라 실제와 다를 수 있으니, 음식과 양을 확인하고 고쳐주세요.", "var(--carb)");
+    }, function(e){ say("amsg", errText(e), "var(--bad)"); }).then(function(){ aiBusy = false; b.disabled = false; });
+  });
   $("edSave").addEventListener("click", function(){
     if (!draft || busy) return;
-    if (!draft.items.length && !photoBlob){ say("emsg", "음식을 담거나 사진을 올려주세요.", "var(--carb)"); return; }
+    if (!draft.items.length && !photoBlob && !draft.photoPath){ say("emsg", "음식을 담거나 사진을 올려주세요.", "var(--carb)"); return; }
     busy = true; say("emsg", "저장하는 중…");
     var day = $("day").value || today(), path = null;
     var id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2);
     var up = photoBlob ? App.uploadPhoto(member.id + "/" + id + ".jpg", photoBlob).then(function(){ path = member.id + "/" + id + ".jpg"; }) : Promise.resolve();
     up.then(function(){
-      return App.addMeal({member_id:member.id, eaten_on:day, meal_type:draft.type, photo_path:path, memo:$("memo").value.trim() || null,
-        items: draft.items.map(function(i){
-          var o = {name:i.name, unit:i.unit, kcal:i.kcal, carb:i.carb, prot:i.prot, fat:i.fat, qty:Math.round(i.qty * 1000) / 1000};
-          if (i.mode === "amt"){ o.amt = r1(i.amt); o.amtUnit = i.baseUnit; }
-          return o;
-        })});
+      var items = draft.items.map(function(i){
+        var o = {name:i.name, unit:i.unit, kcal:i.kcal, carb:i.carb, prot:i.prot, fat:i.fat, qty:Math.round(i.qty * 1000) / 1000};
+        if (i.mode === "amt"){ o.amt = r1(i.amt); o.amtUnit = i.baseUnit; }
+        return o;
+      }), memo = $("memo").value.trim() || null;
+      if (draft.editId){
+        var old = draft.photoPath;
+        return App.updateMeal(draft.editId, {meal_type:draft.type, memo:memo, items:items, photo_path: path || old})
+          .then(function(){ if (path && old) return App.removePhotos([old]); });      // 사진을 바꿨으면 예전 사진은 지운다
+      }
+      return App.addMeal({member_id:member.id, eaten_on:day, meal_type:draft.type, photo_path:path, memo:memo, items:items});
     }).then(function(){ busy = false; fav = null; App.notify(member.id, "meal", day); closeEditor(); loadDay(); },
       function(e){ busy = false; say("emsg", "저장하지 못했어요. " + errText(e), "var(--bad)"); });
   });

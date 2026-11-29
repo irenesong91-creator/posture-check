@@ -106,6 +106,33 @@
         .order("created_at").then(ok);
     },
     addMeal: function(row){ return need().from("meals").insert(row).select("id").single().then(ok); },
+    updateMeal: function(id, patch){ return need().from("meals").update(patch).eq("id", id).then(ok); },
+    removePhotos: function(paths){ return need().storage.from("meal-photos").remove(paths).then(function(){}, function(){}); },
+    // 식사 사진에서 음식과 탄단지를 추정한다 (서버에 AI 키가 등록되어 있을 때만 동작)
+    readMeal: function(blob, note){
+      return new Promise(function(res, rej){ var fr = new FileReader(); fr.onload = function(){ res(String(fr.result).split(",")[1] || ""); }; fr.onerror = rej; fr.readAsDataURL(blob); })
+        .then(function(b64img){ return need().functions.invoke("meal-read", {body:{image:b64img, note:note || ""}}); })
+        .then(function(r){
+          var d = r && r.data;
+          if (!d || r.error) throw new Error("사진을 분석하지 못했어요. 잠시 뒤 다시 시도하거나 음식을 직접 담아주세요.");
+          if (d.error) throw new Error({not_configured:"사진 분석이 아직 설정되지 않았어요. 음식을 직접 담아주세요.", bad_key:"사진 분석 키가 올바르지 않아요. 트레이너에게 알려주세요.",
+            billing_or_request:"사진 분석을 쓸 수 없는 상태예요(크레딧 또는 설정 확인 필요). 음식을 직접 담아주세요.", not_food:"음식 사진으로 보이지 않아요.",
+            unreadable:"사진에서 음식을 알아보지 못했어요. 음식을 직접 담아주세요."}[d.error] || "사진을 분석하지 못했어요. 음식을 직접 담아주세요.");
+          return d.items || [];
+        });
+    },
+    // 사진을 화면 가득 크게 본다. 아무 곳이나 누르면 닫힌다.
+    zoom: function(url, alt){
+      var back = document.createElement("div"); back.setAttribute("role", "dialog"); back.setAttribute("aria-modal", "true"); back.setAttribute("aria-label", (alt || "사진") + " 크게 보기");
+      back.style.cssText = "position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;padding:12px;touch-action:pinch-zoom";
+      var im = document.createElement("img"); im.src = url; im.alt = alt || ""; im.style.cssText = "max-width:100%;max-height:100%;object-fit:contain;border-radius:8px";
+      var x = document.createElement("button"); x.type = "button"; x.textContent = "✕"; x.setAttribute("aria-label", "닫기");
+      x.style.cssText = "position:absolute;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:18px;padding:0";
+      function close(){ document.removeEventListener("keydown", key); back.remove(); }
+      function key(e){ if (e.key === "Escape") close(); }
+      back.addEventListener("click", close); document.addEventListener("keydown", key);
+      back.appendChild(im); back.appendChild(x); document.body.appendChild(back); x.focus();
+    },
     deleteMeal: function(meal){
       var del = function(){ return need().from("meals").delete().eq("id", meal.id).then(ok); };
       if (!meal.photo_path) return del();
