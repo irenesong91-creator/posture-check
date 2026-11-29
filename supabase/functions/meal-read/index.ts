@@ -56,7 +56,11 @@ const tool = {
 const PROMPT = "This is a photo of a meal, most likely Korean food. Identify each distinct food and estimate, for the amount eaten, " +
   "its weight in grams and its energy, carbohydrate, protein and fat. Assume everything shown was eaten unless the note below says otherwise " +
   "(for example, if the note says only half was eaten, halve the amounts). Use typical Korean recipes and portion sizes, give realistic values, " +
-  "and merge identical pieces into one item. If the photo does not show food, set is_food to false and return no items.";
+  "and merge identical pieces into one item. " +
+  "If the photo shows a packaged product (a snack bag, bar, drink, or its nutrition facts label) rather than a plated meal, return one item for it: " +
+  "use the product name printed on the package, and copy any nutrition numbers printed on it (kcal, carbohydrate, protein, fat, net weight) exactly, " +
+  "for the whole package unless the note says otherwise; estimate only the values that are not printed. " +
+  "If the photo does not show food, set is_food to false and return no items.";
 
 const clamp = (v: unknown, lo: number, hi: number) => {
   const n = typeof v === "string" ? parseFloat(v) : v;                      // "150"처럼 글자로 온 숫자도 받는다
