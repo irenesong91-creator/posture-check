@@ -211,7 +211,7 @@
     board: function(fromYmd, weekYmd, sinceIso){
       var s = need();
       return Promise.all([
-        s.from("meals").select("member_id,eaten_on").gte("eaten_on", fromYmd).limit(1000).then(ok),
+        s.from("meals").select("member_id,eaten_on,meal_type,created_by,created_at").gte("eaten_on", fromYmd).limit(1000).then(ok),
         s.from("diet_feedback").select("member_id,day").gte("day", fromYmd).limit(1000).then(ok),
         s.from("programs").select("member_id,workout_date").gte("workout_date", weekYmd).limit(1000).then(ok),
         s.from("workout_logs").select("member_id,done_at,created_by").gte("done_at", sinceIso).limit(1000).then(ok),

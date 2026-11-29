@@ -59,7 +59,10 @@
   .folder .chips{margin-left:auto;display:flex;flex-direction:column;gap:4px;align-items:flex-end;flex:none}
   .chip{font-style:normal;font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap}
   .chip.fb{background:var(--accent);color:#10130a}
-  .chip.nw{background:#2f6fed;color:#fff}
+  .folder .act{display:block;font-size:12px;color:var(--muted);margin-top:3px;line-height:1.45}
+  .folder .act:empty{display:none}
+  .folder .act.new{color:#7fb0ff;font-weight:600}
+  .folder .act.new:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#2f6fed;margin-right:6px;vertical-align:1px}
   .folder{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:transparent;color:var(--text);
     border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:8px;justify-content:flex-start;min-height:60px}
   .folder svg{flex:none;color:var(--accent)}
@@ -231,7 +234,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11291919"></script>
+<script src="app.js?v=11300120"></script>
 <script>
 (function(){
   "use strict";
@@ -293,7 +296,7 @@
 
   // ---------- 오늘 볼 것 ----------
   function ymd(d){ return d.getFullYear() + "-" + ("0"+(d.getMonth()+1)).slice(-2) + "-" + ("0"+d.getDate()).slice(-2); }
-  // 폴더 줄마다 이번 주 목표 진행과 확인할 것(피드백 대기, 새 기록)을 작게 붙인다
+  // 폴더 줄마다 이번 주 목표 진행, 피드백 대기, 회원이 최근 올린 기록을 작게 붙인다
   var rowEls = {};
   function renderBoard(list){
     if (!list.length) return;
@@ -305,14 +308,28 @@
       var by = {}; list.forEach(function(m){ by[m.id] = m; });
       var fb = {}; b.fb.forEach(function(r){ fb[r.member_id + "|" + r.day] = 1; });
       var wait = {}; b.meals.forEach(function(r){ if (by[r.member_id] && !fb[r.member_id + "|" + r.eaten_on]) (wait[r.member_id] = wait[r.member_id] || {})[r.eaten_on] = 1; });
-      var les = {}, slf = {}, news = {};
+      var les = {}, slf = {}, act = {}, seen = seenMap();
+      var ORDER = ["아침", "점심", "저녁", "간식"], today = ymd(d0), yd = new Date(d0); yd.setDate(yd.getDate() - 1); yd = ymd(yd);
+      // 회원이 직접 올린 것만 날짜별로 모은다: {day:{meal:{아침:1}, self:1, inbody:1, fresh:1}}
+      function mark(m, day, at){
+        var a = act[m.id] = act[m.id] || {}, o = a[day] = a[day] || {meal:{}};
+        if (+new Date(at) > (seen[m.id] || 0)) o.fresh = 1;
+        return o;
+      }
+      b.meals.forEach(function(r){
+        var m = by[r.member_id]; if (!m || r.created_by === m.trainer_id) return;
+        mark(m, r.eaten_on, r.created_at).meal[r.meal_type || "식사"] = 1;
+      });
       b.programs.forEach(function(r){ (les[r.member_id] = les[r.member_id] || {})[r.workout_date] = 1; });
       b.logs.forEach(function(r){
         var m = by[r.member_id], t = new Date(r.done_at); if (!m) return;
         if (+t >= +ws) (slf[m.id] = slf[m.id] || {})[ymd(t)] = 1;
-        if (r.created_by !== m.trainer_id && +t >= recent) news[m.id] = (news[m.id] || 0) + 1;
+        if (r.created_by !== m.trainer_id && ymd(t) >= ymd(from)) mark(m, ymd(t), r.done_at).self = 1;
       });
-      b.inbody.forEach(function(r){ var m = by[r.member_id]; if (m && r.created_by !== m.trainer_id && +new Date(r.created_at) >= recent) news[m.id] = (news[m.id] || 0) + 1; });
+      b.inbody.forEach(function(r){
+        var m = by[r.member_id], t = new Date(r.created_at);
+        if (m && r.created_by !== m.trainer_id && ymd(t) >= ymd(from)) mark(m, ymd(t), r.created_at).inbody = 1;
+      });
       list.forEach(function(m){
         var r = rowEls[m.id]; if (!r) return;
         var gl = m.lesson_per_week || 0, gs = m.self_per_week || 0, nl = Object.keys(les[m.id] || {}).length, ns = Object.keys(slf[m.id] || {}).length, parts = [];
@@ -320,10 +337,27 @@
         if (parts.length){ r.sub.textContent = "이번 주 " + parts.join(" · "); if ((!gl || nl >= gl) && (!gs || ns >= gs)) r.sub.style.color = "var(--good)"; }
         var nw = Object.keys(wait[m.id] || {}).length;
         if (nw){ var c1 = el("em", "chip fb", "피드백 " + nw); c1.title = "식사는 올라왔는데 피드백이 없는 날 (최근 3일)"; r.chips.appendChild(c1); }
-        if (news[m.id]){ var c2 = el("em", "chip nw", "새 기록 " + news[m.id]); c2.title = "최근 2일 동안 회원이 올린 개인운동 인증·인바디"; r.chips.appendChild(c2); }
+        // 최근 3일 동안 회원이 올린 것을 한 줄로: "오늘 식단 아침·점심, 개인운동 / 어제 인바디"
+        var a = act[m.id] || {}, days = Object.keys(a).filter(function(d){ return d <= today; }).sort().reverse(), fresh = false, out = [];
+        days.forEach(function(d){
+          var o = a[d], bits = [], ml = Object.keys(o.meal).sort(function(x, y){ return ORDER.indexOf(x) - ORDER.indexOf(y); });
+          if (ml.length) bits.push("식단 " + ml.join("·"));
+          if (o.self) bits.push("개인운동");
+          if (o.inbody) bits.push("인바디");
+          if (!bits.length) return;
+          if (o.fresh) fresh = true;
+          out.push((d === today ? "오늘" : d === yd ? "어제" : "그저께") + " " + bits.join(", "));
+        });
+        if (out.length){
+          r.act.textContent = out.join(" / "); r.act.className = "act" + (fresh ? " new" : "");
+          r.act.title = fresh ? "지난번에 이 폴더를 연 뒤로 새로 올라온 기록이 있어요" : "이미 확인한 기록";
+        }
       });
     }, function(){});
   }
+  // 폴더를 마지막으로 연 시각 (이 기기에만 저장) — 그 뒤에 올라온 기록을 파란색으로 표시한다
+  function seenMap(){ try { return JSON.parse(localStorage.getItem("hh-seen") || "{}") || {}; } catch(e){ return {}; } }
+  function markSeen(id){ try { var s = seenMap(); s[id] = Date.now(); localStorage.setItem("hh-seen", JSON.stringify(s)); } catch(e){} }
   App.wirePush($("pushBtn"), $("pushMsg"), {on:"알림 켜짐", off:"알림 꺼짐"});
   // ---------- AI 크레딧 (추정) ----------
   function loadAi(){
@@ -371,9 +405,10 @@
         var b = el("button", "folder"); b.type = "button";
         b.insertAdjacentHTML("beforeend", '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h3.6c.7 0 1.3.3 1.8.8L12.5 6.5h6A2.5 2.5 0 0 1 21 9v8.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>');
         var t = el("span"); t.appendChild(el("b", null, m.name)); t.appendChild(el("small", null, m.goal || "운동 목적 미입력"));
+        var ac = el("small", "act"); t.appendChild(ac);
         var chips = el("span", "chips");
         b.appendChild(t); b.appendChild(chips); b.appendChild(el("span", "go", "›"));
-        rowEls[m.id] = {sub:t.querySelector("small"), chips:chips};
+        rowEls[m.id] = {sub:t.querySelector("small"), act:ac, chips:chips};
         b.addEventListener("click", function(){ openMember(m.id); });
         box.appendChild(b);
       });
@@ -390,6 +425,7 @@
 
   // ---------- 회원 폴더 ----------
   function openMember(id){
+    markSeen(id);
     App.getMember(id).then(function(m){
       cur = m; App.setCurrent(m); show("detailView");
       $("dName").textContent = m.name;
