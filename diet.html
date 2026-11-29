@@ -67,7 +67,14 @@
   .entry img{cursor:zoom-in}
   .entry .acts{display:flex;flex-direction:column;gap:6px;flex:none}
   .entry .hint{font-size:12.5px;color:var(--carb);margin-top:4px}
-  #amsg:empty{display:none}
+  .abox{margin-top:8px;border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.55;background:#0f1215;color:var(--muted)}
+  .abox:empty{display:none}
+  .abox.ok{background:rgba(90,210,140,.14);color:#a8ecc4;font-weight:600}
+  .abox.err{background:rgba(242,103,90,.14);color:#ffb3aa}
+  .abox.wait{color:var(--text)}
+  #aiBtn:disabled{opacity:.6}
+  @keyframes flash{0%{box-shadow:0 0 0 2px var(--accent)}100%{box-shadow:0 0 0 2px transparent}}
+  #items.flash{animation:flash 1.6s ease-out;border-radius:10px}
   .entry .line{font-size:14px;line-height:1.5}
   .entry .line small{color:var(--muted)}
   .entry .tot{font-size:12.5px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}
@@ -371,7 +378,7 @@
       <div class="btn ghost pick" style="width:100%">사진 찍기 · 선택<input type="file" id="photo" accept="image/*" aria-label="식사 사진"></div>
       <img id="photoPrev" class="hidden" alt="선택한 식사 사진">
       <button class="ghost hidden" id="aiBtn" type="button" style="width:100%;margin-top:8px">사진으로 음식 · 탄단지 추정하기</button>
-      <div id="amsg" class="muted" style="margin-top:6px"></div>
+      <div id="amsg" class="abox" role="status" aria-live="polite"></div>
 
       <label class="f" for="search">음식 검색</label>
       <input id="search" type="search" placeholder="예: 닭가슴살, 김치찌개" autocomplete="off">
@@ -429,8 +436,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11291417"></script>
-<script src="foods.js?v=11291417"></script>
+<script src="app.js?v=11291424"></script>
+<script src="foods.js?v=11291424"></script>
 <script>
 (function(){
   "use strict";
@@ -574,7 +581,7 @@
     draft = {type:type, items:[], editId: meal ? meal.id : null, photoPath: meal ? meal.photo_path || null : null}; photoBlob = null;
     $("photo").value = ""; $("photoPrev").classList.add("hidden"); $("search").value = ""; $("found").textContent = ""; $("memo").value = meal ? meal.memo || "" : "";
     $("edTitle").textContent = meal ? "식사 수정" : "식사 추가"; $("edSave").textContent = meal ? "수정한 내용 저장" : "이 식사 저장";
-    $("aiBtn").classList.add("hidden"); say("amsg", "");
+    $("aiBtn").classList.add("hidden"); $("aiBtn").textContent = "사진으로 음식 · 탄단지 추정하기"; aiSay("");
     if (meal){
       (meal.items || []).forEach(function(o){
         var q = +o.qty || 1, base = parseBase(o.unit);
@@ -669,6 +676,7 @@
     });
     return b;
   }
+  var sCache = {};
   $("search").addEventListener("input", function(){
     var raw = this.value.trim(), q = raw.replace(/\s+/g, ""), box = $("found"), seq = ++searchSeq;
     box.textContent = ""; clearTimeout(searchTimer);
@@ -676,17 +684,19 @@
     var hits = (window.FOODS || []).filter(function(f){ return f[0].replace(/\s+/g, "").indexOf(q) >= 0; }).slice(0, 12);
     hits.forEach(function(f){ box.appendChild(foundButton({name:f[0], unit:f[1], kcal:f[2], carb:f[3], prot:f[4], fat:f[5]}, f[1])); });
     if (raw.length < 2){ if (!hits.length) box.appendChild(el("div", "none", "두 글자 이상 입력해 주세요.")); return; }
-    var wait = el("div", "none", "등록 제품을 찾는 중…"); box.appendChild(wait);
-    searchTimer = setTimeout(function(){
-      App.searchFoods(raw).then(function(list){
+    var showServer = function(list){
         if (seq !== searchSeq) return;
         wait.remove();
         if (list.length){
           box.appendChild(el("div", "none", "식약처 등록 제품"));
           list.slice(0, 25).forEach(function(f){ box.appendChild(foundButton(f, [f.maker, f.unit].filter(Boolean).join(" · "))); });
         } else if (!hits.length) box.appendChild(el("div", "none", "찾지 못했어요. 아래에서 직접 입력해 주세요."));
-      });
-    }, 450);
+    };
+    var wait = el("div", "none", hits.length ? "식약처 등록 제품도 찾는 중…" : "식약처 등록 제품을 찾는 중… 처음 찾는 음식은 4초쯤 걸려요."); box.appendChild(wait);
+    if (sCache[raw]){ showServer(sCache[raw]); return; }             // 이번에 이미 찾아본 검색어는 바로 보여준다
+    searchTimer = setTimeout(function(){
+      App.searchFoods(raw).then(function(list){ if (list.length) sCache[raw] = list; showServer(list); });
+    }, 600);
   });
   // 최근 두 달 동안 자주 담은 음식. 검색창이 비어 있을 때 바로 고를 수 있게 보여준다.
   var fav = null, favFor = null;
@@ -749,7 +759,7 @@
       c.toBlob(function(b){
         photoBlob = b; if (!b){ say("emsg", "사진을 처리하지 못했어요.", "var(--bad)"); return; }
         var p = $("photoPrev"); p.src = URL.createObjectURL(b); p.classList.remove("hidden");
-        $("aiBtn").classList.remove("hidden"); say("amsg", "");
+        $("aiBtn").classList.remove("hidden"); $("aiBtn").textContent = "사진으로 음식 · 탄단지 추정하기"; aiSay("");
       }, "image/jpeg", 0.82);
     };
     im.onerror = function(){ URL.revokeObjectURL(url); say("emsg", "사진을 열 수 없어요. 다른 사진으로 시도해 주세요.", "var(--bad)"); };
@@ -757,17 +767,42 @@
   });
   // 사진 속 음식과 탄단지를 추정해서 담아준다. 추정값이라 사람이 양을 확인하고 고쳐야 한다.
   var aiBusy = false;
+  function aiSay(text, kind){ var m = $("amsg"); m.textContent = text || ""; m.className = "abox" + (kind ? " " + kind : ""); }
+  // 분석에는 큰 사진이 필요 없으므로 작게 줄여 보낸다 (올리는 시간이 크게 줄어든다)
+  function aiShrink(blob){
+    return new Promise(function(res){
+      var url = URL.createObjectURL(blob), im = new Image();
+      im.onload = function(){
+        var s = Math.min(1, 800 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas");
+        c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s);
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        c.toBlob(function(b){ res(b || blob); }, "image/jpeg", 0.78);
+      };
+      im.onerror = function(){ URL.revokeObjectURL(url); res(blob); };
+      im.src = url;
+    });
+  }
   $("aiBtn").addEventListener("click", function(){
     if (!draft || aiBusy) return;
     var b = this, d = draft, src = photoBlob ? Promise.resolve(photoBlob)
       : fetch(mealUrls[d.photoPath]).then(function(r){ if (!r.ok) throw new Error("사진을 불러오지 못했어요."); return r.blob(); });
-    aiBusy = true; b.disabled = true; say("amsg", "사진을 분석하는 중… (10초쯤 걸려요)");
-    src.then(function(blob){ return App.readMeal(blob, $("memo").value.trim()); }).then(function(items){
+    aiBusy = true; b.disabled = true; b.textContent = "사진 분석 중… 잠시만요"; aiSay("사진을 분석하고 있어요. 5~10초쯤 걸려요. 끝나면 아래 「담은 음식」에 자동으로 들어갑니다.", "wait");
+    src.then(aiShrink).then(function(blob){ return App.readMeal(blob, $("memo").value.trim()); }).then(function(items){
       if (draft !== d) return;
-      items.forEach(function(x){ addItem({name:x.name, unit:x.grams + "g", kcal:x.kcal, carb:x.carb, prot:x.prot, fat:x.fat}); });
+      var names = items.map(function(x){ return x.name; });
+      d.items = d.items.filter(function(i){ return !i.ai && names.indexOf(i.name) < 0; });   // 다시 눌러도 같은 음식이 두 번 더해지지 않게, 지난 추정은 빼고 새로 담는다
+      items.forEach(function(x){
+        var n = d.items.length; addItem({name:x.name, unit:x.grams + "g", kcal:x.kcal, carb:x.carb, prot:x.prot, fat:x.fat});
+        if (d.items.length > n) d.items[d.items.length - 1].ai = true;
+      });
       renderItems();
-      say("amsg", items.length + "가지 음식을 담았어요. 사진으로 추정한 값이라 실제와 다를 수 있으니, 음식과 양을 확인하고 고쳐주세요.", "var(--carb)");
-    }, function(e){ say("amsg", errText(e), "var(--bad)"); }).then(function(){ aiBusy = false; b.disabled = false; });
+      var t = total(items.map(function(x){ return {kcal:x.kcal, carb:x.carb, prot:x.prot, fat:x.fat, qty:1}; }));
+      aiSay("✓ 완료! " + items.length + "가지 음식을 담았어요 (약 " + Math.round(t.kcal) + " kcal). 사진으로 추정한 값이라 실제와 다를 수 있으니 음식과 양을 확인하고, 맞으면 맨 아래 저장을 눌러주세요.", "ok");
+      b.textContent = "✓ 담았어요 · 다시 추정하기";
+      var box = $("items"); box.classList.remove("flash"); void box.offsetWidth; box.classList.add("flash");
+      box.scrollIntoView({behavior:"smooth", block:"center"});
+    }, function(e){ aiSay(errText(e), "err"); b.textContent = "사진으로 음식 · 탄단지 추정하기"; })
+      .then(function(){ aiBusy = false; b.disabled = false; });
   });
   $("edSave").addEventListener("click", function(){
     if (!draft || busy) return;
