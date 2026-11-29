@@ -57,8 +57,8 @@ Deno.serve(async (req) => {
       if (!d || !d.kind) return json({ sent: 0 });
       const left = "$" + Number(d.remain ?? 0).toFixed(2);
       const text = d.kind === "empty" ? "AI 크레딧이 모두 떨어져 사진 분석이 멈췄어요. Claude Console에서 충전해 주세요."
-        : d.kind === "verylow" ? `AI 사진 분석 크레딧이 거의 다 떨어졌어요. (약 ${left} 남음)`
-        : `AI 사진 분석 크레딧이 20% 아래로 내려갔어요. (약 ${left} 남음)`;
+        : d.kind === "verylow" ? `AI 사진 분석 크레딧이 거의 다 떨어졌어요. (약 ${left} 남음) 앱을 열어 바로 결제할 수 있어요.`
+        : `AI 사진 분석 크레딧이 10달러 아래로 내려갔어요. (약 ${left} 남음) 앱을 열어 바로 결제할 수 있어요.`;
       const ids = (d.recipients ?? []).slice(0, 5);
       if (!ids.length) return json({ sent: 0 });
       const { data: subs } = await admin.from("push_subs").select("id,endpoint,p256dh,auth").in("user_id", ids);

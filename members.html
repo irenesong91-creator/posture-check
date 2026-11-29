@@ -44,7 +44,9 @@
   .grow{flex:1;min-width:0}
   .ailine{display:flex;align-items:center;gap:10px;margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
   .ailine span{flex:1;min-width:0;line-height:1.5}
-  .aiwarn{background:rgba(242,103,90,.14);color:#ffb3aa;border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.5;margin-bottom:12px;font-weight:600}
+  .aiwarn{background:#e5484d;color:#fff;border-radius:12px;padding:14px;font-size:14px;line-height:1.5;margin-bottom:12px;font-weight:700}
+  .aiwarn .paybtn{display:block;margin-top:10px;background:#fff;color:#c1272d;border-radius:10px;padding:11px;text-align:center;text-decoration:none;font-weight:800;font-size:15px}
+  .aiwarn .payurl{margin-top:6px;font-size:12px;font-weight:500;opacity:.9;text-align:center;word-break:break-all}
   #aiMsg:empty{display:none}
   .lchip{flex:none;font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 9px;border:1px solid var(--line);color:var(--muted)}
   .lchip.on{border-color:transparent;background:rgba(90,210,140,.16);color:var(--good)}
@@ -115,7 +117,11 @@
     </div>
     <div id="pushMsg" class="muted" style="font-size:12.5px;text-align:right"></div>
     <div id="qmsg" class="muted" style="font-size:12.5px;text-align:right;margin-bottom:8px"></div>
-    <div id="aiWarn" class="aiwarn hidden" role="status"></div>
+    <div id="aiWarn" class="aiwarn hidden" role="status">
+      <div id="aiWarnText"></div>
+      <a class="paybtn" id="aiPay" href="https://platform.claude.com/settings/billing" target="_blank" rel="noopener">결제하러 가기 →</a>
+      <div class="payurl">platform.claude.com/settings/billing</div>
+    </div>
     <div class="card">
       <form id="addForm" class="row">
         <input id="newName" type="text" maxlength="40" placeholder="새 회원 이름" autocomplete="off" required>
@@ -129,7 +135,7 @@
       <button class="ghost sm" id="aiEdit" type="button" style="flex:none">크레딧 설정</button>
     </div>
     <div id="aiForm" class="hidden" style="margin-top:8px">
-      <div class="muted" style="font-size:12.5px;margin-bottom:6px">Claude Console의 Billing 화면에 보이는 <b style="color:var(--text)">지금 남은 크레딧(달러)</b>을 적어주세요. 여기서부터 사용량을 빼서 남은 금액을 어림하고, 20%와 5% 아래로 내려가면 알림을 보내요.</div>
+      <div class="muted" style="font-size:12.5px;margin-bottom:6px">Claude Console의 Billing 화면에 보이는 <b style="color:var(--text)">지금 남은 크레딧(달러)</b>을 적어주세요. 여기서부터 사용량을 빼서 남은 금액을 어림하고, 10달러 아래로 내려가면 알림과 함께 결제 화면 바로가기를 띄워요.</div>
       <div class="row">
         <input id="aiUsd" type="number" inputmode="decimal" step="0.01" min="0" placeholder="예: 100" aria-label="남은 크레딧 (달러)">
         <button class="primary" id="aiSave" type="button" style="flex:0 0 76px">저장</button>
@@ -225,7 +231,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11291451"></script>
+<script src="app.js?v=11291535"></script>
 <script>
 (function(){
   "use strict";
@@ -331,9 +337,9 @@
       } else {
         $("aiText").textContent = "AI 사진 분석 · 이번 달 " + (s.month_calls || 0) + "회 · 남은 크레딧 약 $" + Number(s.remain).toFixed(2) + " (추정, $" + Number(s.credit).toFixed(2) + " 중 $" + Number(s.spent).toFixed(2) + " 사용)";
         $("aiEdit").textContent = "수정";
-        if (s.credit > 0 && s.remain <= s.credit * 0.2){ warn.textContent = "AI 사진 분석 크레딧이 얼마 남지 않았어요. 남은 금액 약 $" + Number(s.remain).toFixed(2) + " (추정). Claude Console에서 충전한 뒤 아래에서 금액을 다시 적어주세요."; warn.classList.remove("hidden"); }
+        if (s.credit > 0 && s.remain <= 10){ $("aiWarnText").textContent = "AI 사진 분석 크레딧이 약 $" + Number(s.remain).toFixed(2) + " 남았어요 (추정). 결제한 뒤 맨 아래 「수정」에서 새 잔액을 적어주세요."; warn.classList.remove("hidden"); }
       }
-      if (s.empty){ warn.textContent = "AI 크레딧이 떨어져 사진 분석이 멈췄어요. Claude Console에서 충전한 뒤, 아래 「" + $("aiEdit").textContent + "」에서 남은 금액을 다시 적어주세요."; warn.classList.remove("hidden"); }
+      if (s.empty){ $("aiWarnText").textContent = "AI 크레딧이 떨어져 사진 분석이 멈췄어요. 결제한 뒤 맨 아래 「" + $("aiEdit").textContent + "」에서 새 잔액을 적어주세요."; warn.classList.remove("hidden"); }
     }, function(){ $("aiLine").classList.add("hidden"); });
   }
   $("aiEdit").addEventListener("click", function(){ var f = $("aiForm"); f.classList.toggle("hidden"); $("aiMsg").textContent = ""; if (!f.classList.contains("hidden")) $("aiUsd").focus(); });
