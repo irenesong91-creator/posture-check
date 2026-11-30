@@ -481,7 +481,7 @@
     <button class="ghost" id="copyPrev" type="button" style="width:100%">전날 식단 그대로 가져오기</button>
     <div id="cmsg" class="muted" style="min-height:18px;margin:6px 2px 12px"></div>
 
-    <div class="card">
+    <div class="card" id="fbCard">
       <h2>트레이너 피드백</h2>
       <div id="fbRead" class="muted" style="margin-top:10px;font-size:14px;color:var(--text);white-space:pre-wrap"></div>
       <div id="fbEdit" class="hidden">
@@ -509,8 +509,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12010757"></script>
-<script src="foods.js?v=12010757"></script>
+<script src="app.js?v=12010809"></script>
+<script src="foods.js?v=12010809"></script>
 <script>
 (function(){
   "use strict";
@@ -632,7 +632,7 @@
       var fb = r[1];
       var has = !!(fb && fb.body && !fb.skipped);
       if (mode === "trainer"){ $("fbText").value = has ? fb.body : ""; say("fmsg", fb && fb.skipped ? "이 날은 피드백을 건너뛰었어요. 글을 적어 저장하면 피드백으로 바뀝니다." : ""); }
-      else { $("fbRead").textContent = has ? fb.body : "아직 피드백이 없어요."; $("fbRead").style.color = has ? "" : "var(--muted)"; }
+      else { $("fbRead").textContent = has ? fb.body : ""; $("fbCard").classList.toggle("hidden", !has); }       // 회원: 피드백이 없으면 카드를 숨긴다
       if (!(mode === "trainer" && fb && fb.skipped)) say("fmsg", "");
       renderSummary(); renderMeals({});
       var paths = meals.map(function(m){ return m.photo_path; }).filter(Boolean);
