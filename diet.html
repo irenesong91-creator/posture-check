@@ -83,6 +83,12 @@
   .found button{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;background:transparent;color:var(--text);
     border:0;border-top:1px solid var(--line);border-radius:0;padding:10px 2px;font-weight:500;min-height:46px}
   .found button small{color:var(--muted);white-space:nowrap}
+  .frow{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line)} .frow > button:first-child{border-top:0;flex:1;min-width:0}
+  .found button.star,.item button.star{flex:none;width:38px;min-height:38px;height:38px;padding:0;border:1px solid var(--line);border-radius:50%;justify-content:center;font-size:17px;color:#5b6370;background:transparent}
+  .found button.star.on,.item button.star.on{color:#ffd24a;border-color:#ffd24a;background:rgba(255,210,74,.12)}
+  .favh{display:flex;align-items:center;gap:8px;width:100%;margin-top:12px;background:#0f1215;border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:var(--text);min-height:46px;text-align:left;justify-content:flex-start}
+  .favh .st{color:#ffd24a;font-size:16px} .favh b{font-size:14.5px} .favh small{color:var(--muted);font-size:12.5px;font-weight:500}
+  #favList{margin-top:4px}
   .item{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--line)}
   .item .n{flex:1;min-width:0;font-size:14px}
   .item .n small{display:block;color:var(--muted);font-size:12px}
@@ -194,7 +200,17 @@
   .ibhead{display:flex;align-items:center;gap:10px;width:100%;background:transparent;color:var(--text);border:0;border-radius:0;padding:12px 0;text-align:left;justify-content:flex-start}
   .ibhead .no{flex:none;min-width:44px;font-weight:800;color:var(--accent)}
   .ibhead .dt{font-weight:600}
-  .ibhead .sm2{margin-left:auto;color:var(--muted);font-size:12.5px;font-weight:500;font-variant-numeric:tabular-nums;text-align:right}
+  .ibhead .arw,.favh .arw{margin-left:auto;flex:none;color:#ff6b70;font-size:20px;line-height:1;transition:transform .15s}
+  .ibhead[aria-expanded="true"] .arw,.favh[aria-expanded="true"] .arw{transform:rotate(180deg)}
+  .ibsum{background:rgba(200,242,81,.10);border-radius:12px;padding:11px 12px;font-size:14px;line-height:1.55;font-weight:600;margin-bottom:10px}
+  .ibcards{display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:12px}
+  .ibc{background:#0f1215;border-radius:12px;padding:12px}
+  .ibc .top{display:flex;align-items:center;gap:8px} .ibc .nm{font-size:13px;color:var(--muted);font-weight:700}
+  .ibc .st{font-style:normal;font-size:11.5px;font-weight:700;border-radius:99px;padding:1px 8px}
+  .ibc .st.ok{background:rgba(90,210,140,.16);color:var(--good)} .ibc .st.hi,.ibc .st.lo{background:rgba(245,167,66,.16);color:var(--carb)}
+  .ibc .val{display:flex;align-items:baseline;gap:4px;margin:2px 0 4px} .ibc .val b{font-size:24px;font-variant-numeric:tabular-nums} .ibc .val small{color:var(--muted);font-size:13px}
+  .ibc .val em{margin-left:auto;font-style:normal;font-size:12.5px;font-weight:700} .ibc em.up{color:var(--good)} .ibc em.dn{color:var(--carb)} .ibc em.eq{color:var(--muted)}
+  .ibc p{margin:0;font-size:12.5px;line-height:1.55;color:#aab2bd}
   .ibbody{padding:0 0 14px}
   .ibvals{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
   .ibvals div{background:#0f1215;border-radius:10px;padding:9px 10px}
@@ -423,6 +439,9 @@
       <div id="amsg" class="abox" role="status" aria-live="polite"></div>
       <div class="muted" style="font-size:12.5px;margin-top:6px">과자·음료 같은 포장 제품은 <b style="color:var(--text)">뒷면 영양성분표</b>를 찍어 올리면 적힌 숫자 그대로 담겨요.</div>
 
+      <button type="button" class="favh" id="favHead" aria-expanded="false"><span class="st">★</span><b>즐겨찾기</b><small id="favCount"></small><span class="arw" aria-hidden="true">▾</span></button>
+      <div id="favList" class="found hidden"></div>
+      <div id="favMsg" class="cmsg"></div>
       <label class="f" for="search">음식 검색</label>
       <input id="search" type="search" placeholder="예: 닭가슴살, 김치찌개" autocomplete="off">
       <div class="found" id="found"></div>
@@ -479,8 +498,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11300952"></script>
-<script src="foods.js?v=11300952"></script>
+<script src="app.js?v=11301004"></script>
+<script src="foods.js?v=11301004"></script>
 <script>
 (function(){
   "use strict";
@@ -637,6 +656,7 @@
     ["cName","cKcal","cCarb","cProt","cFat"].forEach(function(id){ $(id).value = ""; });
     say("emsg", ""); syncType(); renderItems();
     if (fav) showFav(); else loadFav();
+    $("favHead").setAttribute("aria-expanded", "false"); $("favList").classList.add("hidden"); loadStars();
     $("editor").classList.remove("hidden"); $("editor").scrollIntoView({behavior:"smooth", block:"start"});
   }
   function closeEditor(){ draft = null; photoBlob = null; $("editor").classList.add("hidden"); }
@@ -704,21 +724,85 @@
         paint();
       });
       q.appendChild(minus); q.appendChild(inp); q.appendChild(uni); q.appendChild(plus);
-      row.appendChild(n); row.appendChild(q); box.appendChild(row); paint();
+      row.appendChild(starBtn(i)); row.appendChild(n); row.appendChild(q); box.appendChild(row); paint();
     });
     showTotal();
   }
   // 검색: 기본 목록은 바로 보여주고, 식약처 등록 제품은 잠시 뒤 서버에서 받아 아래에 덧붙인다
   var searchSeq = 0, searchTimer = null;
   function foundButton(f, sub){
-    var b = el("button"); b.type = "button";
+    var row = el("div", "frow"), b = el("button"); b.type = "button";
     b.appendChild(el("span", null, f.name + (sub ? " · " + sub : ""))); b.appendChild(el("small", null, f.kcal + " kcal"));
     b.addEventListener("click", function(){
-      addItem(f);
+      addStarred(f);
       $("search").value = ""; $("found").textContent = ""; searchSeq++; renderItems(); showFav();
     });
-    return b;
+    row.appendChild(b); row.appendChild(starBtn(f)); return row;
   }
+  // ---------- 즐겨찾기(★): 검색 결과나 담은 음식의 별을 누르면 들어가고, 식사 추가 창 맨 위에서 펼쳐 바로 담는다 ----------
+  var stars = null, starsFor = null, STAR_MAX = 20;
+  function starKey(f){ return (f.name + "|" + (f.unit || "")).slice(0, 200); }
+  function starItem(f){                                  // 저장할 모양: 영양 정보와, 담은 음식이라면 그때의 양
+    var o = {name:f.name, unit:f.unit || "", kcal:+f.kcal || 0, carb:+f.carb || 0, prot:+f.prot || 0, fat:+f.fat || 0};
+    if (f.baseAmt){ o.baseAmt = f.baseAmt; o.baseUnit = f.baseUnit || "g"; }
+    if (f.whole === false || f.mode === "amt") o.whole = false;
+    if (f.mode) o.q = {mode:f.mode, amt:+f.amt || 0, qty:+f.qty || 1};
+    else if (f.q) o.q = f.q;
+    return o;
+  }
+  function addStarred(f){                                // 즐겨찾기에서 담을 때는 기억해 둔 양으로 담는다
+    var had = draft.items.filter(function(i){ return i.name === f.name && i.unit === (f.unit || ""); })[0];
+    addItem(f);
+    if (had || !f.q) return;
+    var it = draft.items[draft.items.length - 1];
+    if (f.q.mode === "amt" && it.baseAmt && f.q.amt > 0){ it.mode = "amt"; it.amt = f.q.amt; sync(it); }
+    else if (f.q.mode === "count" && f.q.qty > 0){ it.mode = "count"; it.amt = 0; it.qty = f.q.qty; }
+  }
+  function starBtn(f){
+    var b = el("button", "star"); b.type = "button";
+    function paint(){ var on = !!(stars && stars[starKey(f)]); b.className = "star" + (on ? " on" : ""); b.textContent = on ? "★" : "☆"; b.setAttribute("aria-pressed", on ? "true" : "false"); b.setAttribute("aria-label", f.name + (on ? " 즐겨찾기에서 빼기" : " 즐겨찾기에 넣기")); }
+    b.addEventListener("click", function(e){
+      e.stopPropagation(); if (!stars || b.disabled) return;
+      var k = starKey(f), m = member, on = !!stars[k]; say("favMsg", "");
+      if (!on && Object.keys(stars).length >= STAR_MAX){ say("favMsg", "즐겨찾기는 " + STAR_MAX + "개까지예요. 안 먹는 음식의 ★를 눌러 빼고 다시 넣어주세요.", "var(--carb)"); return; }
+      var item = starItem(f); b.disabled = true;
+      if (on) delete stars[k]; else stars[k] = item;
+      drawStars(); renderItems(); refreshFoundStars();
+      (on ? App.removeFav(m.id, k) : App.addFav(m.id, k, item)).then(function(){ b.disabled = false; }, function(err){
+        b.disabled = false; if (member !== m) return;
+        if (on) stars[k] = item; else delete stars[k];
+        say("favMsg", "즐겨찾기를 저장하지 못했어요. " + errText(err), "var(--bad)"); drawStars(); renderItems(); refreshFoundStars();
+      });
+    });
+    b._paint = paint; paint(); return b;
+  }
+  function refreshFoundStars(){ Array.prototype.forEach.call(document.querySelectorAll("#found .star"), function(b){ if (b._paint) b._paint(); }); }
+  function drawStars(){
+    var box = $("favList"), keys = stars ? Object.keys(stars) : [];
+    $("favCount").textContent = stars ? keys.length + " / " + STAR_MAX : "";
+    box.textContent = "";
+    if (!keys.length){ box.appendChild(el("div", "none", "아직 없어요. 음식을 검색해서 옆의 ☆를 누르면 여기에 모여요.")); return; }
+    keys.forEach(function(k){
+      var f = stars[k], row = el("div", "frow"), b = el("button"); b.type = "button";
+      var q = f.q && f.q.mode === "amt" && f.q.amt ? r1(f.q.amt) + (f.baseUnit || "g") : f.q && f.q.qty && f.q.qty !== 1 ? r2(f.q.qty) + "개" : f.unit;
+      b.appendChild(el("span", null, f.name + (q ? " · " + q : ""))); b.appendChild(el("small", null, "담기"));
+      b.addEventListener("click", function(){ addStarred(f); renderItems(); say("favMsg", "「" + f.name + "」을 담았어요.", "var(--good)"); });
+      row.appendChild(b); row.appendChild(starBtn(f)); box.appendChild(row);
+    });
+  }
+  function loadStars(){
+    var m = member; say("favMsg", "");
+    if (stars && starsFor === m.id){ drawStars(); return; }
+    stars = null; $("favCount").textContent = ""; $("favList").textContent = "";
+    App.listFavs(m.id).then(function(rows){
+      if (member !== m) return;
+      stars = {}; starsFor = m.id; rows.forEach(function(r){ if (r.item && r.item.name) stars[r.key] = r.item; });
+      drawStars(); if (draft) renderItems(); refreshFoundStars();
+    }, function(){ stars = {}; starsFor = m.id; drawStars(); });
+  }
+  $("favHead").addEventListener("click", function(){
+    var open = this.getAttribute("aria-expanded") !== "true"; this.setAttribute("aria-expanded", open ? "true" : "false"); $("favList").classList.toggle("hidden", !open);
+  });
   var sCache = {};
   $("search").addEventListener("input", function(){
     var raw = this.value.trim(), q = raw.replace(/\s+/g, ""), box = $("found"), seq = ++searchSeq;
@@ -1139,14 +1223,13 @@
           var no = rows.indexOf(r) + 1, wrap = el("div", "ibrow"), head = el("button", "ibhead"); head.type = "button";
           head.appendChild(el("span", "no", no + "차")); head.appendChild(el("span", "dt", String(r.measured_on).replace(/-/g, ".")));
           if (r.created_by && r.created_by === m.trainer_id){ var tg = el("span", null, "트레이너 입력"); tg.style.cssText = "font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 7px;flex:none"; head.appendChild(tg); }
-          head.appendChild(el("span", "sm2", [r.weight != null ? r.weight + "kg" : null, r.fat_pct != null ? "체지방 " + r.fat_pct + "%" : null].filter(Boolean).join(" · ") || "수치 없음"));
+          var arw = el("span", "arw", "▾"); arw.setAttribute("aria-hidden", "true"); head.appendChild(arw);
           head.setAttribute("aria-expanded", ibOpen === r.id);
           head.addEventListener("click", function(){ ibOpen = ibOpen === r.id ? null : r.id; draw(); });
           wrap.appendChild(head);
           if (ibOpen === r.id){
-            var body = el("div", "ibbody"), vals = el("div", "ibvals");
-            IBALL.forEach(function(f){ if (r[f[0]] == null) return; var d = el("div"); d.appendChild(el("small", null, f[1])); d.appendChild(el("b", null, r[f[0]] + (f[2] ? " " + f[2] : ""))); vals.appendChild(d); });
-            if (vals.children.length) body.appendChild(vals);
+            var body = el("div", "ibbody"), prev = rows[rows.indexOf(r) - 1] || null;
+            ibFriendly(body, r, prev, m);
             if (r.photo_path){
               if (urls[r.photo_path]){ var a = document.createElement("a"); a.href = urls[r.photo_path]; a.target = "_blank"; a.rel = "noopener";
                 var im = document.createElement("img"); im.src = urls[r.photo_path]; im.alt = no + "차 인바디 결과지"; a.appendChild(im); body.appendChild(a);
@@ -1166,6 +1249,51 @@
       draw();
       App.signPhotos(rows.map(function(r){ return r.photo_path; }).filter(Boolean)).then(function(u){ if (member === m){ urls = u; draw(); } }, function(){});
     }, function(e){ list.textContent = ""; list.appendChild(el("div", "none", errText(e))); });
+  }
+  // 측정 기록을 펼쳤을 때: 숫자마다 쉬운 설명, 표준 범위, 지난번과의 차이를 함께 보여준다
+  function josa(w, a, b){ var c = w.charCodeAt(w.length - 1); return w + (c >= 0xAC00 && c <= 0xD7A3 ? ((c - 0xAC00) % 28 ? a : b) : /[A-Za-z]$/.test(w) ? b : a); }   // BMI는 "가", 점수는 "가"
+  function ibFriendly(body, r, prev, m){
+    var num = function(v){ return v == null || !isFinite(Number(v)) ? null : Number(v); };
+    var lean = function(x){ if (!x) return null; var p = num(x.fat_pct); if (p != null) return r1(100 - p); var w = num(x.weight), f = num(x.fat_mass); return w && f != null ? r1((w - f) / w * 100) : null; };
+    var leanKg = function(x){ var w = num(x.weight), f = num(x.fat_mass), p = num(x.fat_pct); return w && f != null ? r1(w - f) : w && p != null ? r1(w * (100 - p) / 100) : null; };
+    var female = m.gender === "여", male = m.gender === "남", fp = num(r.fat_pct), bmi = num(r.bmi);
+    var range = function(v, lo, hi){ return v == null ? null : v < lo ? ["표준보다 낮음", "lo"] : v > hi ? ["표준보다 높음", "hi"] : ["표준", "ok"]; };
+    // [이름, 값, 단위, 쉬운 설명, 좋은 방향(+1 늘면 좋음, -1 줄면 좋음, 0 중립), 이전 값, 상태 배지]
+    var cards = [
+      ["체중", num(r.weight), "kg", "몸 전체의 무게예요. 숫자 하나보다 근육과 지방이 어떻게 바뀌는지가 더 중요해요.", 0, prev && num(prev.weight), null],
+      ["골격근량", num(r.smm), "kg", "팔다리를 움직이는 근육의 무게예요. 늘수록 몸이 탄탄해지고 살이 덜 쪄요.", 1, prev && num(prev.smm), null],
+      ["체지방률", fp, "%", "체중에서 지방이 차지하는 비율이에요." + (female ? " 여성 표준은 18~28%예요." : male ? " 남성 표준은 10~20%예요." : " 표준은 여성 18~28%, 남성 10~20%예요."), -1, prev && num(prev.fat_pct),
+        female ? range(fp, 18, 28) : male ? range(fp, 10, 20) : null],
+      ["제지방률", lean(r), "%", "지방을 뺀 나머지(근육 · 뼈 · 수분)의 비율이에요. 체지방률이 내려가면 그만큼 올라가요." + (leanKg(r) != null ? " 무게로는 " + leanKg(r) + "kg이에요." : ""), 1, lean(prev), null],
+      ["체지방량", num(r.fat_mass), "kg", "몸에 있는 지방의 무게예요. 다이어트의 목표는 체중이 아니라 이 숫자를 줄이는 거예요.", -1, prev && num(prev.fat_mass), null],
+      ["BMI", bmi, "", "키에 비해 체중이 어느 정도인지 보는 숫자예요. 18.5~25가 표준이에요. 근육이 많으면 높게 나올 수 있어요.", 0, prev && num(prev.bmi), range(bmi, 18.5, 25)],
+      ["기초대사량", num(r.bmr), "kcal", "가만히 누워만 있어도 하루에 쓰는 열량이에요. 근육이 늘면 같이 올라가요.", 1, prev && num(prev.bmr), null],
+      ["인바디 점수", num(r.score), "점", "근육과 지방의 균형을 점수로 나타낸 거예요. 80점을 넘으면 균형이 좋은 편이에요.", 1, prev && num(prev.score), null]
+    ].filter(function(c){ return c[1] != null; });
+    if (!cards.length){ body.appendChild(el("div", "none", "적힌 수치가 없어요. 이 기록을 지우고 사진으로 다시 올리면 수치가 자동으로 채워져요.")); return; }
+    // 한 줄 요약
+    var sum = el("div", "ibsum"), ups = [], downs = [];
+    var core = cards.filter(function(c){ return c[0] === "골격근량" || c[0] === "체지방률"; });            // 요약은 가장 중요한 두 가지로만
+    (core.length ? core : cards).forEach(function(c){ if (!c[4] || c[5] == null) return; var d = r1(c[1] - c[5]); if (!d) return; ((d > 0) === (c[4] > 0) ? ups : downs).push(c[0] + (d > 0 ? " ▲" : " ▼") + Math.abs(d) + (c[2] === "%" ? "%p" : c[2])); });
+    if (!prev) sum.textContent = "첫 기록이에요. 다음에 재면 얼마나 달라졌는지 바로 비교해 드릴게요.";
+    else if (ups.length && !downs.length) sum.textContent = "지난번보다 좋아졌어요! " + ups.join(", ");
+    else if (ups.length) sum.textContent = "좋아진 것: " + ups.join(", ") + " · 아쉬운 것: " + downs.join(", ");
+    else if (downs.length) sum.textContent = "이번엔 조금 아쉬워요. " + downs.join(", ") + " · 다음 측정까지 같이 잡아봐요.";
+    else sum.textContent = "지난번과 거의 같아요. 꾸준히 유지하고 있어요.";
+    body.appendChild(sum);
+    var grid = el("div", "ibcards");
+    cards.forEach(function(c){
+      var d = el("div", "ibc"), top = el("div", "top"); top.appendChild(el("span", "nm", c[0]));
+      if (c[6]) top.appendChild(el("i", "st " + c[6][1], c[6][0]));
+      d.appendChild(top);
+      var v = el("div", "val"); v.appendChild(el("b", null, String(c[1]))); if (c[2]) v.appendChild(el("small", null, c[2]));
+      if (c[5] != null){
+        var df = r1(c[1] - c[5]), u = c[2] === "%" ? "%p" : c[2];
+        v.appendChild(el("em", !df || !c[4] ? "eq" : (df > 0) === (c[4] > 0) ? "up" : "dn", !df ? "지난번과 같음" : "지난번보다 " + (df > 0 ? "▲ " : "▼ ") + Math.abs(df) + u));
+      }
+      d.appendChild(v); d.appendChild(el("p", null, c[3])); grid.appendChild(d);
+    });
+    body.appendChild(grid);
   }
   // 큰 사진(수천만 화소)도 열리도록 줄여서 읽는다. 실패하면 이유를 사진 버튼 바로 아래에 보여준다.
   function shrinkPic(f, max, q){

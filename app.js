@@ -225,6 +225,11 @@
       return need().from("meals").select("eaten_on").eq("member_id", memberId).gte("eaten_on", fromYmd).lte("eaten_on", toYmd).limit(1000).then(ok);
     },
 
+    // ---------- 즐겨찾기 음식 (회원당 20개, 서버에 저장되어 기기를 바꿔도 남는다) ----------
+    listFavs: function(memberId){ return need().from("food_favs").select("key,item,created_at").eq("member_id", memberId).order("created_at").limit(40).then(ok); },
+    addFav: function(memberId, key, item){ return need().from("food_favs").insert({member_id:memberId, key:key, item:item}).then(ok); },
+    removeFav: function(memberId, key){ return need().from("food_favs").delete().eq("member_id", memberId).eq("key", key).then(ok); },
+
     // ---------- 오늘 컨디션 체크 ----------
     listCond: function(memberId, fromYmd){
       return need().from("condition_checks").select("day,cond,pain,ate,slept").eq("member_id", memberId).gte("day", fromYmd).order("day", {ascending:false}).limit(400).then(ok);
