@@ -466,8 +466,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11300930"></script>
-<script src="foods.js?v=11300930"></script>
+<script src="app.js?v=11300938"></script>
+<script src="foods.js?v=11300938"></script>
 <script>
 (function(){
   "use strict";
@@ -1150,22 +1150,55 @@
       App.signPhotos(rows.map(function(r){ return r.photo_path; }).filter(Boolean)).then(function(u){ if (member === m){ urls = u; draw(); } }, function(){});
     }, function(e){ list.textContent = ""; list.appendChild(el("div", "none", errText(e))); });
   }
+  // 큰 사진(수천만 화소)도 열리도록 줄여서 읽는다. 실패하면 이유를 사진 버튼 바로 아래에 보여준다.
+  function shrinkPic(f, max, q){
+    var viaImg = function(){
+      return new Promise(function(res, rej){
+        var url = URL.createObjectURL(f), im = new Image();
+        im.onload = function(){ res({src:im, w:im.naturalWidth, h:im.naturalHeight, done:function(){ URL.revokeObjectURL(url); }}); };
+        im.onerror = function(){ URL.revokeObjectURL(url); rej(new Error("open")); };
+        im.src = url;
+      });
+    };
+    var viaBitmap = function(){
+      return createImageBitmap(f).then(function(bm){ return {src:bm, w:bm.width, h:bm.height, done:function(){ if (bm.close) bm.close(); }}; });
+    };
+    return (window.createImageBitmap ? viaBitmap().then(null, viaImg) : viaImg()).then(function(o){
+      if (!o.w || !o.h){ o.done(); throw new Error("open"); }
+      var k = Math.min(1, max / Math.max(o.w, o.h)), c = document.createElement("canvas"); c.width = Math.round(o.w * k); c.height = Math.round(o.h * k);
+      c.getContext("2d").drawImage(o.src, 0, 0, c.width, c.height); o.done();
+      return new Promise(function(res, rej){ c.toBlob(function(b){ if (b) res(b); else rej(new Error("encode")); }, "image/jpeg", q); });
+    });
+  }
   $("ibPhoto").addEventListener("change", function(e){
     var f = e.target.files && e.target.files[0]; if (!f) return;
-    var url = URL.createObjectURL(f), im = new Image();
-    im.onload = function(){
-      var s = Math.min(1, 1800 / Math.max(im.naturalWidth, im.naturalHeight));      // 용지의 작은 글씨가 읽히도록 크게 남긴다
-      var c = document.createElement("canvas"); c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s);
-      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-      c.toBlob(function(b){
-        ibBlob = b; if (!b){ say("imsg", "사진을 처리하지 못했어요.", "var(--bad)"); return; }
-        var p = $("ibPrev"); p.src = URL.createObjectURL(b); p.classList.remove("hidden"); say("imsg", "");
-        $("ibRead").classList.remove("hidden"); say("rmsg", "");
-      }, "image/jpeg", 0.85);
-    };
-    im.onerror = function(){ URL.revokeObjectURL(url); say("imsg", "사진을 열 수 없어요. 다른 사진으로 시도해 주세요.", "var(--bad)"); };
-    im.src = url;
+    say("rmsg", "사진을 불러오는 중…"); say("imsg", "");
+    shrinkPic(f, 1800, 0.85).then(function(b){                                  // 용지의 작은 글씨가 읽히도록 크게 남긴다
+      ibBlob = b;
+      var p = $("ibPrev"); p.src = URL.createObjectURL(b); p.classList.remove("hidden");
+      $("ibRead").classList.remove("hidden"); say("rmsg", "사진을 넣었어요. 아래 「기록 저장」을 눌러야 올라갑니다.", "var(--good)");
+    }, function(err){
+      ibBlob = null; $("ibPrev").classList.add("hidden"); $("ibRead").classList.add("hidden"); e.target.value = "";
+      say("rmsg", (err && err.message === "encode" ? "사진을 처리하지 못했어요." : "사진을 열 수 없어요.") + " 휴대폰 카메라로 찍어 둔 사진을 갤러리에서 골라 다시 시도해 주세요. (" + (f.type || "형식 모름") + ", " + Math.round(f.size / 1024 / 102.4) / 10 + "MB)", "var(--bad)");
+    });
   });
+  // 안드로이드는 카메라를 여는 동안 이 화면을 닫았다가 다시 열 때가 있다. 그러면 찍은 사진이 사라지므로, 돌아왔을 때 같은 탭으로 데려와 알려준다.
+  var PAGE_ID = String(Date.now()) + Math.random().toString(36).slice(2);
+  Array.prototype.forEach.call(document.querySelectorAll('#mainView input[type="file"]'), function(inp){
+    inp.addEventListener("click", function(){ try { var on = document.querySelector("#paneTabs button.on"); sessionStorage.setItem("hh-picking", JSON.stringify({tab:on ? on.getAttribute("data-p") : "", id:inp.id, t:Date.now(), page:PAGE_ID})); } catch(_){} });
+    inp.addEventListener("change", function(){ try { sessionStorage.removeItem("hh-picking"); } catch(_){} });
+  });
+  window.addEventListener("focus", function(){ setTimeout(function(){                                   // 같은 화면이 살아서 돌아왔으면 표시를 지운다
+    try { var o = JSON.parse(sessionStorage.getItem("hh-picking") || "null"); if (o && o.page === PAGE_ID) sessionStorage.removeItem("hh-picking"); } catch(_){} }, 1500); });
+  function afterPickReload(){
+    var o = null; try { o = JSON.parse(sessionStorage.getItem("hh-picking") || "null"); sessionStorage.removeItem("hh-picking"); } catch(_){}
+    if (!o || Date.now() - o.t > 10 * 60000) return;
+    var tb = o.tab && document.querySelector('#paneTabs button[data-p="' + o.tab + '"]'); if (tb) tb.click();
+    var where = {ibPhoto:"rmsg", selfPhoto:"smsg"}[o.id];
+    var text = "카메라를 다녀오는 동안 화면이 새로 열려서 방금 사진이 들어가지 않았어요. 「사진 찍기 · 선택」에서 갤러리(앨범)의 방금 찍은 사진을 골라 주세요.";
+    if (where){ say(where, text, "var(--carb)"); var n = $(where); if (n && n.scrollIntoView) setTimeout(function(){ n.scrollIntoView({block:"center"}); }, 300); }
+    else say("msg", text, "var(--carb)");
+  }
   $("ibRead").addEventListener("click", function(){
     if (!ibBlob || ibBusy) return;
     var b = this, blob = ibBlob; b.disabled = true; say("rmsg", "사진을 읽는 중… (10초쯤 걸려요)");
@@ -1497,6 +1530,7 @@
     if (d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= $("day").max) $("day").value = d;
     renderProfile(); show("mainView"); loadCond(); loadDay(); loadGoals();
     var tb = tab && document.querySelector('#paneTabs button[data-p="' + tab + '"]'); if (tb) tb.click();
+    afterPickReload();
   }
   // ---------- 오늘 컨디션 체크 (하루 한 번, 누르는 즉시 저장) ----------
   var cond = {cond:null, pain:[], ate:null, slept:null}, condOpen = false;
