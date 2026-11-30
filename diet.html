@@ -466,8 +466,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11300941"></script>
-<script src="foods.js?v=11300941"></script>
+<script src="app.js?v=11300946"></script>
+<script src="foods.js?v=11300946"></script>
 <script>
 (function(){
   "use strict";
@@ -1180,7 +1180,8 @@
     shrinkPic(f, 1800, 0.85).then(function(b){                                  // 용지의 작은 글씨가 읽히도록 크게 남긴다
       ibBlob = b;
       var p = $("ibPrev"); p.src = URL.createObjectURL(b); p.classList.remove("hidden");
-      $("ibRead").classList.remove("hidden"); say("rmsg", "사진을 넣었어요. 아래 「기록 저장」을 눌러야 올라갑니다.", "var(--good)");
+      $("ibRead").classList.remove("hidden"); $("ibRead").textContent = "수치 다시 읽기";
+      readIb();                                                                // 사진을 넣으면 바로 수치를 읽어 칸에 채운다
     }, function(err){
       ibBlob = null; $("ibPrev").classList.add("hidden"); $("ibRead").classList.add("hidden"); e.target.value = "";
       say("rmsg", (err && err.message === "encode" ? "사진을 처리하지 못했어요." : "사진을 열 수 없어요.") + " 휴대폰 카메라로 찍어 둔 사진을 갤러리에서 골라 다시 시도해 주세요. (" + (f.type || "형식 모름") + ", " + Math.round(f.size / 1024 / 102.4) / 10 + "MB)", "var(--bad)");
@@ -1203,18 +1204,20 @@
     if (where){ say(where, text, "var(--carb)"); var n = $(where); if (n && n.scrollIntoView) setTimeout(function(){ n.scrollIntoView({block:"center"}); }, 300); }
     else say("msg", text, "var(--carb)");
   }
-  $("ibRead").addEventListener("click", function(){
-    if (!ibBlob || ibBusy) return;
-    var b = this, blob = ibBlob; b.disabled = true; say("rmsg", "사진을 읽는 중… (10초쯤 걸려요)");
+  $("ibRead").addEventListener("click", function(){ readIb(); });
+  function readIb(){
+    var b = $("ibRead");
+    if (!ibBlob || ibBusy || b.disabled) return;
+    var blob = ibBlob; b.disabled = true; say("rmsg", "사진에서 수치를 읽는 중… (10초쯤 걸려요)");
     App.readInbody(blob).then(function(v){
       if (ibBlob !== blob) return;
       var map = {weight:"ibWeight", smm:"ibSmm", fat_mass:"ibFat", fat_pct:"ibPct", bmi:"ibBmi", bmr:"ibBmr", score:"ibScore"}, n = 0;
       Object.keys(map).forEach(function(k){ if (v[k] != null){ $(map[k]).value = v[k]; n++; } });
       if (v.measured_on && v.measured_on <= today()) $("ibDate").value = v.measured_on;
-      if (n) say("rmsg", n + "개 항목을 채웠어요. 자동으로 읽은 값이라 틀릴 수 있으니, 용지와 비교해 확인한 뒤 저장해 주세요.", "var(--carb)");
-      else say("rmsg", "읽을 수 있는 수치가 없었어요. 직접 적어주세요.", "var(--carb)");
-    }, function(e){ say("rmsg", errText(e), "var(--bad)"); }).then(function(){ b.disabled = false; });
-  });
+      if (n) say("rmsg", n + "개 항목을 채웠어요. 자동으로 읽은 값이라 틀릴 수 있으니, 용지와 비교해 확인한 뒤 「기록 저장」을 눌러주세요.", "var(--carb)");
+      else say("rmsg", "읽을 수 있는 수치가 없었어요. 직접 적은 뒤 「기록 저장」을 눌러주세요.", "var(--carb)");
+    }, function(e){ if (ibBlob === blob) say("rmsg", errText(e) + " 사진은 들어갔으니 수치를 직접 적고 「기록 저장」을 눌러도 돼요.", "var(--bad)"); }).then(function(){ b.disabled = false; });
+  }
   $("ibSave").addEventListener("click", function(){
     if (ibBusy) return;
     var num = function(id, int){ var v = parseFloat($(id).value); if (!isFinite(v) || v < 0) return null; return int ? Math.round(v) : r1(v); };
