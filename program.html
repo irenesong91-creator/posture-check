@@ -55,11 +55,20 @@
   .chip i{width:10px;height:10px;border-radius:50%;background:var(--c);opacity:.45}
   .chip.on{color:#fff;border-color:var(--c);background:color-mix(in srgb,var(--c) 22%,transparent)}
   .chip.on i{opacity:1}
-  .ex-head,.ex{display:grid;grid-template-columns:minmax(0,1fr) 68px 60px 60px 36px;gap:6px;align-items:center}
-  @media (max-width:640px){ .ex-head,.ex{grid-template-columns:minmax(0,1fr) 54px 44px 44px 32px;gap:5px} }
+  .ex-head,.ex{display:grid;grid-template-columns:minmax(0,1fr) 84px 56px 56px 36px;gap:6px;align-items:center}
+  @media (max-width:640px){ .ex-head,.ex{grid-template-columns:minmax(0,1fr) 72px 40px 40px 30px;gap:5px} }
   .ex-head{font-size:11.5px;color:var(--muted);font-weight:600;padding:0 2px 4px}
   .ex-head span:not(:first-child){text-align:center}
   .ex{margin-bottom:6px}
+  .ex .wt{display:flex;min-width:0;border:1px solid var(--line);border-radius:10px;background:#0f1215;overflow:hidden}
+  .ex .wt input{border:0;background:transparent;min-width:0;flex:1;padding:10px 0 10px 4px;text-align:center;border-radius:0}
+  .ex .wt .u{flex:none;border:0;border-left:1px solid var(--line);background:transparent;color:var(--accent);font-size:11.5px;font-weight:700;padding:0 5px;min-height:0;border-radius:0}
+  .ex .wt .u.lb{color:#f5b84a}
+  .also{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:-1px 0 9px;font-size:12px;color:var(--muted)}
+  .also button{min-height:28px;padding:2px 10px;font-size:12px;border-radius:99px;background:transparent;color:var(--muted);border:1px dashed var(--line)}
+  .also .tg{border-style:solid;color:var(--text);border-color:var(--c)}
+  .also .done{border-style:solid;background:var(--accent);border-color:var(--accent);color:#10130a;font-weight:700}
+  .also.linking{color:var(--accent);font-weight:600}
   .ex input{padding:10px 8px;font-size:14.5px}
   .ex input.n{text-align:center;padding:10px 2px}
   .ex .del{background:transparent;color:var(--muted);border:1px solid var(--line);padding:0;min-height:44px;font-size:18px;line-height:1}
@@ -135,7 +144,7 @@
       <label class="f">동작 사진 · 영상</label>
       <div id="mediaGrid" class="mgrid"></div>
       <div class="btn ghost mpick" style="width:100%">+ 사진 · 영상 추가<input type="file" id="mediaInput" accept="image/*,video/*" multiple aria-label="동작 사진과 영상 추가"></div>
-      <div id="mediaMsg" style="font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.5">회원이 동작하는 모습을 올리면 회원 앱의 수업 기록과 개인운동 루틴에 함께 보여요. 영상은 20초 안쪽으로 짧게 찍어주세요 (파일당 50MB까지, 수업당 6개까지).</div>
+      <div id="mediaMsg" style="font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.5">회원이 동작하는 모습을 올리면 회원 앱의 수업 기록과 개인운동 루틴에 함께 보여요. 큰 영상은 올릴 때 자동으로 작게 줄여요 (영상 길이만큼 걸리고, 소리는 빠져요). 수업당 6개까지.</div>
 
       <div class="savebar">
         <button class="primary" id="cloudBtn">회원 폴더에 저장</button>
@@ -148,7 +157,7 @@
 </div>
 
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=11300923"></script>
+<script src="app.js?v=11300930"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <script type="module">
 import * as THREE from "three";
@@ -176,7 +185,7 @@ const partOf = k => PARTS.find(p => p.key === k);
 const muscleOf = k => k === "etc" ? ETC : MUSCLES.find(m => m.key === k);
 const colorOf = k => { const m = muscleOf(k); return m && m.part ? partOf(m.part).color : "#8b94a1"; };
 const $ = id => document.getElementById(id);
-const blank = () => ({name:"", kg:"", reps:"", sets:""});
+const blank = () => ({name:"", kg:"", reps:"", sets:"", u:"kg", also:[]});
 const state = {member:"", date:"", sel:[], ex:{}, feedback:"", active:null, id:null, memberId:null, media:[]};
 const KEY = "program-draft-v2";
 let openPart = null;
@@ -293,20 +302,34 @@ const end = () => { drag = null; stage.style.cursor = "grab"; };
 stage.addEventListener("pointerup", e => {
   const d = downAt; downAt = null; end();
   if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8 && performance.now() - d.t < 600){
-    const k = pick(e); if (k) openMuscle(k);
+    const k = pick(e); if (k){ if (link) toggleAlso(k); else openMuscle(k); }
   }
 });
 stage.addEventListener("pointercancel", () => { downAt = null; end(); });
 document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => { targetY = parseFloat(b.dataset.view); rotX = 0; }));
 
+// 복합 관절 운동: 한 운동에 함께 쓴 근육을 붙인다. link = 지금 근육을 붙이고 있는 운동 줄
+let link = null;
+function alsoKeys(){
+  const out = [];
+  state.sel.forEach(k => (state.ex[k] || []).forEach(r => (r.also || []).forEach(a => { if (!out.includes(a)) out.push(a); })));
+  return out;
+}
+function toggleAlso(k){
+  if (!link || !muscleOf(k)) return;
+  const r = link.row; r.also = Array.isArray(r.also) ? r.also : [];
+  if (k === link.key) return;
+  const i = r.also.indexOf(k); if (i >= 0) r.also.splice(i, 1); else r.also.push(k);
+  render(); save();
+}
 function paint(){
   MUSCLES.forEach(m => {
-    const on = state.sel.includes(m.key), mat = muscleMat[m.key], c = partOf(m.part).color;
+    const on = state.sel.includes(m.key) || alsoKeys().includes(m.key), mat = muscleMat[m.key], c = partOf(m.part).color;
     mat.color.set(on ? c : IDLE); mat.emissive.set(on ? c : 0x000000);
     mat.emissiveIntensity = on ? (state.active === m.key ? .5 : .22) : 0;
   });
   PARTS.forEach(p => {
-    const on = MUSCLES.some(m => m.part === p.key && state.sel.includes(m.key)), mat = partMat[p.key];
+    const ak = alsoKeys(), on = MUSCLES.some(m => m.part === p.key && (state.sel.includes(m.key) || ak.includes(m.key))), mat = partMat[p.key];
     mat.color.set(on ? p.color : IDLE); mat.emissive.set(on ? p.color : 0x000000); mat.emissiveIntensity = on ? .28 : 0;
   });
 }
@@ -337,6 +360,7 @@ function openMuscle(key, focus){
   }
 }
 function closeMuscle(key){
+  if (link && link.key === key) link = null;
   state.sel = state.sel.filter(k => k !== key);        // 적어 둔 내용은 남겨 두어 다시 고르면 돌아온다
   if (state.active === key) state.active = state.sel[state.sel.length - 1] || null;
   render(); save();
@@ -356,11 +380,11 @@ function renderChips(){
   if (!openPart) return;
   const p = partOf(openPart);
   MUSCLES.filter(m => m.part === openPart).forEach(m => {
-    const on = state.sel.includes(m.key);
+    const on = link ? (link.row.also || []).includes(m.key) || m.key === link.key : state.sel.includes(m.key);
     const b = document.createElement("button"); b.type = "button";
     b.className = "chip" + (on ? " on" : ""); b.style.setProperty("--c", p.color); b.setAttribute("aria-pressed", on);
     b.textContent = m.name;
-    b.addEventListener("click", () => { on ? closeMuscle(m.key) : openMuscle(m.key); });
+    b.addEventListener("click", () => { if (link) toggleAlso(m.key); else on ? closeMuscle(m.key) : openMuscle(m.key); });
     sub.appendChild(b);
   });
 }
@@ -388,7 +412,7 @@ function renderSecs(){
     x.addEventListener("click", () => closeMuscle(key));
     h.appendChild(add); h.appendChild(x); sec.appendChild(h);
     const head = document.createElement("div"); head.className = "ex-head";
-    ["이름", "무게(kg)", "횟수", "세트", ""].forEach(t => { const s = document.createElement("span"); s.textContent = t; head.appendChild(s); });
+    ["이름", "무게", "횟수", "세트", ""].forEach(t => { const s = document.createElement("span"); s.textContent = t; head.appendChild(s); });
     sec.appendChild(head);
     rows.forEach((r, idx) => {
       const row = document.createElement("div"); row.className = "ex";
@@ -399,11 +423,36 @@ function renderSecs(){
         i.addEventListener("input", () => { r[f[0]] = i.value; save(); });
         i.addEventListener("focus", () => { if (state.active !== key){ state.active = key; paint();
           document.querySelectorAll(".sec").forEach(s => s.classList.toggle("active", s.dataset.k === key)); } });
-        row.appendChild(i);
+        if (f[0] !== "kg"){ row.appendChild(i); return; }
+        // 무게 칸: 숫자 옆의 단위를 누르면 kg ↔ lb
+        const w = document.createElement("div"); w.className = "wt"; w.appendChild(i);
+        const u = document.createElement("button"); u.type = "button";
+        const showU = () => { const lb = r.u === "lb"; u.textContent = lb ? "lb" : "kg"; u.className = "u" + (lb ? " lb" : ""); u.setAttribute("aria-label", "무게 단위 " + (lb ? "파운드" : "킬로그램") + ", 누르면 바꿈"); };
+        u.addEventListener("click", () => { r.u = r.u === "lb" ? "kg" : "lb"; showU(); save(); });
+        showU(); w.appendChild(u); row.appendChild(w);
       });
       const d = document.createElement("button"); d.type = "button"; d.className = "del"; d.textContent = "×"; d.setAttribute("aria-label", "이 운동 삭제");
-      d.addEventListener("click", () => { rows.splice(idx, 1); if (!rows.length) rows.push(blank()); render(); save(); });
+      d.addEventListener("click", () => { if (link && link.row === r) link = null; rows.splice(idx, 1); if (!rows.length) rows.push(blank()); render(); save(); });
       row.appendChild(d); sec.appendChild(row);
+      // 함께 쓴 근육 (복합 관절 운동)
+      const al = document.createElement("div"), mine = link && link.row === r; al.className = "also" + (mine ? " linking" : "");
+      (r.also || []).filter(a => muscleOf(a)).forEach(a => {
+        const t = document.createElement("button"); t.type = "button"; t.className = "tg"; t.style.setProperty("--c", colorOf(a));
+        t.textContent = "+ " + muscleOf(a).name + " ×"; t.setAttribute("aria-label", muscleOf(a).name + " 빼기");
+        t.addEventListener("click", () => { r.also = r.also.filter(z => z !== a); render(); save(); });
+        al.appendChild(t);
+      });
+      if (mine){
+        al.appendChild(document.createTextNode("모델에서 함께 쓴 근육을 눌러주세요"));
+        const ok = document.createElement("button"); ok.type = "button"; ok.className = "done"; ok.textContent = "완료";
+        ok.addEventListener("click", () => { link = null; render(); }); al.appendChild(ok);
+      } else {
+        const ab = document.createElement("button"); ab.type = "button"; ab.textContent = "+ 함께 쓴 근육";
+        ab.setAttribute("aria-label", "이 운동에 함께 쓴 근육 추가");
+        ab.addEventListener("click", () => { link = {key, row:r}; state.active = key; render(); $("stage").scrollIntoView({behavior:"smooth", block:"center"}); });
+        al.appendChild(ab);
+      }
+      sec.appendChild(al);
     });
     box.appendChild(sec);
   });
@@ -426,7 +475,7 @@ const note = (t, c) => { const m = $("msg"); m.textContent = t; m.style.color = 
 function syncInputs(){ $("member").value = state.member || ""; $("date").value = state.date || ""; $("feedback").value = state.feedback || ""; memberSel.value = state.memberId || ""; }
 function resetProgram(keepMember){
   dropMedia(!state.id);                 // 저장하지 않은 초안의 파일은 지우고, 저장된 기록의 파일은 그대로 둔다
-  state.sel = []; state.ex = {}; state.feedback = ""; state.active = null; state.id = null; state.date = today();
+  link = null; state.sel = []; state.ex = {}; state.feedback = ""; state.active = null; state.id = null; state.date = today();
   if (!keepMember){ state.memberId = null; state.member = ""; }
   openPart = null; syncInputs(); render(); save();
 }
@@ -475,6 +524,44 @@ function shrinkImage(file){
     im.src = url;
   });
 }
+// 영상을 720p · 약 2.5Mbps로 다시 녹화해 줄인다. 영상 길이만큼 시간이 걸리고 소리는 빠진다.
+const SHRINK_OVER = 8 * 1024 * 1024, SHRINK_MAX_SEC = 180;
+function shrinkVideo(file, onPct){
+  return new Promise((resolve, reject) => {
+    if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return reject(new Error("unsupported"));
+    const mime = ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find(t => MediaRecorder.isTypeSupported(t));
+    if (!mime) return reject(new Error("unsupported"));
+    const v = document.createElement("video"), url = URL.createObjectURL(file);
+    v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
+    let rec = null, raf = 0, timer = 0, finished = false, failed = false;
+    const stop = err => {
+      if (finished) return; finished = true; cancelAnimationFrame(raf); clearTimeout(timer);
+      try{ v.pause(); }catch(_){}
+      if (err){ failed = true; try{ if (rec && rec.state !== "inactive") rec.stop(); }catch(_){} URL.revokeObjectURL(url); reject(err); }
+      else { try{ rec.stop(); }catch(e){ URL.revokeObjectURL(url); reject(e); } }
+    };
+    v.onerror = () => stop(new Error("decode"));
+    v.onloadedmetadata = () => {
+      const dur = v.duration, vw = v.videoWidth, vh = v.videoHeight;
+      if (!vw || !vh || !isFinite(dur) || dur > SHRINK_MAX_SEC) return stop(new Error("too long"));
+      const k = Math.min(1, 720 / Math.min(vw, vh)), W = Math.round(vw * k / 2) * 2, H = Math.round(vh * k / 2) * 2;
+      const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
+      const chunks = [];
+      try{ rec = new MediaRecorder(c.captureStream(30), {mimeType:mime, videoBitsPerSecond:2500000}); }catch(e){ return stop(e); }
+      rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+      rec.onerror = () => stop(new Error("record"));
+      rec.onstop = () => { if (failed) return; URL.revokeObjectURL(url); if (chunks.length) resolve(new Blob(chunks, {type: mime.split(";")[0]})); else reject(new Error("empty")); };
+      const draw = () => {
+        if (finished) return;
+        g.drawImage(v, 0, 0, W, H); if (onPct) onPct(Math.min(99, Math.round(v.currentTime / dur * 100)));
+        raf = requestAnimationFrame(draw);
+      };
+      v.onended = () => { g.drawImage(v, 0, 0, W, H); stop(); };
+      timer = setTimeout(() => stop(new Error("timeout")), (dur * 3 + 20) * 1000);     // 화면이 꺼져 멈춘 경우
+      v.play().then(() => { rec.start(1000); draw(); }, e => stop(e));
+    };
+  });
+}
 let mediaBusy = false;
 $("mediaInput").addEventListener("change", async e => {
   const files = Array.from(e.target.files || []); e.target.value = "";
@@ -490,10 +577,20 @@ $("mediaInput").addEventListener("change", async e => {
     try{
       const id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2));
       if (isVideo){
-        if (f.size > VIDEO_MAX){ problems.push("「" + f.name + "」은 " + Math.round(f.size / 1048576) + "MB라 올릴 수 없어요. 50MB 이하(20초 안쪽)로 다시 찍어주세요."); continue; }
-        const type = /quicktime|\.mov$/i.test(f.type + f.name) ? "video/quicktime" : /webm/i.test(f.type + f.name) ? "video/webm" : "video/mp4";
+        // 큰 영상은 올리기 전에 휴대폰에서 작게 줄인다 (저장 공간·전송 시간 절약, 50MB 넘는 영상도 올릴 수 있게)
+        let body = f, small = false;
+        if (f.size > SHRINK_OVER){
+          const label = "영상 줄이는 중… (" + (done + 1) + "/" + files.length + ") ";
+          try{ body = await shrinkVideo(f, pct => mediaNote(label + pct + "% · 화면을 켜 둔 채로 기다려 주세요.")); small = true; }
+          catch(_){ body = f; }
+          if (body.size >= f.size){ body = f; small = false; }
+        }
+        if (body.size > VIDEO_MAX){ problems.push("「" + f.name + "」은 " + Math.round(f.size / 1048576) + "MB인데 이 휴대폰에서 줄이지 못해 올릴 수 없어요. 더 짧게 찍거나 카메라 화질을 FHD로 낮춰 주세요."); continue; }
+        mediaNote("영상 올리는 중… (" + (done + 1) + "/" + files.length + ") 화면을 닫지 마세요.");
+        const src = small ? body.type : f.type + f.name;
+        const type = /quicktime|\.mov$/i.test(src) ? "video/quicktime" : /webm/i.test(src) ? "video/webm" : "video/mp4";
         const path = state.memberId + "/l-" + id + "." + (type === "video/quicktime" ? "mov" : type === "video/webm" ? "webm" : "mp4");
-        await App.uploadMedia(path, f, type); state.media.push({p:path, t:"video"});
+        await App.uploadMedia(path, body, type); state.media.push({p:path, t:"video"});
       } else {
         const path = state.memberId + "/l-" + id + ".jpg";
         await App.uploadMedia(path, await shrinkImage(f), "image/jpeg"); state.media.push({p:path, t:"image"});
@@ -629,10 +726,12 @@ function buildSheet(){
     y += GH;
     g.rows.forEach(r => {
       x.fillStyle = "#11151a"; x.font = "600 28px " + F;
-      let nm = r.name.trim(); while (x.measureText(nm).width > cols[1] - cols[0] - 40 && nm.length > 1) nm = nm.slice(0, -1);
-      x.fillText(nm === r.name.trim() ? nm : nm + "…", cols[0], y + 41);
+      const co = (r.also || []).filter(a => muscleOf(a)).map(a => muscleOf(a).name);
+      let nm = r.name.trim() + (co.length ? " (+" + co.join("·") + ")" : ""); const full = nm; while (x.measureText(nm).width > cols[1] - cols[0] - 40 && nm.length > 1) nm = nm.slice(0, -1);
+      x.fillText(nm === full ? nm : nm + "…", cols[0], y + 41);
       x.font = "500 28px " + F; x.textAlign = "center";
-      [r.kg, r.reps, r.sets].forEach((v, k) => x.fillText((v || "").trim() || "-", cols[k+1] + 40, y + 41)); x.textAlign = "start";
+      const wv = (r.kg || "").trim(), wt = wv && /^[\d.,]+$/.test(wv) ? wv + (r.u === "lb" ? "lb" : "kg") : wv;
+      [wt, r.reps, r.sets].forEach((v, k) => x.fillText((v || "").trim() || "-", cols[k+1] + 40, y + 41)); x.textAlign = "start";
       x.fillStyle = "#e3e6ea"; x.fillRect(RX, y + ROW - 1, RW, 1);
       y += ROW;
     });

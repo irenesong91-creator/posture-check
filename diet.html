@@ -199,6 +199,7 @@
   .exr{display:grid;grid-template-columns:minmax(0,1fr) 62px 48px 48px;gap:6px;font-size:14px;padding:5px 0;font-variant-numeric:tabular-nums}
   .exr span:not(:first-child){text-align:center;color:var(--muted)}
   .exr.h{font-size:11.5px;color:var(--muted);font-weight:600;padding-top:0}
+  small.co{display:block;font-size:11.5px;color:var(--muted);font-weight:500;margin-top:1px}
   .fbbox{background:#0f1215;border-radius:10px;padding:12px;font-size:14px;line-height:1.6;white-space:pre-wrap;margin-top:4px}
   .fbbox small{display:block;color:var(--muted);font-size:12px;font-weight:600;margin-bottom:4px}
   #photoPrev{width:100%;max-height:240px;object-fit:cover;border-radius:10px;margin-top:8px}
@@ -465,8 +466,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11300923"></script>
-<script src="foods.js?v=11300923"></script>
+<script src="app.js?v=11300930"></script>
+<script src="foods.js?v=11300930"></script>
 <script>
 (function(){
   "use strict";
@@ -916,12 +917,13 @@
       var h3 = el("h3", null, MUS[k][0]); if (MUS[k][1]) h3.appendChild(el("small", null, MUS[k][1])); sec.appendChild(h3);
       list.forEach(function(x, i){
         var key = k + ":" + i, parts = [];
-        if (String(x.kg || "").trim()) parts.push(String(x.kg).trim() + (/^[\d.]+$/.test(String(x.kg).trim()) ? "kg" : ""));
+        if (String(x.kg || "").trim()) parts.push(wtText(x));
         if (String(x.reps || "").trim()) parts.push(String(x.reps).trim() + (/^[\d.]+$/.test(String(x.reps).trim()) ? "회" : ""));
         if (String(x.sets || "").trim()) parts.push(String(x.sets).trim() + (/^[\d.]+$/.test(String(x.sets).trim()) ? "세트" : ""));
         var item = {key:key, text:x.name.trim() + (parts.length ? " " + parts.join(" × ") : "")}; all.push(item);
         var lab = el("label", "rstep"), cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !!done[key];
         var tx = el("span"); tx.appendChild(el("b", null, x.name.trim())); tx.appendChild(el("small", null, parts.join(" × ") || "횟수 자유"));
+        if (alsoText(x)) tx.appendChild(el("small", "co", alsoText(x)));
         cb.addEventListener("change", function(){ if (cb.checked) done[key] = 1; else delete done[key]; try{ localStorage.setItem(rtKey(r.id), JSON.stringify(done)); }catch(e){} lab.classList.toggle("done", cb.checked); count(); });
         lab.classList.toggle("done", cb.checked); lab.appendChild(cb); lab.appendChild(tx); sec.appendChild(lab);
       });
@@ -939,6 +941,9 @@
     });
     box.appendChild(use);
   }
+  // 무게: 숫자면 단위를 붙인다 (기록할 때 kg / lb 를 고른다). 함께 쓴 근육: 복합 관절 운동
+  function wtText(x){ var v = String(x.kg == null ? "" : x.kg).trim(); return v && /^[\d.,]+$/.test(v) ? v + (x.u === "lb" ? "lb" : "kg") : v; }
+  function alsoText(x){ var n = (x.also || []).filter(function(k){ return MUS[k]; }).map(function(k){ return MUS[k][0]; }); return n.length ? "+ " + n.join(" · ") : ""; }
   function loadClasses(){
     var box = $("classPane"); box.textContent = ""; box.appendChild(el("div", "card muted", "불러오는 중…"));
     Promise.all([App.listPrograms(member.id), condDays()]).then(function(res){
@@ -956,7 +961,8 @@
         if (mode === "trainer"){ var ed = el("a", "btn ghost sm", "수정"); ed.href = "program.html?id=" + encodeURIComponent(r.id); ed.style.marginLeft = "auto"; head.appendChild(ed); }
         card.appendChild(head);
         var cl = condLine(cby[r.workout_date]); if (cl) card.appendChild(cl);
-        var parts = []; sel.forEach(function(k){ var n = MUS[k][1]; if (n && parts.indexOf(n) < 0) parts.push(n); });
+        var parts = [], addPart = function(k){ var n = MUS[k] && MUS[k][1]; if (n && parts.indexOf(n) < 0) parts.push(n); };
+        sel.forEach(function(k){ addPart(k); ((d.ex || {})[k] || []).forEach(function(x){ if ((x.name || "").trim()) (x.also || []).forEach(addPart); }); });
         if (parts.length){ var tags = el("div", "tags"); parts.forEach(function(n){ var t = el("span", null, n); t.style.setProperty("--c", PCOL[n]); tags.appendChild(t); }); card.appendChild(tags); }
         var any = false;
         sel.forEach(function(k){
@@ -968,7 +974,8 @@
             var hr = el("div", "exr h"); ["운동", "무게", "횟수", "세트"].forEach(function(t){ hr.appendChild(el("span", null, t)); }); m.appendChild(hr);
             list.forEach(function(x){
               var row = el("div", "exr");
-              [x.name, x.kg, x.reps, x.sets].forEach(function(v){ row.appendChild(el("span", null, String(v == null ? "" : v).trim() || "-")); });
+              [x.name, wtText(x), x.reps, x.sets].forEach(function(v){ row.appendChild(el("span", null, String(v == null ? "" : v).trim() || "-")); });
+              if (alsoText(x)) row.firstChild.appendChild(el("small", "co", alsoText(x)));
               m.appendChild(row);
             });
           } else m.appendChild(el("div", "none", "기록된 운동 없음"));
@@ -1228,6 +1235,7 @@
       Object.keys(ex).forEach(function(k){ (ex[k] || []).forEach(function(x){
         var name = String((x && x.name) || "").trim(), kg = parseFloat(String((x && x.kg) || "").replace(",", "."));
         if (!name || !isFinite(kg) || kg <= 0) return;
+        if (x.u === "lb") kg = Math.round(kg * 0.45359237 * 10) / 10;          // 그래프는 kg으로 맞춘다
         var key = name.toLowerCase().replace(/\s+/g, ""), o = map[key] || (map[key] = {name:name, by:{}});
         o.by[r.workout_date] = Math.max(o.by[r.workout_date] || 0, kg);
       }); });
