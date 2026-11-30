@@ -237,6 +237,9 @@
   .exr span:not(:first-child){text-align:center;color:var(--muted)}
   .exr.h{font-size:11.5px;color:var(--muted);font-weight:600;padding-top:0}
   small.co{display:block;font-size:11.5px;color:var(--muted);font-weight:500;margin-top:1px}
+  small.co.tip{color:var(--accent)}
+  .exnote{font-size:12.5px;line-height:1.5;color:var(--accent);background:rgba(200,242,81,.08);border-radius:8px;padding:6px 9px;margin:2px 0 6px}
+  .exnote:before{content:"💬 "}
   .fbbox{background:#0f1215;border-radius:10px;padding:12px;font-size:14px;line-height:1.6;white-space:pre-wrap;margin-top:4px}
   .fbbox small{display:block;color:var(--muted);font-size:12px;font-weight:600;margin-bottom:4px}
   #photoPrev{width:100%;max-height:240px;object-fit:cover;border-radius:10px;margin-top:8px}
@@ -483,7 +486,7 @@
       <div id="fbRead" class="muted" style="margin-top:10px;font-size:14px;color:var(--text);white-space:pre-wrap"></div>
       <div id="fbEdit" class="hidden">
         <textarea id="fbText" maxlength="2000" style="margin-top:10px" placeholder="오늘 식단에서 좋았던 점, 바꿔볼 점"></textarea>
-        <button class="primary" id="fbSave" style="width:100%;margin-top:8px">피드백 저장</button>
+        <div style="display:flex;gap:8px;margin-top:8px"><button class="primary" id="fbSave" style="flex:1">피드백 저장</button><button class="ghost" id="fbSkip" type="button" style="flex:none">건너뛰기</button></div>
       </div>
       <div id="fmsg"></div>
     </div>
@@ -506,8 +509,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12010657"></script>
-<script src="foods.js?v=12010657"></script>
+<script src="app.js?v=12010757"></script>
+<script src="foods.js?v=12010757"></script>
 <script>
 (function(){
   "use strict";
@@ -627,9 +630,10 @@
       if (seq !== loadSeq) return;
       meals = r[0] || [];
       var fb = r[1];
-      if (mode === "trainer"){ $("fbText").value = fb ? fb.body : ""; }
-      else { $("fbRead").textContent = fb ? fb.body : "아직 피드백이 없어요."; $("fbRead").style.color = fb ? "" : "var(--muted)"; }
-      say("fmsg", "");
+      var has = !!(fb && fb.body && !fb.skipped);
+      if (mode === "trainer"){ $("fbText").value = has ? fb.body : ""; say("fmsg", fb && fb.skipped ? "이 날은 피드백을 건너뛰었어요. 글을 적어 저장하면 피드백으로 바뀝니다." : ""); }
+      else { $("fbRead").textContent = has ? fb.body : "아직 피드백이 없어요."; $("fbRead").style.color = has ? "" : "var(--muted)"; }
+      if (!(mode === "trainer" && fb && fb.skipped)) say("fmsg", "");
       renderSummary(); renderMeals({});
       var paths = meals.map(function(m){ return m.photo_path; }).filter(Boolean);
       return App.signPhotos(paths).then(function(urls){ if (seq === loadSeq) renderMeals(urls); }, function(){});
@@ -1033,6 +1037,7 @@
         var lab = el("label", "rstep"), cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !!done[key];
         var tx = el("span"); tx.appendChild(el("b", null, x.name.trim())); tx.appendChild(el("small", null, parts.join(" × ") || "횟수 자유"));
         if (alsoText(x)) tx.appendChild(el("small", "co", alsoText(x)));
+        if (noteOf(x)) tx.appendChild(el("small", "co tip", "💬 " + noteOf(x)));
         cb.addEventListener("change", function(){ if (cb.checked) done[key] = 1; else delete done[key]; try{ localStorage.setItem(rtKey(r.id), JSON.stringify(done)); }catch(e){} lab.classList.toggle("done", cb.checked); count(); });
         lab.classList.toggle("done", cb.checked); lab.appendChild(cb); lab.appendChild(tx); sec.appendChild(lab);
       });
@@ -1052,7 +1057,9 @@
   }
   // 무게: 숫자면 단위를 붙인다 (기록할 때 kg / lb 를 고른다). 함께 쓴 근육: 복합 관절 운동
   function wtText(x){ var v = String(x.kg == null ? "" : x.kg).trim(); return v && /^[\d.,]+$/.test(v) ? v + (x.u === "lb" ? "lb" : "kg") : v; }
-  function alsoText(x){ var n = (x.also || []).filter(function(k){ return MUS[k]; }).map(function(k){ return MUS[k][0]; }); return n.length ? "+ " + n.join(" · ") : ""; }
+  function alsoText(x){ var n = (x.also || []).filter(function(k){ return MUS[k]; }).map(function(k){ return MUS[k][0]; }), e = EQ[x.eq] || ""; return [e, n.length ? "+ " + n.join(" · ") : ""].filter(Boolean).join(" · "); }
+  var EQ = {plate:"플레이트", db:"덤벨"};                              // 무게를 무엇으로 들었는지
+  function noteOf(x){ return String(x.note || "").trim(); }
   function loadClasses(){
     var box = $("classPane"); box.textContent = ""; box.appendChild(el("div", "card muted", "불러오는 중…"));
     Promise.all([App.listPrograms(member.id), condDays()]).then(function(res){
@@ -1086,6 +1093,7 @@
               [x.name, wtText(x), x.reps, x.sets].forEach(function(v){ row.appendChild(el("span", null, String(v == null ? "" : v).trim() || "-")); });
               if (alsoText(x)) row.firstChild.appendChild(el("small", "co", alsoText(x)));
               m.appendChild(row);
+              if (noteOf(x)) m.appendChild(el("div", "exnote", noteOf(x)));
             });
           } else m.appendChild(el("div", "none", "기록된 운동 없음"));
           card.appendChild(m);
@@ -1667,6 +1675,12 @@
     (body ? App.saveFeedback(member.id, day, body) : App.deleteFeedback(member.id, day))
       .then(function(){ if (body) App.notify(member.id, "feedback", day); say("fmsg", body ? "피드백을 저장했어요." : "피드백을 지웠어요.", "var(--good)"); },
             function(e){ say("fmsg", "저장하지 못했어요. " + errText(e), "var(--bad)"); });
+  });
+
+  $("fbSkip").addEventListener("click", function(){
+    var day = $("day").value || today(), b = this; b.disabled = true; say("fmsg", "저장하는 중…");
+    App.skipFeedback(member.id, day).then(function(){ $("fbText").value = ""; say("fmsg", "이 날 피드백을 건너뛰었어요. 회원 폴더의 피드백 표시가 사라집니다.", "var(--good)"); },
+      function(e){ say("fmsg", "저장하지 못했어요. " + errText(e), "var(--bad)"); }).then(function(){ b.disabled = false; });
   });
 
   // ---------- 로그인과 시작 ----------

@@ -76,6 +76,11 @@
   .also button{min-height:28px;padding:2px 10px;font-size:12px;border-radius:99px;background:transparent;color:var(--muted);border:1px dashed var(--line)}
   .also .tg{border-style:solid;color:var(--text);border-color:var(--c)}
   .also .cp{border-style:solid;color:var(--accent);border-color:rgba(200,242,81,.45)}
+  .eqsel{display:inline-flex;border:1px solid var(--line);border-radius:99px;overflow:hidden;flex:none}
+  .also .eqsel button{border:0;border-radius:0;min-height:28px;padding:2px 11px;color:var(--muted)}
+  .also .eqsel button.on{background:#f5b84a;color:#1a1300;font-weight:700}
+  input.exnote{width:100%;margin:0 0 12px;font-size:13px;padding:9px 11px;border:1px dashed var(--line);border-radius:10px;background:transparent;color:var(--text)}
+  input.exnote:not(:placeholder-shown){border-style:solid;border-color:rgba(200,242,81,.45);color:var(--accent)}
   .also .done{border-style:solid;background:var(--accent);border-color:var(--accent);color:#10130a;font-weight:700}
   .also.linking{color:var(--accent);font-weight:600}
   .ex input{padding:10px 8px;font-size:14.5px}
@@ -166,7 +171,7 @@
 </div>
 
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=12010657"></script>
+<script src="app.js?v=12010757"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <script type="module">
 import * as THREE from "three";
@@ -194,7 +199,8 @@ const partOf = k => PARTS.find(p => p.key === k);
 const muscleOf = k => k === "etc" ? ETC : MUSCLES.find(m => m.key === k);
 const colorOf = k => { const m = muscleOf(k); return m && m.part ? partOf(m.part).color : "#8b94a1"; };
 const $ = id => document.getElementById(id);
-const blank = () => ({name:"", kg:"", reps:"", sets:"", u:"kg", also:[]});
+const blank = () => ({name:"", kg:"", reps:"", sets:"", u:"kg", eq:"plate", note:"", also:[]});
+const EQ = {plate:"플레이트", db:"덤벨"};
 const state = {member:"", date:"", sel:[], ex:{}, feedback:"", active:null, id:null, memberId:null, media:[]};
 const KEY = "program-draft-v2";
 let openPart = null;
@@ -445,6 +451,15 @@ function renderSecs(){
       row.appendChild(d); sec.appendChild(row);
       // 함께 쓴 근육 (복합 관절 운동)
       const al = document.createElement("div"), mine = link && link.row === r; al.className = "also" + (mine ? " linking" : "");
+      // 무게를 무엇으로 들었는지: 플레이트 ↔ 덤벨
+      const eq = document.createElement("div"); eq.className = "eqsel"; eq.setAttribute("role", "group"); eq.setAttribute("aria-label", "무게 종류");
+      Object.keys(EQ).forEach(k => {
+        const b = document.createElement("button"); b.type = "button"; b.textContent = EQ[k];
+        const on = (r.eq || "plate") === k; if (on) b.className = "on"; b.setAttribute("aria-pressed", on ? "true" : "false");
+        b.addEventListener("click", () => { r.eq = k; Array.from(eq.children).forEach(c => { const o = c === b; c.className = o ? "on" : ""; c.setAttribute("aria-pressed", o ? "true" : "false"); }); save(); });
+        eq.appendChild(b);
+      });
+      if (!mine) al.appendChild(eq);
       (r.also || []).filter(a => muscleOf(a)).forEach(a => {
         const t = document.createElement("button"); t.type = "button"; t.className = "tg"; t.style.setProperty("--c", colorOf(a));
         t.textContent = "+ " + muscleOf(a).name + " ×"; t.setAttribute("aria-label", muscleOf(a).name + " 빼기");
@@ -464,7 +479,7 @@ function renderSecs(){
         const cp = document.createElement("button"); cp.type = "button"; cp.className = "cp"; cp.textContent = "+ 무게만 바꿔 한 줄 더";
         cp.setAttribute("aria-label", (r.name || "이 운동") + " 무게만 바꿔 한 줄 더");
         cp.addEventListener("click", () => {
-          rows.splice(idx + 1, 0, {name:r.name, kg:"", reps:r.reps, sets:r.sets, u:r.u === "lb" ? "lb" : "kg", also:(r.also || []).slice()});
+          rows.splice(idx + 1, 0, {name:r.name, kg:"", reps:r.reps, sets:r.sets, u:r.u === "lb" ? "lb" : "kg", eq:r.eq || "plate", note:"", also:(r.also || []).slice()});
           state.active = key; render(); save();
           const made = document.querySelectorAll('.sec[data-k="' + key + '"] .ex')[idx + 1], w = made && made.querySelector(".wt input");
           if (w){ w.focus(); made.scrollIntoView({behavior:"smooth", block:"center"}); }
@@ -472,6 +487,11 @@ function renderSecs(){
         al.appendChild(cp);
       }
       sec.appendChild(al);
+      // 종목별 한마디 피드백
+      const nt = document.createElement("input"); nt.type = "text"; nt.className = "exnote"; nt.maxLength = 120; nt.value = r.note || "";
+      nt.placeholder = "이 종목 피드백 (예: 팔꿈치 고정, 다음엔 5kg 올리기)"; nt.setAttribute("aria-label", (r.name || m.name + " 운동") + " 피드백");
+      nt.addEventListener("input", () => { r.note = nt.value; save(); });
+      sec.appendChild(nt);
     });
     box.appendChild(sec);
   });
@@ -634,7 +654,7 @@ $("cloudBtn").addEventListener("click", async () => {
   const b = $("cloudBtn");
   if (!App || !App.ready || !(await App.session())){ note("회원 폴더에 저장하려면 「회원」 탭에서 먼저 로그인해 주세요.", "#f5b84a"); return; }
   if (!state.memberId){ memberSel.focus(); note("저장할 회원을 먼저 골라주세요.", "#f5b84a"); return; }
-  const ex = {}; state.sel.forEach(k => { ex[k] = (state.ex[k] || []).filter(r => (r.name || "").trim()); });
+  const ex = {}; state.sel.forEach(k => { ex[k] = (state.ex[k] || []).filter(r => (r.name || "").trim()).map(r => Object.assign({}, r, {eq:r.eq === "db" ? "db" : "plate"})); });
   b.disabled = true; note("저장하는 중…");
   try{
     const r = await App.saveProgram(state.id, state.memberId, state.date || today(), {sel: state.sel, ex, feedback: state.feedback, media: state.media || []});
@@ -746,8 +766,8 @@ function buildSheet(){
     y += GH;
     g.rows.forEach(r => {
       x.fillStyle = "#11151a"; x.font = "600 28px " + F;
-      const co = (r.also || []).filter(a => muscleOf(a)).map(a => muscleOf(a).name);
-      let nm = r.name.trim() + (co.length ? " (+" + co.join("·") + ")" : ""); const full = nm; while (x.measureText(nm).width > cols[1] - cols[0] - 40 && nm.length > 1) nm = nm.slice(0, -1);
+      const co = (r.also || []).filter(a => muscleOf(a)).map(a => "+" + muscleOf(a).name); if (r.eq === "db") co.unshift("덤벨");
+      let nm = r.name.trim() + (co.length ? " (" + co.join("·") + ")" : ""); const full = nm; while (x.measureText(nm).width > cols[1] - cols[0] - 40 && nm.length > 1) nm = nm.slice(0, -1);
       x.fillText(nm === full ? nm : nm + "…", cols[0], y + 41);
       x.font = "500 28px " + F; x.textAlign = "center";
       const wv = (r.kg || "").trim(), wt = wv && /^[\d.,]+$/.test(wv) ? wv + (r.u === "lb" ? "lb" : "kg") : wv;

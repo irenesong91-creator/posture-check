@@ -370,11 +370,15 @@
       }, live);
     },
     getFeedback: function(memberId, day){
-      return need().from("diet_feedback").select("body,updated_at").eq("member_id", memberId).eq("day", day).limit(1).then(ok)
+      return need().from("diet_feedback").select("body,skipped,updated_at").eq("member_id", memberId).eq("day", day).limit(1).then(ok)
         .then(function(r){ return r[0] || null; });
     },
     saveFeedback: function(memberId, day, body){
-      return need().from("diet_feedback").upsert({member_id:memberId, day:day, body:body, updated_at:new Date().toISOString()}, {onConflict:"member_id,day"}).then(ok);
+      return need().from("diet_feedback").upsert({member_id:memberId, day:day, body:body, skipped:false, updated_at:new Date().toISOString()}, {onConflict:"member_id,day"}).then(ok);
+    },
+    // 피드백 건너뛰기: 글 없이 "확인함"만 남겨서, 회원 폴더 목록의 피드백 대기 표시가 사라지게 한다
+    skipFeedback: function(memberId, day){
+      return need().from("diet_feedback").upsert({member_id:memberId, day:day, body:"", skipped:true, updated_at:new Date().toISOString()}, {onConflict:"member_id,day"}).then(ok);
     },
     deleteFeedback: function(memberId, day){ return need().from("diet_feedback").delete().eq("member_id", memberId).eq("day", day).then(ok); },
 
