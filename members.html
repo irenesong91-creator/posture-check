@@ -67,6 +67,10 @@
   .folder .chips{margin-left:auto;display:flex;flex-direction:column;gap:4px;align-items:flex-end;flex:none}
   .chip{font-style:normal;font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap}
   .chip.fb{background:var(--accent);color:#10130a}
+  .chip.self{background:#2f6fed;color:#fff}
+  .chip.ibg{background:rgba(90,210,140,.18);color:var(--good);border:1px solid var(--good)}
+  .chip.ibb{background:rgba(229,72,77,.16);color:#ff7a7f;border:1px solid #e5484d}
+  .folder .act.ib.g{color:var(--good)} .folder .act.ib.b{color:#ff7a7f}
   .folder .act{display:block;font-size:12px;color:var(--muted);margin-top:3px;line-height:1.45}
   .folder .act:empty{display:none}
   .folder .cond{color:var(--text)}
@@ -244,7 +248,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12010809"></script>
+<script src="app.js?v=12010813"></script>
 <script>
 (function(){
   "use strict";
@@ -317,9 +321,23 @@
     App.board(ymd(from), ymd(ws), since.toISOString(), ymd(d0)).then(function(b){
       var by = {}; list.forEach(function(m){ by[m.id] = m; });
       var fb = {}; b.fb.forEach(function(r){ fb[r.member_id + "|" + r.day] = 1; });
-      var wait = {}; b.meals.forEach(function(r){ if (by[r.member_id] && !fb[r.member_id + "|" + r.eaten_on]) (wait[r.member_id] = wait[r.member_id] || {})[r.eaten_on] = 1; });
       var les = {}, slf = {}, act = {}, seen = seenMap();
       var ORDER = ["아침", "점심", "저녁", "간식"], today = ymd(d0), yd = new Date(d0); yd.setDate(yd.getDate() - 1); yd = ymd(yd);
+      // 오늘 할 일 표시 — 오늘 것만 본다. 어제 못 한 것은 다음 날 저절로 사라진다.
+      var needDiet = {}, needSelf = {};
+      b.meals.forEach(function(r){ var m = by[r.member_id]; if (m && r.eaten_on === today && r.created_by !== m.trainer_id && !fb[m.id + "|" + today]) needDiet[m.id] = 1; });
+      b.logs.forEach(function(r){ var m = by[r.member_id], t = new Date(r.done_at); if (m && r.created_by !== m.trainer_id && ymd(t) === today && +t > (seen[m.id] || 0)) needSelf[m.id] = 1; });
+      // 인바디 흐름: 가장 최근 두 번을 비교한다 (최근 측정이 7일 안일 때만 표시)
+      var ibBy = {}, weekAgo = new Date(d0); weekAgo.setDate(weekAgo.getDate() - 7); weekAgo = ymd(weekAgo);
+      (b.trend || []).forEach(function(r){ if (by[r.member_id] && (r.smm != null || r.fat_pct != null)) (ibBy[r.member_id] = ibBy[r.member_id] || []).push(r); });
+      function trendOf(id){
+        var a = ibBy[id] || [], cur = a[a.length - 1], prev = a[a.length - 2];
+        if (!cur || !prev || String(cur.measured_on) < weekAgo) return null;
+        var r1 = function(v){ return Math.round(v * 10) / 10; }, score = 0, bits = [];
+        if (cur.fat_pct != null && prev.fat_pct != null){ var f = r1(cur.fat_pct - prev.fat_pct); if (f){ score += f < 0 ? 1 : -1; bits.push("체지방률 " + (f > 0 ? "▲" : "▼") + Math.abs(f) + "%p"); } }
+        if (cur.smm != null && prev.smm != null){ var g = r1(cur.smm - prev.smm); if (g){ score += g > 0 ? 1 : -1; bits.push("골격근 " + (g > 0 ? "▲" : "▼") + Math.abs(g) + "kg"); } }
+        return score ? {good:score > 0, text:bits.join(" · ")} : null;
+      }
       // 회원이 직접 올린 것만 날짜별로 모은다: {day:{meal:{아침:1}, self:1, inbody:1, fresh:1}}
       function mark(m, day, at){
         var a = act[m.id] = act[m.id] || {}, o = a[day] = a[day] || {meal:{}};
@@ -343,6 +361,7 @@
       var cnd = {}; (b.conds || []).forEach(function(c){ cnd[c.member_id] = c; });
       list.forEach(function(m){
         var r = rowEls[m.id]; if (!r) return;
+        r.cond.textContent = ""; r.ib.textContent = ""; r.ib.className = "act"; r.act.textContent = ""; r.act.className = "act"; r.sub.style.color = "";   // 다시 계산할 때 지난 표시를 지운다
         var cb = App.condBits(cnd[m.id]);
         if (cb.length){
           r.cond.textContent = "오늘 컨디션 ";
@@ -351,8 +370,12 @@
         var gl = m.lesson_per_week || 0, gs = m.self_per_week || 0, nl = Object.keys(les[m.id] || {}).length, ns = Object.keys(slf[m.id] || {}).length, parts = [];
         if (gl) parts.push("수업 " + nl + "/" + gl); if (gs) parts.push("개인운동 " + ns + "/" + gs);
         if (parts.length){ r.sub.textContent = "이번 주 " + parts.join(" · "); if ((!gl || nl >= gl) && (!gs || ns >= gs)) r.sub.style.color = "var(--good)"; }
-        var nw = Object.keys(wait[m.id] || {}).length;
-        if (nw){ var c1 = el("em", "chip fb", "피드백 " + nw); c1.title = "식사는 올라왔는데 피드백이 없는 날 (최근 3일)"; r.chips.appendChild(c1); }
+        r.chips.textContent = "";
+        if (needDiet[m.id]){ var c1 = el("em", "chip fb", "식단 피드백"); c1.title = "오늘 식단이 올라왔는데 아직 피드백이 없어요"; r.chips.appendChild(c1); }
+        if (needSelf[m.id]){ var c2 = el("em", "chip self", "개인운동 확인"); c2.title = "오늘 개인운동 인증이 새로 올라왔어요"; r.chips.appendChild(c2); }
+        var tr = trendOf(m.id);
+        if (tr){ var c3 = el("em", "chip " + (tr.good ? "ibg" : "ibb"), tr.good ? "인바디 좋아짐" : "인바디 주의"); c3.title = tr.text; r.chips.appendChild(c3);
+          r.ib.textContent = "인바디 " + tr.text; r.ib.className = "act ib " + (tr.good ? "g" : "b"); }
         // 최근 3일 동안 회원이 올린 것을 한 줄로: "오늘 식단 아침·점심, 개인운동 / 어제 인바디"
         var a = act[m.id] || {}, days = Object.keys(a).filter(function(d){ return d <= today; }).sort().reverse(), fresh = false, out = [];
         days.forEach(function(d){
@@ -411,6 +434,14 @@
   });
 
   // ---------- 회원 목록 ----------
+  // 앱으로 돌아오거나 1분이 지나면 목록의 표시를 다시 계산한다
+  var boardAt = 0;
+  function refreshBoard(){
+    if (document.hidden || $("listView").classList.contains("hidden") || Date.now() - boardAt < 20000) return;
+    boardAt = Date.now();
+    App.listMembers().then(function(list){ if (!$("listView").classList.contains("hidden") && list.every(function(m){ return rowEls[m.id]; }) && list.length === Object.keys(rowEls).length) renderBoard(list); else if (!$("listView").classList.contains("hidden")) openList(); }, function(){});
+  }
+  document.addEventListener("visibilitychange", refreshBoard); setInterval(refreshBoard, 60000);
   function openList(){
     cur = null; show("listView");
     var box = $("folders"); box.textContent = ""; box.appendChild(el("div", "muted", "불러오는 중…"));
@@ -422,14 +453,15 @@
         b.insertAdjacentHTML("beforeend", '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h3.6c.7 0 1.3.3 1.8.8L12.5 6.5h6A2.5 2.5 0 0 1 21 9v8.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>');
         var t = el("span"); t.appendChild(el("b", null, m.name)); t.appendChild(el("small", null, m.goal || "운동 목적 미입력"));
         var cd = el("small", "act cond"); t.appendChild(cd);
+        var ib = el("small", "act"); t.appendChild(ib);
         var ac = el("small", "act"); t.appendChild(ac);
         var chips = el("span", "chips");
         b.appendChild(t); b.appendChild(chips); b.appendChild(el("span", "go", "›"));
-        rowEls[m.id] = {sub:t.querySelector("small"), cond:cd, act:ac, chips:chips};
+        rowEls[m.id] = {sub:t.querySelector("small"), cond:cd, ib:ib, act:ac, chips:chips};
         b.addEventListener("click", function(){ openMember(m.id); });
         box.appendChild(b);
       });
-      renderBoard(list);
+      boardAt = Date.now(); renderBoard(list);
     }, function(err){ box.textContent = ""; box.appendChild(el("div", "muted err", korErr(err))); });
   }
   $("addForm").addEventListener("submit", function(e){

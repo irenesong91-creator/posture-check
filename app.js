@@ -262,8 +262,9 @@
         s.from("programs").select("member_id,workout_date").gte("workout_date", weekYmd).limit(1000).then(ok),
         s.from("workout_logs").select("member_id,done_at,created_by").gte("done_at", sinceIso).limit(1000).then(ok),
         s.from("inbody_records").select("member_id,created_at,created_by").gte("created_at", sinceIso).limit(300).then(ok),
-        s.from("condition_checks").select("member_id,day,cond,pain,ate,slept").eq("day", todayYmd).limit(500).then(ok, function(){ return []; })
-      ]).then(function(r){ return {meals:r[0], fb:r[1], programs:r[2], logs:r[3], inbody:r[4], conds:r[5]}; });
+        s.from("condition_checks").select("member_id,day,cond,pain,ate,slept").eq("day", todayYmd).limit(500).then(ok, function(){ return []; }),
+        s.from("inbody_records").select("member_id,measured_on,smm,fat_pct,created_at").order("measured_on").order("created_at").limit(2000).then(ok, function(){ return []; })
+      ]).then(function(r){ return {meals:r[0], fb:r[1], programs:r[2], logs:r[3], inbody:r[4], conds:r[5], trend:r[6]}; });
     },
 
     // ---------- 동의, 탈퇴 ----------
