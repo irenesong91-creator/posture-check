@@ -127,6 +127,29 @@
         });
     },
     // 사진을 화면 가득 크게 본다. 아무 곳이나 누르면 닫힌다.
+    // HEIC(삼성 「고효율 사진」, 아이폰 기본 형식)는 크롬이 열지 못해서 JPG로 바꿔 준다. 다른 형식은 그대로 돌려준다.
+    unheic: function(f){
+      var byName = /hei[cf]/i.test(f.type || "") || /\.(heic|heif)$/i.test(f.name || "");
+      var sniff = byName ? Promise.resolve(true) : new Promise(function(res){
+        try {
+          var fr = new FileReader();
+          fr.onload = function(){ var b = new Uint8Array(fr.result), t = ""; for (var i = 4; i < 12 && i < b.length; i++) t += String.fromCharCode(b[i]); res(/^ftyp(heic|heix|hevc|hevx|heim|heis|mif1|msf1)/.test(t)); };
+          fr.onerror = function(){ res(false); };
+          fr.readAsArrayBuffer(f.slice(0, 16));
+        } catch(e){ res(false); }
+      });
+      return sniff.then(function(isHeic){
+        if (!isHeic) return f;
+        if (!App._heic) App._heic = new Promise(function(res, rej){
+          if (window.HeicTo) return res(window.HeicTo);
+          var sc = document.createElement("script"); sc.src = "vendor/heic-to.js";
+          sc.onload = function(){ window.HeicTo ? res(window.HeicTo) : rej(new Error("heic")); };
+          sc.onerror = function(){ App._heic = null; rej(new Error("heic")); };
+          document.head.appendChild(sc);
+        });
+        return App._heic.then(function(H){ return H({blob:f, type:"image/jpeg", quality:0.92}); });
+      });
+    },
     zoom: function(url, alt){
       var back = document.createElement("div"); back.setAttribute("role", "dialog"); back.setAttribute("aria-modal", "true"); back.setAttribute("aria-label", (alt || "사진") + " 크게 보기");
       back.style.cssText = "position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;padding:12px;touch-action:pinch-zoom";

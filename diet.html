@@ -466,8 +466,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11300938"></script>
-<script src="foods.js?v=11300938"></script>
+<script src="app.js?v=11300941"></script>
+<script src="foods.js?v=11300941"></script>
 <script>
 (function(){
   "use strict";
@@ -780,7 +780,10 @@
   });
   // 사진은 올리기 전에 줄여서 용량을 아낀다
   $("photo").addEventListener("change", function(e){
-    var f = e.target.files && e.target.files[0]; if (!f) return;
+    var f0 = e.target.files && e.target.files[0]; if (!f0) return;
+    say("emsg", "사진을 불러오는 중…");
+    App.unheic(f0).then(function(f){
+    say("emsg", "");
     var url = URL.createObjectURL(f), im = new Image();
     im.onload = function(){
       var s = Math.min(1, 1280 / Math.max(im.naturalWidth, im.naturalHeight));
@@ -794,6 +797,7 @@
     };
     im.onerror = function(){ URL.revokeObjectURL(url); say("emsg", "사진을 열 수 없어요. 다른 사진으로 시도해 주세요.", "var(--bad)"); };
     im.src = url;
+    }, function(){ say("emsg", "사진을 열 수 없어요. 다른 사진으로 시도해 주세요.", "var(--bad)"); });
   });
   // 사진 속 음식과 탄단지를 추정해서 담아준다. 추정값이라 사람이 양을 확인하고 고쳐야 한다.
   var aiBusy = false;
@@ -1163,7 +1167,7 @@
     var viaBitmap = function(){
       return createImageBitmap(f).then(function(bm){ return {src:bm, w:bm.width, h:bm.height, done:function(){ if (bm.close) bm.close(); }}; });
     };
-    return (window.createImageBitmap ? viaBitmap().then(null, viaImg) : viaImg()).then(function(o){
+    return App.unheic(f).then(function(g){ f = g; return window.createImageBitmap ? viaBitmap().then(null, viaImg) : viaImg(); }).then(function(o){
       if (!o.w || !o.h){ o.done(); throw new Error("open"); }
       var k = Math.min(1, max / Math.max(o.w, o.h)), c = document.createElement("canvas"); c.width = Math.round(o.w * k); c.height = Math.round(o.h * k);
       c.getContext("2d").drawImage(o.src, 0, 0, c.width, c.height); o.done();
@@ -1436,7 +1440,10 @@
   var selfBlob = null, selfBusy = false;
   function stampText(d){ return d.getFullYear() + "." + ("0"+(d.getMonth()+1)).slice(-2) + "." + ("0"+d.getDate()).slice(-2) + " (" + WD[d.getDay()] + ") " + ("0"+d.getHours()).slice(-2) + ":" + ("0"+d.getMinutes()).slice(-2); }
   $("selfPhoto").addEventListener("change", function(e){
-    var f = e.target.files && e.target.files[0]; if (!f) return;
+    var f0 = e.target.files && e.target.files[0]; if (!f0) return;
+    say("smsg", "사진을 불러오는 중…");
+    App.unheic(f0).then(function(f){
+    say("smsg", "");
     var url = URL.createObjectURL(f), im = new Image();
     im.onload = function(){
       var s = Math.min(1, 1280 / Math.max(im.naturalWidth, im.naturalHeight));
@@ -1455,6 +1462,7 @@
     };
     im.onerror = function(){ URL.revokeObjectURL(url); say("smsg", "사진을 열 수 없어요. 다른 사진으로 시도해 주세요.", "var(--bad)"); };
     im.src = url;
+    }, function(){ say("smsg", "사진을 열 수 없어요. 다른 사진으로 시도해 주세요.", "var(--bad)"); });
   });
   $("selfSave").addEventListener("click", function(){
     if (selfBusy) return;

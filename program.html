@@ -157,7 +157,7 @@
 </div>
 
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=11300938"></script>
+<script src="app.js?v=11300941"></script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <script type="module">
 import * as THREE from "three";
@@ -511,7 +511,8 @@ async function renderMedia(){
     cell.appendChild(del); box.appendChild(cell);
   });
 }
-function shrinkImage(file){
+async function shrinkImage(file){
+  if (window.App && App.unheic) file = await App.unheic(file);
   return new Promise((res, rej) => {
     const url = URL.createObjectURL(file), im = new Image();
     im.onload = () => {
