@@ -202,21 +202,40 @@
       return need().from("meals").select("eaten_on").eq("member_id", memberId).gte("eaten_on", fromYmd).lte("eaten_on", toYmd).limit(1000).then(ok);
     },
 
+    // ---------- 오늘 컨디션 체크 ----------
+    listCond: function(memberId, fromYmd){
+      return need().from("condition_checks").select("day,cond,pain,ate,slept").eq("member_id", memberId).gte("day", fromYmd).order("day", {ascending:false}).limit(60).then(ok);
+    },
+    saveCond: function(memberId, day, c){
+      return need().from("condition_checks").upsert({member_id:memberId, day:day, cond:c.cond || null, pain:c.cond === "bad" ? (c.pain || []) : [],
+        ate:c.ate == null ? null : !!c.ate, slept:c.slept == null ? null : !!c.slept, updated_at:new Date().toISOString()}, {onConflict:"member_id,day"}).then(ok);
+    },
+    // 한 줄 요약 조각: [{t:"나쁨(허리)", bad:true}, ...]
+    condBits: function(c){
+      var out = [];
+      if (!c) return out;
+      if (c.cond) out.push({t:{good:"좋음", normal:"보통", bad:"나쁨"}[c.cond] + (c.cond === "bad" && c.pain && c.pain.length ? "(" + c.pain.join("·") + ")" : ""), bad:c.cond === "bad"});
+      if (c.ate != null) out.push({t:c.ate ? "먹었음" : "안먹었음", bad:!c.ate});
+      if (c.slept != null) out.push({t:c.slept ? "잘잤음" : "못잤음", bad:!c.slept});
+      return out;
+    },
+
     // ---------- 자주 먹는 음식 ----------
     recentItems: function(memberId, fromYmd){
       return need().from("meals").select("items,eaten_on").eq("member_id", memberId).gte("eaten_on", fromYmd).order("eaten_on").limit(300).then(ok);
     },
 
     // ---------- 트레이너 첫 화면: 오늘 볼 것 ----------
-    board: function(fromYmd, weekYmd, sinceIso){
+    board: function(fromYmd, weekYmd, sinceIso, todayYmd){
       var s = need();
       return Promise.all([
         s.from("meals").select("member_id,eaten_on,meal_type,created_by,created_at").gte("eaten_on", fromYmd).limit(1000).then(ok),
         s.from("diet_feedback").select("member_id,day").gte("day", fromYmd).limit(1000).then(ok),
         s.from("programs").select("member_id,workout_date").gte("workout_date", weekYmd).limit(1000).then(ok),
         s.from("workout_logs").select("member_id,done_at,created_by").gte("done_at", sinceIso).limit(1000).then(ok),
-        s.from("inbody_records").select("member_id,created_at,created_by").gte("created_at", sinceIso).limit(300).then(ok)
-      ]).then(function(r){ return {meals:r[0], fb:r[1], programs:r[2], logs:r[3], inbody:r[4]}; });
+        s.from("inbody_records").select("member_id,created_at,created_by").gte("created_at", sinceIso).limit(300).then(ok),
+        s.from("condition_checks").select("member_id,day,cond,pain,ate,slept").eq("day", todayYmd).limit(500).then(ok, function(){ return []; })
+      ]).then(function(r){ return {meals:r[0], fb:r[1], programs:r[2], logs:r[3], inbody:r[4], conds:r[5]}; });
     },
 
     // ---------- 동의, 탈퇴 ----------

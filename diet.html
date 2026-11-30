@@ -101,6 +101,17 @@
   .seg button.on{background:var(--line);color:var(--text)}
   .wk{display:grid;grid-template-columns:minmax(0,1.5fr) 1fr 1fr;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:13px}
   #goalCard{padding-top:12px;padding-bottom:12px}
+  #condCard{padding-top:12px;padding-bottom:12px}
+  .csum{flex:1;min-width:0;font-size:13.5px;color:var(--muted)}
+  .csum b{color:var(--text);font-weight:600;white-space:nowrap} .csum b.bad,.chist .bad{color:#ff7a7f}
+  .crow{display:flex;align-items:center;gap:10px;margin-top:10px}
+  .crow>span{flex:none;width:62px;font-size:13px;color:var(--muted)}
+  .copt{display:flex;gap:6px;flex:1;min-width:0}
+  .copt button{flex:1;min-height:40px;padding:6px 2px;font-size:13.5px;background:transparent;color:var(--text);border:1px solid var(--line);border-radius:10px}
+  .copt button.on{background:var(--accent);border-color:var(--accent);color:#10130a;font-weight:700}
+  .copt button.on[data-v="bad"],.copt button.on[data-v="0"],.copt[data-k="pain"] button.on{background:#e5484d;border-color:#e5484d;color:#fff}
+  .chist{margin-top:10px;border-top:1px solid var(--line);padding-top:8px;font-size:12.5px;color:var(--muted);line-height:1.7}
+  .cmsg{font-size:12.5px;color:var(--bad);margin-top:6px} .cmsg:empty{display:none}
   .gnow{display:flex;align-items:center;gap:10px}
   .gnow h2{margin:0;flex:none;font-size:14.5px}
   .gpills{display:flex;gap:6px 12px;flex:1;min-width:0;flex-wrap:wrap;font-size:13.5px}
@@ -243,6 +254,22 @@
         <button class="ghost sm hidden" id="outBtn2">로그아웃</button>
       </div>
       <dl class="prof" id="prof"></dl>
+    </div>
+
+    <div class="card" id="condCard">
+      <div class="gnow">
+        <h2>오늘 컨디션</h2>
+        <div id="condSum" class="csum"></div>
+        <button class="ghost sm hidden" id="condEdit" type="button" style="flex:none">수정</button>
+      </div>
+      <div id="condForm" class="hidden">
+        <div class="crow"><span>컨디션</span><div class="copt" data-k="cond"><button type="button" data-v="good">좋음</button><button type="button" data-v="normal">보통</button><button type="button" data-v="bad">나쁨</button></div></div>
+        <div class="crow hidden" id="painRow"><span>불편한 곳</span><div class="copt" data-k="pain"><button type="button" data-v="목">목</button><button type="button" data-v="어깨">어깨</button><button type="button" data-v="허리">허리</button><button type="button" data-v="무릎">무릎</button><button type="button" data-v="기타">기타</button></div></div>
+        <div class="crow"><span>식사</span><div class="copt" data-k="ate"><button type="button" data-v="1">먹었음</button><button type="button" data-v="0">안먹었음</button></div></div>
+        <div class="crow"><span>수면</span><div class="copt" data-k="slept"><button type="button" data-v="1">잘잤음</button><button type="button" data-v="0">못잤음</button></div></div>
+      </div>
+      <div id="condHist" class="chist hidden"></div>
+      <div id="condMsg" class="cmsg"></div>
     </div>
 
     <div class="card" id="goalCard">
@@ -437,8 +464,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11300120"></script>
-<script src="foods.js?v=11300120"></script>
+<script src="app.js?v=11300916"></script>
+<script src="foods.js?v=11300916"></script>
 <script>
 (function(){
   "use strict";
@@ -1455,9 +1482,55 @@
     $("acctCard").classList.toggle("hidden", asTrainer);
     var qs = new URLSearchParams(location.search), d = qs.get("d"), tab = (qs.get("tab") || "").replace(/[^a-z]/g, "");
     if (d && /^\d{4}-\d{2}-\d{2}$/.test(d) && d <= $("day").max) $("day").value = d;
-    renderProfile(); show("mainView"); loadDay(); loadGoals();
+    renderProfile(); show("mainView"); loadCond(); loadDay(); loadGoals();
     var tb = tab && document.querySelector('#paneTabs button[data-p="' + tab + '"]'); if (tb) tb.click();
   }
+  // ---------- 오늘 컨디션 체크 (하루 한 번, 누르는 즉시 저장) ----------
+  var cond = {cond:null, pain:[], ate:null, slept:null}, condOpen = false;
+  function condDone(){ return !!cond.cond && cond.ate != null && cond.slept != null; }
+  function fillBits(box, c){
+    App.condBits(c).forEach(function(x, i){ if (i) box.appendChild(document.createTextNode(" · ")); box.appendChild(el("b", x.bad ? "bad" : null, x.t)); });
+  }
+  function drawCond(){
+    var sum = $("condSum"), any = !!cond.cond || cond.ate != null || cond.slept != null; sum.textContent = "";
+    if (any) fillBits(sum, cond); else if (!condOpen) sum.textContent = mode === "trainer" ? "아직 체크하지 않았어요" : "";
+    $("condForm").classList.toggle("hidden", !condOpen);
+    var eb = $("condEdit"); eb.classList.toggle("hidden", condOpen && !condDone()); eb.textContent = condOpen ? "닫기" : any ? "수정" : "대신 입력";
+    $("painRow").classList.toggle("hidden", cond.cond !== "bad");
+    Array.prototype.forEach.call(document.querySelectorAll("#condForm .copt"), function(g){
+      var k = g.getAttribute("data-k");
+      Array.prototype.forEach.call(g.children, function(b){
+        var v = b.getAttribute("data-v"), on = k === "cond" ? cond.cond === v : k === "pain" ? cond.pain.indexOf(v) >= 0 : cond[k] != null && (cond[k] ? "1" : "0") === v;
+        b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
+      });
+    });
+  }
+  function loadCond(){
+    cond = {cond:null, pain:[], ate:null, slept:null}; $("condMsg").textContent = ""; $("condHist").classList.add("hidden");
+    condOpen = mode !== "trainer"; drawCond();
+    App.listCond(member.id, shift(today(), -13)).then(function(rows){
+      var t = rows.filter(function(r){ return r.day === today(); })[0];
+      if (t) cond = {cond:t.cond || null, pain:t.pain || [], ate:t.ate, slept:t.slept};
+      condOpen = mode !== "trainer" && !condDone(); drawCond();
+      var old = rows.filter(function(r){ return r.day !== today(); }).slice(0, 7), h = $("condHist"); h.textContent = "";
+      if (mode === "trainer" && old.length){
+        old.forEach(function(r){ var d = el("div", null, Number(r.day.slice(5, 7)) + "/" + Number(r.day.slice(8)) + "  "); fillBits(d, r); h.appendChild(d); });
+        h.classList.remove("hidden");
+      }
+    }, function(){});
+  }
+  $("condEdit").addEventListener("click", function(){ condOpen = !condOpen; drawCond(); });
+  $("condForm").addEventListener("click", function(e){
+    var b = e.target.closest ? e.target.closest("button[data-v]") : null; if (!b || !member) return;
+    var k = b.parentNode.getAttribute("data-k"), v = b.getAttribute("data-v"), was = condDone();
+    if (k === "cond"){ cond.cond = v; if (v !== "bad") cond.pain = []; }
+    else if (k === "pain"){ var i = cond.pain.indexOf(v); if (i >= 0) cond.pain.splice(i, 1); else cond.pain.push(v); }
+    else cond[k] = v === "1";
+    if (!was && condDone() && k !== "pain" && !(k === "cond" && v === "bad")) condOpen = false;            // 세 가지를 다 고르면 한 줄로 접는다
+    drawCond(); $("condMsg").textContent = "";
+    App.saveCond(member.id, today(), cond).then(function(){}, function(err){ $("condMsg").textContent = "저장하지 못했어요. " + errText(err); condOpen = true; drawCond(); });
+  });
+
   // 회원은 처음 한 번 동의한 뒤에 시작한다
   var pending = null;
   function enter(m){ if (m.consented_at) start(m, false); else { pending = m; show("consentView"); } }

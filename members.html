@@ -61,6 +61,8 @@
   .chip.fb{background:var(--accent);color:#10130a}
   .folder .act{display:block;font-size:12px;color:var(--muted);margin-top:3px;line-height:1.45}
   .folder .act:empty{display:none}
+  .folder .cond{color:var(--text)}
+  .folder .cond .bad{color:#ff7a7f;font-weight:700}
   .folder .act.new{color:#7fb0ff;font-weight:600}
   .folder .act.new:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#2f6fed;margin-right:6px;vertical-align:1px}
   .folder{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:transparent;color:var(--text);
@@ -234,7 +236,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11300120"></script>
+<script src="app.js?v=11300916"></script>
 <script>
 (function(){
   "use strict";
@@ -304,7 +306,7 @@
     var from = new Date(d0); from.setDate(from.getDate() - 2);
     var ws = new Date(d0); ws.setDate(ws.getDate() - ((ws.getDay() + 6) % 7));             // 이번 주 월요일
     var recent = Date.now() - 48 * 3600e3, since = new Date(Math.min(+ws, recent));
-    App.board(ymd(from), ymd(ws), since.toISOString()).then(function(b){
+    App.board(ymd(from), ymd(ws), since.toISOString(), ymd(d0)).then(function(b){
       var by = {}; list.forEach(function(m){ by[m.id] = m; });
       var fb = {}; b.fb.forEach(function(r){ fb[r.member_id + "|" + r.day] = 1; });
       var wait = {}; b.meals.forEach(function(r){ if (by[r.member_id] && !fb[r.member_id + "|" + r.eaten_on]) (wait[r.member_id] = wait[r.member_id] || {})[r.eaten_on] = 1; });
@@ -330,8 +332,14 @@
         var m = by[r.member_id], t = new Date(r.created_at);
         if (m && r.created_by !== m.trainer_id && ymd(t) >= ymd(from)) mark(m, ymd(t), r.created_at).inbody = 1;
       });
+      var cnd = {}; (b.conds || []).forEach(function(c){ cnd[c.member_id] = c; });
       list.forEach(function(m){
         var r = rowEls[m.id]; if (!r) return;
+        var cb = App.condBits(cnd[m.id]);
+        if (cb.length){
+          r.cond.textContent = "오늘 컨디션 ";
+          cb.forEach(function(x, i){ if (i) r.cond.appendChild(document.createTextNode(" · ")); r.cond.appendChild(el("span", x.bad ? "bad" : null, x.t)); });
+        }
         var gl = m.lesson_per_week || 0, gs = m.self_per_week || 0, nl = Object.keys(les[m.id] || {}).length, ns = Object.keys(slf[m.id] || {}).length, parts = [];
         if (gl) parts.push("수업 " + nl + "/" + gl); if (gs) parts.push("개인운동 " + ns + "/" + gs);
         if (parts.length){ r.sub.textContent = "이번 주 " + parts.join(" · "); if ((!gl || nl >= gl) && (!gs || ns >= gs)) r.sub.style.color = "var(--good)"; }
@@ -405,10 +413,11 @@
         var b = el("button", "folder"); b.type = "button";
         b.insertAdjacentHTML("beforeend", '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h3.6c.7 0 1.3.3 1.8.8L12.5 6.5h6A2.5 2.5 0 0 1 21 9v8.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>');
         var t = el("span"); t.appendChild(el("b", null, m.name)); t.appendChild(el("small", null, m.goal || "운동 목적 미입력"));
+        var cd = el("small", "act cond"); t.appendChild(cd);
         var ac = el("small", "act"); t.appendChild(ac);
         var chips = el("span", "chips");
         b.appendChild(t); b.appendChild(chips); b.appendChild(el("span", "go", "›"));
-        rowEls[m.id] = {sub:t.querySelector("small"), act:ac, chips:chips};
+        rowEls[m.id] = {sub:t.querySelector("small"), cond:cd, act:ac, chips:chips};
         b.addEventListener("click", function(){ openMember(m.id); });
         box.appendChild(b);
       });

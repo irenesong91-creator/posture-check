@@ -50,6 +50,7 @@ Deno.serve(async (req) => {
       must(await admin.from("workout_logs").delete().eq("member_id", m.id));
       must(await admin.from("inbody_records").delete().eq("member_id", m.id));
       must(await admin.from("diet_feedback").delete().eq("member_id", m.id));
+      must(await admin.from("condition_checks").delete().eq("member_id", m.id));
       must(await admin.from("members").update({ user_id: null, invite_code: null, consented_at: null }).eq("id", m.id));
     }
     // 트레이너로 가진 폴더: 사진을 지운다. 폴더와 기록은 계정 삭제와 함께 지워진다.
