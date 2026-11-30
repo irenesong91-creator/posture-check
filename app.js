@@ -204,7 +204,7 @@
 
     // ---------- 오늘 컨디션 체크 ----------
     listCond: function(memberId, fromYmd){
-      return need().from("condition_checks").select("day,cond,pain,ate,slept").eq("member_id", memberId).gte("day", fromYmd).order("day", {ascending:false}).limit(60).then(ok);
+      return need().from("condition_checks").select("day,cond,pain,ate,slept").eq("member_id", memberId).gte("day", fromYmd).order("day", {ascending:false}).limit(400).then(ok);
     },
     saveCond: function(memberId, day, c){
       return need().from("condition_checks").upsert({member_id:memberId, day:day, cond:c.cond || null, pain:c.cond === "bad" ? (c.pain || []) : [],

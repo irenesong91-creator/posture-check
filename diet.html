@@ -112,6 +112,7 @@
   .copt button.on[data-v="bad"],.copt button.on[data-v="0"],.copt[data-k="pain"] button.on{background:#e5484d;border-color:#e5484d;color:#fff}
   .chist{margin-top:10px;border-top:1px solid var(--line);padding-top:8px;font-size:12.5px;color:var(--muted);line-height:1.7}
   .cmsg{font-size:12.5px;color:var(--bad);margin-top:6px} .cmsg:empty{display:none}
+  .cline{font-size:12.5px;color:var(--muted);margin-top:6px} .cline b{color:var(--text);font-weight:600} .cline b.bad{color:#ff7a7f}
   .gnow{display:flex;align-items:center;gap:10px}
   .gnow h2{margin:0;flex:none;font-size:14.5px}
   .gpills{display:flex;gap:6px 12px;flex:1;min-width:0;flex-wrap:wrap;font-size:13.5px}
@@ -464,8 +465,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11300916"></script>
-<script src="foods.js?v=11300916"></script>
+<script src="app.js?v=11300923"></script>
+<script src="foods.js?v=11300923"></script>
 <script>
 (function(){
   "use strict";
@@ -940,7 +941,8 @@
   }
   function loadClasses(){
     var box = $("classPane"); box.textContent = ""; box.appendChild(el("div", "card muted", "불러오는 중…"));
-    App.listPrograms(member.id).then(function(rows){
+    Promise.all([App.listPrograms(member.id), condDays()]).then(function(res){
+      var rows = res[0], cby = res[1];
       box.textContent = "";
       if (mode === "trainer"){                       // 트레이너는 여기서 바로 수업 기록을 쓰러 간다
         App.setCurrent(member);
@@ -953,6 +955,7 @@
         var head = el("div", "cls-date"); head.appendChild(el("b", null, p.join(".") + " (" + WD[dt.getDay()] + ")"));
         if (mode === "trainer"){ var ed = el("a", "btn ghost sm", "수정"); ed.href = "program.html?id=" + encodeURIComponent(r.id); ed.style.marginLeft = "auto"; head.appendChild(ed); }
         card.appendChild(head);
+        var cl = condLine(cby[r.workout_date]); if (cl) card.appendChild(cl);
         var parts = []; sel.forEach(function(k){ var n = MUS[k][1]; if (n && parts.indexOf(n) < 0) parts.push(n); });
         if (parts.length){ var tags = el("div", "tags"); parts.forEach(function(n){ var t = el("span", null, n); t.style.setProperty("--c", PCOL[n]); tags.appendChild(t); }); card.appendChild(tags); }
         var any = false;
@@ -1429,7 +1432,8 @@
   function loadSelf(){
     var box = $("selfList"), m = member, since = new Date(); since.setDate(since.getDate() - 60);
     box.textContent = "";
-    App.listWorkoutLogs(m.id, since.toISOString()).then(function(rows){
+    Promise.all([App.listWorkoutLogs(m.id, since.toISOString()), condDays()]).then(function(res){
+      var rows = res[0], cby = res[1];
       if (member !== m) return;
       var card = el("div", "card"); card.appendChild(el("h2", null, "최근 인증")); box.textContent = ""; box.appendChild(card);
       if (!rows.length){ card.appendChild(el("div", "none", "아직 올린 인증이 없어요.")); return; }
@@ -1440,7 +1444,8 @@
           var it = el("div", "log");
           if (r.photo_path && urls[r.photo_path]){ var im = document.createElement("img"); im.src = urls[r.photo_path]; im.alt = "개인운동 인증 사진"; im.loading = "lazy"; it.appendChild(im); }
           else it.appendChild(el("div", "ph"));
-          var b = el("div", "body"); b.appendChild(el("div", "t", stampText(new Date(r.done_at)))); b.appendChild(el("div", "d", r.note || "메모 없음")); it.appendChild(b);
+          var b = el("div", "body"); b.appendChild(el("div", "t", stampText(new Date(r.done_at)))); b.appendChild(el("div", "d", r.note || "메모 없음"));
+          var cl = condLine(cby[ymd(new Date(r.done_at))]); if (cl) b.appendChild(cl); it.appendChild(b);
           var del = el("button", "danger sm", "삭제"); del.type = "button"; var armed = false;
           del.addEventListener("click", function(){
             if (!armed){ armed = true; del.textContent = "한 번 더"; setTimeout(function(){ armed = false; del.textContent = "삭제"; }, 3000); return; }
@@ -1518,6 +1523,14 @@
         h.classList.remove("hidden");
       }
     }, function(){});
+  }
+  // 그날의 컨디션을 수업 기록·개인운동 인증에 붙인다: 날짜별 표 {"2026-11-30": row}
+  function condDays(){
+    return App.listCond(member.id, shift(today(), -365)).then(function(rows){ var by = {}; rows.forEach(function(r){ by[r.day] = r; }); return by; }, function(){ return {}; });
+  }
+  function condLine(c){
+    if (!App.condBits(c).length) return null;
+    var d = el("div", "cline"); d.appendChild(el("span", null, "컨디션 ")); fillBits(d, c); return d;
   }
   $("condEdit").addEventListener("click", function(){ condOpen = !condOpen; drawCond(); });
   $("condForm").addEventListener("click", function(e){
