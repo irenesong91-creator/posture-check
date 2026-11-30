@@ -102,6 +102,19 @@
   .wk{display:grid;grid-template-columns:minmax(0,1.5fr) 1fr 1fr;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:13px}
   #goalCard{padding-top:12px;padding-bottom:12px}
   #condCard{padding-top:12px;padding-bottom:12px}
+  .mback{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.66);display:flex;align-items:center;justify-content:center;padding:20px}
+  .mbox{width:100%;max-width:360px;background:#1d2127;border:1px solid #2f3540;border-radius:18px;padding:22px 20px 18px;box-shadow:0 12px 40px rgba(0,0,0,.6)}
+  .mbox .k{font-size:12.5px;font-weight:700;color:var(--accent);letter-spacing:.02em}
+  .mbox h2{font-size:20px;margin:4px 0 2px} .mbox .per{font-size:12.5px;color:var(--muted);margin-bottom:14px}
+  .mrow{display:flex;align-items:baseline;gap:8px;padding:9px 0;border-top:1px solid #2a2f38;font-size:14px}
+  .mrow span{color:var(--muted);flex:1} .mrow b{font-size:16px;font-variant-numeric:tabular-nums}
+  .mrow em{font-style:normal;font-weight:700;font-size:13.5px;min-width:74px;text-align:right;font-variant-numeric:tabular-nums}
+  .mrow em.up{color:var(--good)} .mrow em.dn{color:var(--carb)} .mrow em.eq{color:var(--muted)}
+  .mact{display:flex;gap:6px;margin:12px 0 4px} .mact div{flex:1;background:#14171c;border-radius:12px;padding:9px 4px;text-align:center;font-size:12px;color:var(--muted)}
+  .mact b{display:block;font-size:17px;color:var(--text);margin-bottom:1px}
+  .mbox .say{font-size:14px;line-height:1.55;margin:12px 0 16px} .mbox .none{font-size:13.5px;color:var(--muted);line-height:1.55;padding:9px 0;border-top:1px solid #2a2f38}
+  .mbtn{display:flex;gap:8px} .mbtn button{flex:1;border:0;border-radius:12px;padding:12px;font-weight:700;font-size:15px}
+  .mbtn .g{background:#2a2f38;color:var(--text)} .mbtn .p{background:var(--accent);color:#10130a}
   .csum{flex:1;min-width:0;font-size:13.5px;color:var(--muted)}
   .csum b{color:var(--text);font-weight:600;white-space:nowrap} .csum b.bad,.chist .bad{color:#ff7a7f}
   .crow{display:flex;align-items:center;gap:10px;margin-top:10px}
@@ -361,7 +374,7 @@
         <label class="f">결과지 사진</label>
         <div class="btn ghost pick" style="width:100%">사진 찍기 · 선택<input type="file" id="ibPhoto" accept="image/*" aria-label="인바디 결과지 사진"></div>
         <img id="ibPrev" class="hidden" alt="선택한 인바디 결과지" style="width:100%;border-radius:10px;margin-top:8px">
-        <button class="ghost hidden" id="ibRead" type="button" style="width:100%;margin-top:8px">사진에서 수치 자동으로 읽기</button>
+        <button class="hidden" id="ibRead" type="button" style="width:100%;margin-top:8px;background:rgba(229,72,77,.16);border:1px solid #e5484d;color:#ff8f93;font-weight:700">사진에서 수치 자동으로 읽기</button>
         <div id="rmsg" class="muted" style="min-height:18px;margin-top:6px"></div>
         <div class="ibgrid">
           <div><label class="f" for="ibWeight">체중 (kg)</label><input id="ibWeight" type="number" inputmode="decimal" step="0.1" min="0"></div>
@@ -466,8 +479,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=11300946"></script>
-<script src="foods.js?v=11300946"></script>
+<script src="app.js?v=11300952"></script>
+<script src="foods.js?v=11300952"></script>
 <script>
 (function(){
   "use strict";
@@ -1542,6 +1555,7 @@
     renderProfile(); show("mainView"); loadCond(); loadDay(); loadGoals();
     var tb = tab && document.querySelector('#paneTabs button[data-p="' + tab + '"]'); if (tb) tb.click();
     afterPickReload();
+    monthlyPopup(qs.get("monthly") === "1");
   }
   // ---------- 오늘 컨디션 체크 (하루 한 번, 누르는 즉시 저장) ----------
   var cond = {cond:null, pain:[], ate:null, slept:null}, condOpen = false;
@@ -1596,6 +1610,66 @@
     drawCond(); $("condMsg").textContent = "";
     App.saveCond(member.id, today(), cond).then(function(){}, function(err){ $("condMsg").textContent = "저장하지 못했어요. " + errText(err); condOpen = true; drawCond(); });
   });
+
+  // ---------- 한 달 변화 알림: 처음 시작한 날부터 한 달이 찰 때마다, 앱을 켜면 지난 한 달의 변화를 한 번 보여준다 ----------
+  function plusMonths(d, n){ var x = new Date(d.getFullYear(), d.getMonth() + n, d.getDate()); if (x.getDate() !== d.getDate()) x = new Date(d.getFullYear(), d.getMonth() + n + 1, 0); return x; }
+  function monthlyPopup(force){
+    var m = member, key = "hh-monthly-" + m.id, t0 = new Date(), tday = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate());
+    var a = m.consented_at ? new Date(m.consented_at) : null; if (a) a = new Date(a.getFullYear(), a.getMonth(), a.getDate());
+    var n = 0; if (a) while (n < 600 && +plusMonths(a, n + 1) <= +tday) n++;
+    var seen = 0; try { seen = parseInt(localStorage.getItem(key) || "0", 10) || 0; } catch(_){}
+    if (!force && (mode === "trainer" || n < 1 || seen >= n)) return;
+    var start, end;
+    if (n >= 1){ start = plusMonths(a, n - 1); end = plusMonths(a, n); } else { end = new Date(+tday + 864e5); start = plusMonths(tday, -1); }   // 미리보기: 최근 한 달
+    var sY = ymd(start), eY = ymd(end), last = new Date(+end - 864e5);
+    Promise.all([App.listInbody(m.id).then(null, function(){ return []; }), App.listPrograms(m.id).then(null, function(){ return []; }),
+                 App.listWorkoutLogs(m.id, start.toISOString()).then(null, function(){ return []; }), App.mealDays(m.id, sY, ymd(last)).then(null, function(){ return []; })]).then(function(r){
+      if (member !== m || document.querySelector(".mback")) return;
+      var uniq = function(list){ var o = {}; list.forEach(function(x){ o[x] = 1; }); return Object.keys(o).length; };
+      var has = function(x){ return x.weight != null || x.smm != null || x.fat_pct != null; };
+      var ib = r[0].filter(has), inP = ib.filter(function(x){ return x.measured_on >= sY && x.measured_on < eY; });
+      var before = ib.filter(function(x){ return x.measured_on < sY; });
+      var cur = inP[inP.length - 1] || null, base = before[before.length - 1] || (inP.length > 1 ? inP[0] : null);
+      var lessons = uniq(r[1].map(function(x){ return String(x.workout_date); }).filter(function(d){ return d >= sY && d < eY; }));
+      var self = uniq(r[2].map(function(x){ return ymd(new Date(x.done_at)); }).filter(function(d){ return d >= sY && d < eY; }));
+      var diet = uniq(r[3].map(function(x){ return x.eaten_on; }));
+      var back = el("div", "mback"), box = el("div", "mbox"); box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", "한 달 변화");
+      box.appendChild(el("div", "k", n >= 1 ? "HH와 함께한 지 " + n + "개월" : "한 달 변화 미리보기"));
+      box.appendChild(el("h2", null, "지난 한 달, 이렇게 달라졌어요"));
+      box.appendChild(el("div", "per", (start.getMonth() + 1) + "." + start.getDate() + " ~ " + (last.getMonth() + 1) + "." + last.getDate()));
+      var good = 0, bad = 0;
+      if (cur){
+        [["체중", "weight", "kg", 0], ["골격근량", "smm", "kg", 1], ["체지방률", "fat_pct", "%", -1]].forEach(function(f){
+          if (cur[f[1]] == null) return;
+          var row = el("div", "mrow"); row.appendChild(el("span", null, f[0])); row.appendChild(el("b", null, r1(cur[f[1]]) + f[2]));
+          if (base && base[f[1]] != null){
+            var d = r1(cur[f[1]] - base[f[1]]), u = f[2] === "%" ? "%p" : "kg";
+            var cls = !d ? "eq" : !f[3] ? "eq" : (d > 0) === (f[3] > 0) ? "up" : "dn";
+            if (cls === "up") good++; if (cls === "dn") bad++;
+            row.appendChild(el("em", cls, !d ? "변화 없음" : (d > 0 ? "▲ " : "▼ ") + Math.abs(d) + u));
+          } else row.appendChild(el("em", "eq", "첫 기록"));
+          box.appendChild(row);
+        });
+        if (!base) box.appendChild(el("div", "none", "비교할 이전 인바디 기록이 없어요. 다음 달에는 이번 기록과 비교해서 보여드릴게요."));
+      } else box.appendChild(el("div", "none", "지난 한 달 동안 잰 인바디 기록이 없어요. 이번 달에 한 번 재두면 다음 달에 몸의 변화를 숫자로 보여드릴게요."));
+      var act = el("div", "mact");
+      [[lessons + "회", "수업"], [self + "회", "개인운동"], [diet + "일", "식단 기록"]].forEach(function(x){ var d = el("div"); d.appendChild(el("b", null, x[0])); d.appendChild(document.createTextNode(x[1])); act.appendChild(d); });
+      box.appendChild(act);
+      var total = lessons + self;
+      box.appendChild(el("div", "say", good && !bad ? "숫자가 증명하고 있어요. 지금 흐름 그대로 한 달만 더 가봐요!"
+        : good ? "좋아진 부분이 보여요. 아쉬운 부분은 다음 한 달에 같이 잡아봐요!"
+        : bad ? "몸은 천천히 따라와요. 이번 달은 식단 기록부터 하루씩 채워봐요!"
+        : total >= 8 ? "한 달 동안 " + total + "번이나 움직였어요. 꾸준함이 몸을 바꿉니다!"
+        : "다시 시작하기 좋은 날이에요. 이번 달 첫 운동부터 기록해 봐요!"));
+      var btns = el("div", "mbtn"), go = el("button", "g", "리포트 보기"), okb = el("button", "p", "확인"); go.type = okb.type = "button";
+      function close(){ try { if (n >= 1) localStorage.setItem(key, String(n)); } catch(_){} document.removeEventListener("keydown", onKey); back.remove(); }
+      function onKey(e){ if (e.key === "Escape") close(); }
+      okb.addEventListener("click", close);
+      go.addEventListener("click", function(){ close(); var tb = document.querySelector('#paneTabs button[data-p="report"]'); if (tb) tb.click(); });
+      back.addEventListener("click", function(e){ if (e.target === back) close(); }); document.addEventListener("keydown", onKey);
+      btns.appendChild(go); btns.appendChild(okb); box.appendChild(btns); back.appendChild(box); document.body.appendChild(back); okb.focus();
+    });
+  }
 
   // 회원은 처음 한 번 동의한 뒤에 시작한다
   var pending = null;
