@@ -1081,6 +1081,7 @@
   function alsoText(x){ var n = (x.also || []).filter(function(k){ return MUS[k]; }).map(function(k){ return MUS[k][0]; }), e = EQ[x.eq] || ""; return [e, n.length ? "+ " + n.join(" · ") : ""].filter(Boolean).join(" · "); }
   var EQ = {plate:"바벨", db:"덤벨", machine:"기구"};                              // 무게를 무엇으로 들었는지
   function noteOf(x){ return String(x.note || "").trim(); }
+  function alertMsg(card, text){ var n = card.querySelector(".delerr") || card.appendChild(el("div", "delerr none")); n.textContent = text; n.style.color = "var(--bad)"; }
   function loadClasses(){
     var box = $("classPane"); box.textContent = ""; box.appendChild(el("div", "card muted", "불러오는 중…"));
     Promise.all([App.listPrograms(member.id), condDays()]).then(function(res){
@@ -1095,7 +1096,15 @@
         var d = r.data || {}, sel = (d.sel || []).filter(function(k){ return MUS[k]; }), card = el("div", "card");
         var p = String(r.workout_date).split("-"), dt = new Date(+p[0], +p[1]-1, +p[2]);
         var head = el("div", "cls-date"); head.appendChild(el("b", null, p.join(".") + " (" + WD[dt.getDay()] + ")"));
-        if (mode === "trainer"){ var ed = el("a", "btn ghost sm", "수정"); ed.href = "program.html?id=" + encodeURIComponent(r.id); ed.style.marginLeft = "auto"; head.appendChild(ed); }
+        if (mode === "trainer"){ var ed = el("a", "btn ghost sm", "수정"); ed.href = "program.html?id=" + encodeURIComponent(r.id); ed.style.marginLeft = "auto"; head.appendChild(ed);
+          var del = el("button", "danger sm", "삭제"), armed = false; del.type = "button"; del.style.marginLeft = "6px";
+          del.addEventListener("click", function(){
+            if (!armed){ armed = true; del.textContent = "한 번 더"; setTimeout(function(){ armed = false; del.textContent = "삭제"; }, 3000); return; }
+            del.disabled = true;
+            App.deleteProgram(r.id).then(loadClasses, function(e){ del.disabled = false; armed = false; del.textContent = "삭제"; alertMsg(card, (e && e.message) || "삭제하지 못했어요. 다시 시도해 주세요."); });
+          });
+          head.appendChild(del);
+        }
         card.appendChild(head);
         var cl = condLine(cby[r.workout_date]); if (cl) card.appendChild(cl);
         var parts = [], addPart = function(k){ var n = MUS[k] && MUS[k][1]; if (n && parts.indexOf(n) < 0) parts.push(n); };
