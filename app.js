@@ -113,14 +113,14 @@
     updateMeal: function(id, patch){ return need().from("meals").update(patch).eq("id", id).then(ok); },
     removePhotos: function(paths){ return need().storage.from("meal-photos").remove(paths).then(function(){}, function(){}); },
     // 식사 사진에서 음식과 탄단지를 추정한다 (서버에 AI 키가 등록되어 있을 때만 동작)
-    readMeal: function(blob, note){
+    readMeal: function(blob, note, memberId){
       return new Promise(function(res, rej){ var fr = new FileReader(); fr.onload = function(){ res(String(fr.result).split(",")[1] || ""); }; fr.onerror = rej; fr.readAsDataURL(blob); })
-        .then(function(b64img){ return need().functions.invoke("meal-read", {body:{image:b64img, note:note || ""}}); })
+        .then(function(b64img){ return need().functions.invoke("meal-read", {body:{image:b64img, note:note || "", member_id:memberId || undefined}}); })
         .then(function(r){
           var d = r && r.data;
           if (!d || r.error) throw new Error("사진을 분석하지 못했어요. 잠시 뒤 다시 시도하거나 음식을 직접 담아주세요.");
           App.aiCheck();
-          if (d.error) throw new Error({not_configured:"사진 분석이 아직 설정되지 않았어요. 음식을 직접 담아주세요.", bad_key:"사진 분석 키가 올바르지 않아요. 트레이너에게 알려주세요.",
+          if (d.error) throw new Error({limit:App.AI_LIMIT_MSG + " 음식은 검색하거나 직접 입력해 주세요.", ended:"사진 분석을 쓸 수 없어요. 음식은 검색하거나 직접 입력해 주세요.", need_member:"화면을 새로고침한 뒤 다시 시도해 주세요.", not_configured:"사진 분석이 아직 설정되지 않았어요. 음식을 직접 담아주세요.", bad_key:"사진 분석 키가 올바르지 않아요. 트레이너에게 알려주세요.",
             billing_or_request:"사진 분석을 쓸 수 없는 상태예요(크레딧 또는 설정 확인 필요). 음식을 직접 담아주세요.", not_food:"음식 사진으로 보이지 않아요.",
             unreadable:"사진에서 음식을 알아보지 못했어요. 음식을 직접 담아주세요."}[d.error] || "사진을 분석하지 못했어요. 음식을 직접 담아주세요.");
           return d.items || [];
@@ -207,14 +207,14 @@
     },
 
     // 인바디 결과지 사진에서 수치를 읽는다 (서버에 AI 키가 등록되어 있을 때만 동작)
-    readInbody: function(blob){
+    readInbody: function(blob, memberId){
       return new Promise(function(res, rej){ var fr = new FileReader(); fr.onload = function(){ res(String(fr.result).split(",")[1] || ""); }; fr.onerror = rej; fr.readAsDataURL(blob); })
-        .then(function(b64img){ return need().functions.invoke("inbody-read", {body:{image:b64img}}); })
+        .then(function(b64img){ return need().functions.invoke("inbody-read", {body:{image:b64img, member_id:memberId || undefined}}); })
         .then(function(r){
           var d = r && r.data;
           if (!d || r.error) throw new Error("사진을 읽지 못했어요. 잠시 뒤 다시 시도하거나 직접 적어주세요.");
           App.aiCheck();
-          if (d.error) throw new Error({not_configured:"자동 읽기가 아직 설정되지 않았어요. 수치를 직접 적어주세요.", bad_key:"자동 읽기 키가 올바르지 않아요. 트레이너에게 알려주세요.",
+          if (d.error) throw new Error({limit:App.AI_LIMIT_MSG + " 수치는 직접 적어주세요.", ended:"자동 읽기를 쓸 수 없어요. 수치를 직접 적어주세요.", need_member:"화면을 새로고침한 뒤 다시 시도해 주세요.", not_configured:"자동 읽기가 아직 설정되지 않았어요. 수치를 직접 적어주세요.", bad_key:"자동 읽기 키가 올바르지 않아요. 트레이너에게 알려주세요.",
             billing_or_request:"자동 읽기를 쓸 수 없는 상태예요(크레딧 또는 설정 확인 필요). 수치를 직접 적어주세요.", not_inbody:"인바디 결과지로 보이지 않아요. 용지 전체가 나오게 다시 찍어주세요.",
             unreadable:"수치를 읽지 못했어요. 밝은 곳에서 용지 전체가 나오게 다시 찍어주세요."}[d.error] || "사진을 읽지 못했어요. 직접 적어주세요.");
           return d.values || {};
@@ -232,6 +232,9 @@
 
     // ---------- HH: 관리자가 고른 용품·보조제·식품·운동복 목록 (관리자만 넣고 고친다. 다른 트레이너는 보기만, 회원은 못 본다) ----------
     listHH: function(){ return need().from("hh_items").select("id,cat,name,url,note,created_at").order("created_at").limit(400).then(ok); },
+    // AI 사진 분석: 회원 한 명당 한 달 10회 (관리자의 회원은 제한 없음 → null)
+    AI_LIMIT_MSG: "이번 달 AI 사진 분석 10회를 모두 썼어요. 다음 달 1일부터 다시 쓸 수 있어요.",
+    aiQuota: function(memberId){ return need().rpc("ai_quota", {p_member:memberId}).then(ok).then(function(v){ return v && typeof v.left === "number" ? v : null; }, function(){ return null; }); },
     isOwner: function(){ return need().rpc("is_app_owner").then(ok).then(function(v){ return v === true; }, function(){ return false; }); },   // 목록을 넣고 고칠 수 있는 관리자인지
     addHH: function(row){ return need().from("hh_items").insert(row).select("id").single().then(ok); },
     updateHH: function(id, patch){ return need().from("hh_items").update(patch).eq("id", id).then(ok); },

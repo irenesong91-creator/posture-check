@@ -113,17 +113,14 @@ Deno.serve(async (req) => {
     const { data: who } = await user.auth.getUser();
     if (!who?.user?.id) return json({ error: "sign in required" }, 401);
     const uid = who.user.id;
-    // 회원 폴더가 있는 사람(회원 본인 또는 담당 트레이너)만 쓸 수 있다
-    const { data: mine } = await user.from("members").select("id,user_id,ended_at").limit(50);
-    if (!mine || !mine.length) return json({ error: "no access" }, 403);
-    // 만료 회원 본인은 쓸 수 없다 (담당 트레이너가 대신 입력할 때는 쓸 수 있다)
-    if (mine.every((m) => m.user_id === uid && m.ended_at)) return json({ error: "ended" }, 403);
-
     const body = await req.json().catch(() => ({}));
     const image = String(body.image ?? "");
     if (!/^[A-Za-z0-9+/=]+$/.test(image) || image.length < 2000 || image.length > 4_000_000) return json({ error: "image" }, 400);
     // 메모는 사용자가 적은 글이므로 지시가 아니라 참고 자료로만 넘긴다
     const note = String(body.note ?? "").replace(/[\u0000-\u001f<>]/g, " ").slice(0, 200).trim();
+    // 써도 되는지(권한 · 만료 회원 · 회원 한 명당 월 횟수)는 DB가 판단하고, 횟수도 거기서 센다
+    const { data: gate, error: gerr } = await user.rpc("ai_gate", { p_member: typeof body.member_id === "string" ? body.member_id : null, p_fn: "meal-read" });
+    if (gerr || gate !== "ok") return json({ error: gerr ? "failed" : String(gate) }, gerr ? 500 : gate === "no_access" ? 403 : 200);
 
     let res = await ask(MODEL, image, note, uid);
     // 못 알아봤으면(오류가 아니라 인식 실패일 때만) 더 정확한 모델로 한 번 더 본다
