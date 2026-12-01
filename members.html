@@ -69,6 +69,13 @@
   .chip.fb{background:var(--accent);color:#10130a}
   .inv{display:flex;align-items:center;gap:6px;padding:9px 0;border-top:1px solid var(--line)} .inv:first-child{margin-top:8px}
   .inv span{flex:1;min-width:0} .inv b{display:block;font-size:13.5px} .inv small{display:block;color:var(--muted);font-size:12px;word-break:break-all}
+  .ordbar{display:flex;align-items:center;gap:8px;margin:0 0 10px;flex-wrap:wrap}
+  .ordbar .seg{display:inline-flex;border:1px solid var(--line);border-radius:99px;overflow:hidden}
+  .ordbar .seg button{border:0;border-radius:0;min-height:34px;padding:4px 14px;font-size:13px;background:transparent;color:var(--muted)}
+  .ordbar .seg button.on{background:var(--accent);color:#10130a}
+  .folder .mv{display:flex;flex-direction:column;gap:4px;margin-left:auto;flex:none}
+  .folder .mv i{font-style:normal;display:flex;align-items:center;justify-content:center;width:44px;height:36px;border:1px solid var(--line);border-radius:10px;color:var(--text);font-size:15px}
+  .folder .mv i.off{opacity:.25}
   .endh{display:flex;align-items:center;gap:8px;width:100%;margin:14px 0 8px;background:transparent;border:1px dashed var(--line);border-radius:14px;padding:12px 14px;color:var(--text);text-align:left;justify-content:flex-start}
   .endh b{font-size:14.5px} .endh small{color:var(--muted);font-size:12.5px;font-weight:500;flex:1;min-width:0}
   .endh .arw{color:#ff6b70;font-size:20px;line-height:1;transition:transform .15s} .endh[aria-expanded="true"] .arw{transform:rotate(180deg)}
@@ -165,6 +172,13 @@
         <button class="primary" type="submit" style="flex:0 0 92px">추가</button>
       </form>
       <div id="msg"></div>
+    </div>
+    <div class="ordbar hidden" id="ordBar">
+      <div class="seg" role="group" aria-label="회원 순서">
+        <button type="button" id="ordName">가나다순</button><button type="button" id="ordMine">내 순서</button>
+      </div>
+      <button type="button" class="ghost sm hidden" id="ordEdit">순서 바꾸기</button>
+      <span id="ordMsg" class="muted" style="font-size:12px"></span>
     </div>
     <div id="folders"></div>
     <div class="ailine" id="aiLine">
@@ -281,7 +295,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12011456"></script>
+<script src="app.js?v=12011858"></script>
 <script>
 (function(){
   "use strict";
@@ -543,10 +557,48 @@
   function openList(){
     cur = null; show("listView");
     var box = $("folders"); box.textContent = ""; box.appendChild(el("div", "muted", "불러오는 중…"));
-    App.listMembers().then(function(list){
-      box.textContent = ""; rowEls = {}; loadAi(); loadInvites();
+    App.listMembers().then(function(list){ loadAi(); loadInvites(); ordEditing = false; allMembers = list; drawList(); },
+      function(err){ box.textContent = ""; box.appendChild(el("div", "muted err", korErr(err))); });
+  }
+  // ---------- 회원 순서: 가나다순 또는 트레이너가 정한 순서 ----------
+  var allMembers = [], ordMode = "name", ordEditing = false;
+  try { if (localStorage.getItem("hh-order") === "mine") ordMode = "mine"; } catch(_){}
+  function byName(a, b){ return String(a.name).localeCompare(String(b.name), "ko"); }
+  function byMine(a, b){ var x = a.sort_order, y = b.sort_order; if (x == null && y == null) return byName(a, b); if (x == null) return 1; if (y == null) return -1; return x - y || byName(a, b); }
+  function ordSync(){
+    $("ordName").className = ordMode === "name" ? "on" : ""; $("ordMine").className = ordMode === "mine" ? "on" : "";
+    $("ordName").setAttribute("aria-pressed", ordMode === "name" ? "true" : "false"); $("ordMine").setAttribute("aria-pressed", ordMode === "mine" ? "true" : "false");
+    $("ordEdit").classList.toggle("hidden", ordMode !== "mine"); $("ordEdit").textContent = ordEditing ? "완료" : "순서 바꾸기"; $("ordEdit").className = (ordEditing ? "primary" : "ghost") + " sm" + (ordMode !== "mine" ? " hidden" : "");
+  }
+  function ordSet(mode){ ordMode = mode; ordEditing = false; try { localStorage.setItem("hh-order", mode); } catch(_){} say($("ordMsg"), ""); drawList(); }
+  $("ordName").addEventListener("click", function(){ ordSet("name"); });
+  $("ordMine").addEventListener("click", function(){ ordSet("mine"); });
+  $("ordEdit").addEventListener("click", function(){
+    var live = allMembers.filter(function(m){ return !m.ended_at; }).sort(byMine), changed = [];
+    if (!ordEditing){
+      live.forEach(function(m, i){ if (!("_orig" in m)) m._orig = m.sort_order; m.sort_order = i; });   // 지금 보이는 순서대로 번호를 매겨 두고 옮기기 시작한다
+      ordEditing = true; say($("ordMsg"), "▲▼를 눌러 자리를 옮기고 「완료」를 누르세요."); drawList(); return;
+    }
+    live.forEach(function(m, i){ m.sort_order = i; if (m._orig !== i){ m._orig = i; changed.push({id:m.id, order:i}); } });
+    ordEditing = false; drawList();
+    if (!changed.length){ say($("ordMsg"), ""); return; }
+    say($("ordMsg"), "저장하는 중…");
+    App.saveMemberOrder(changed).then(function(){ say($("ordMsg"), "순서를 저장했어요.", "ok"); }, function(e){ say($("ordMsg"), korErr(e), "err"); });
+  });
+  function ordMove(m, dir){
+    var live = allMembers.filter(function(x){ return !x.ended_at; }).sort(byMine), i = live.indexOf(m), j = i + dir;
+    if (i < 0 || j < 0 || j >= live.length) return;
+    live.splice(i, 1); live.splice(j, 0, m); live.forEach(function(x, k){ x.sort_order = k; });      // 「완료」를 누를 때 바뀐 것만 저장한다
+    drawList();
+    var b = document.querySelector('.folder[data-id="' + m.id + '"]'); if (b) b.scrollIntoView({block:"nearest"});
+  }
+  function drawList(){
+    var box = $("folders"), list = allMembers;
+    {
+      box.textContent = ""; rowEls = {};
+      $("ordBar").classList.toggle("hidden", list.filter(function(m){ return !m.ended_at; }).length < 2); ordSync();
       if (!list.length){ box.appendChild(el("div", "muted", "아직 회원이 없어요. 위에서 이름을 적고 추가해 보세요.")); return; }
-      var live = list.filter(function(m){ return !m.ended_at; }), ended = list.filter(function(m){ return m.ended_at; });
+      var live = list.filter(function(m){ return !m.ended_at; }).sort(ordMode === "mine" ? byMine : byName), ended = list.filter(function(m){ return m.ended_at; }).sort(byName);
       if (!live.length) box.appendChild(el("div", "muted", "관리 중인 회원이 없어요."));
       var endBox = null;
       if (ended.length){
@@ -556,21 +608,30 @@
         eh.addEventListener("click", function(){ endOpen = !endOpen; eh.setAttribute("aria-expanded", endOpen ? "true" : "false"); endBox.classList.toggle("hidden", !endOpen); });
       }
       live.concat(ended).forEach(function(m){
-        var b = el("button", "folder" + (m.ended_at ? " ended" : "")); b.type = "button";
+        var b = el("button", "folder" + (m.ended_at ? " ended" : "")); b.type = "button"; b.dataset.id = m.id;
+        var moving = ordEditing && !m.ended_at;
         b.insertAdjacentHTML("beforeend", '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h3.6c.7 0 1.3.3 1.8.8L12.5 6.5h6A2.5 2.5 0 0 1 21 9v8.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>');
         var t = el("span"); t.appendChild(el("b", null, m.name)); t.appendChild(el("small", null, m.goal || "운동 목적 미입력"));
         var cd = el("small", "act cond"); t.appendChild(cd);
         var ib = el("small", "act"); t.appendChild(ib);
         var ac = el("small", "act"); t.appendChild(ac);
         var chips = el("span", "chips");
-        b.appendChild(t); b.appendChild(chips); b.appendChild(el("span", "go", "›"));
+        b.appendChild(t);
+        if (moving){
+          var mv = el("span", "mv"), i0 = live.indexOf(m);
+          [["▲", -1, "위로"], ["▼", 1, "아래로"]].forEach(function(d){
+            var k = el("i", (d[1] < 0 ? i0 === 0 : i0 === live.length - 1) ? "off" : null, d[0]); k.setAttribute("role", "button"); k.setAttribute("aria-label", m.name + " " + d[2]);
+            k.addEventListener("click", function(e){ e.stopPropagation(); ordMove(m, d[1]); }); mv.appendChild(k);
+          });
+          b.appendChild(mv);
+        } else { b.appendChild(chips); b.appendChild(el("span", "go", "›")); }
         rowEls[m.id] = {sub:t.querySelector("small"), cond:cd, ib:ib, act:ac, chips:chips};
-        b.addEventListener("click", function(){ openMember(m.id); });
+        b.addEventListener("click", function(){ if (!moving) openMember(m.id); });
         (m.ended_at ? endBox : box).appendChild(b);
       });
       if (endBox){ box.appendChild(eh); box.appendChild(endBox); }
       boardAt = Date.now(); renderBoard(live);
-    }, function(err){ box.textContent = ""; box.appendChild(el("div", "muted err", korErr(err))); });
+    }
   }
   $("addForm").addEventListener("submit", function(e){
     e.preventDefault();
