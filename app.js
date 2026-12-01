@@ -67,6 +67,16 @@
       return need().from("programs").select("id,workout_date,data,updated_at").eq("member_id", memberId)
         .order("workout_date", {ascending:false}).order("updated_at", {ascending:false}).limit(60).then(ok);
     },
+    // 수업 후 추가 운동 체크: {programId:{itemId:1}}
+    listExtraChecks: function(memberId){
+      return need().from("extra_checks").select("program_id,item").eq("member_id", memberId).limit(2000).then(ok).then(function(rows){
+        var by = {}; rows.forEach(function(r){ (by[r.program_id] = by[r.program_id] || {})[r.item] = 1; }); return by;
+      });
+    },
+    setExtraCheck: function(programId, memberId, item, on){
+      if (on) return need().from("extra_checks").upsert({program_id:programId, member_id:memberId, item:item}, {onConflict:"program_id,item"}).then(ok);
+      return need().from("extra_checks").delete().eq("program_id", programId).eq("item", item).then(ok);
+    },
     getProgram: function(id){ return need().from("programs").select("id,member_id,workout_date,data").eq("id", id).single().then(ok); },
     saveProgram: function(id, memberId, date, data){
       var row = {member_id:memberId, workout_date:date, data:data, updated_at:new Date().toISOString()};
@@ -292,12 +302,13 @@
       return Promise.all([
         s.from("meals").select("member_id,eaten_on,meal_type,created_by,created_at").gte("eaten_on", fromYmd).limit(1000).then(ok),
         s.from("diet_feedback").select("member_id,day").gte("day", fromYmd).limit(1000).then(ok),
-        s.from("programs").select("member_id,workout_date").gte("workout_date", weekYmd).limit(1000).then(ok),
+        s.from("programs").select("id,member_id,workout_date,data").gte("workout_date", weekYmd).limit(1000).then(ok),
         s.from("workout_logs").select("member_id,done_at,created_by").gte("done_at", sinceIso).limit(1000).then(ok),
         s.from("inbody_records").select("member_id,created_at,created_by").gte("created_at", sinceIso).limit(300).then(ok),
         s.from("condition_checks").select("member_id,day,cond,pain,ate,slept").eq("day", todayYmd).limit(500).then(ok, function(){ return []; }),
-        s.from("inbody_records").select("member_id,measured_on,smm,fat_pct,created_at").order("measured_on").order("created_at").limit(2000).then(ok, function(){ return []; })
-      ]).then(function(r){ return {meals:r[0], fb:r[1], programs:r[2], logs:r[3], inbody:r[4], conds:r[5], trend:r[6]}; });
+        s.from("inbody_records").select("member_id,measured_on,smm,fat_pct,created_at").order("measured_on").order("created_at").limit(2000).then(ok, function(){ return []; }),
+        s.from("extra_checks").select("program_id,item").gte("created_at", weekYmd + "T00:00:00+09:00").limit(2000).then(ok, function(){ return []; })
+      ]).then(function(r){ return {meals:r[0], fb:r[1], programs:r[2], logs:r[3], inbody:r[4], conds:r[5], trend:r[6], xchecks:r[7]}; });
     },
 
     // ---------- 동의, 탈퇴 ----------

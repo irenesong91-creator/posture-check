@@ -252,6 +252,17 @@
   small.co.tip{color:var(--accent)}
   .exnote{font-size:12.5px;line-height:1.5;color:var(--accent);background:rgba(200,242,81,.08);border-radius:8px;padding:6px 9px;margin:2px 0 6px}
   .exnote:before{content:"💬 "}
+  .xbox{border:1px solid #6b5522;border-radius:12px;background:rgba(245,184,74,.06);margin:4px 0 10px;overflow:hidden}
+  .xbox.alldone{border-color:#2f6b47;background:rgba(90,210,140,.06)}
+  .xh{display:flex;align-items:center;gap:8px;width:100%;background:transparent;border:0;border-radius:0;padding:11px 12px;color:var(--text);text-align:left;min-height:44px;justify-content:flex-start}
+  .xh b{font-size:14.5px;color:#f5b84a} .xbox.alldone .xh b{color:var(--good)} .xh small{color:var(--muted);font-size:12.5px;font-weight:600;flex:1}
+  .xh .arw{color:#ff6b70;font-size:20px;line-height:1;transition:transform .15s} .xh[aria-expanded="true"] .arw{transform:rotate(180deg)}
+  .xbody{padding:0 10px 10px}
+  .xr{display:flex;align-items:center;gap:10px;width:100%;background:#0f1215;border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin-top:6px;color:var(--text);text-align:left;min-height:48px;justify-content:flex-start}
+  .xr i{flex:none;width:26px;height:26px;border-radius:8px;border:2px solid var(--muted);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:15px;font-weight:800;color:transparent}
+  .xr.on i{background:var(--good);border-color:var(--good);color:#0b1a11}
+  .xr span{min-width:0;flex:1} .xr b{display:block;font-size:14.5px;font-weight:600} .xr small{display:block;color:var(--muted);font-size:12.5px;margin-top:1px}
+  .xr.on b{color:var(--muted);text-decoration:line-through} .xr:disabled{opacity:1}
   .fbbox{background:#0f1215;border-radius:10px;padding:12px;font-size:14px;line-height:1.6;white-space:pre-wrap;margin-top:4px}
   .fbbox small{display:block;color:var(--muted);font-size:12px;font-weight:600;margin-bottom:4px}
   #photoPrev{width:100%;max-height:240px;object-fit:cover;border-radius:10px;margin-top:8px}
@@ -528,8 +539,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12011858"></script>
-<script src="foods.js?v=12011858"></script>
+<script src="app.js?v=12012002"></script>
+<script src="foods.js?v=12012002"></script>
 <script>
 (function(){
   "use strict";
@@ -1081,10 +1092,39 @@
   function alsoText(x){ var n = (x.also || []).filter(function(k){ return MUS[k]; }).map(function(k){ return MUS[k][0]; }), e = EQ[x.eq] || ""; return [e, n.length ? "+ " + n.join(" · ") : ""].filter(Boolean).join(" · "); }
   var EQ = {plate:"바벨", db:"덤벨", machine:"기구"};                              // 무게를 무엇으로 들었는지
   function noteOf(x){ return String(x.note || "").trim(); }
+  // 수업 후 추가 운동: 접힌 한 줄 → 누르면 목록. 회원이 한 것을 체크한다 (트레이너는 보기만)
+  function extraBox(prog, xs, done, open){
+    var wrap = el("div", "xbox"), cnt = function(){ return xs.filter(function(x){ return done[x.id]; }).length; };
+    var head = el("button", "xh"); head.type = "button";
+    var lab = el("b", null, "수업 후 추가 운동"), sm = el("small"), ar = el("span", "arw", "▾"); ar.setAttribute("aria-hidden", "true");
+    head.appendChild(lab); head.appendChild(sm); head.appendChild(ar);
+    var body = el("div", "xbody");
+    function sync(){ var n = cnt(), all = n === xs.length; sm.textContent = all ? "모두 완료!" : n + "/" + xs.length + " 완료"; wrap.classList.toggle("alldone", all); }
+    function setOpen(on){ head.setAttribute("aria-expanded", on ? "true" : "false"); body.classList.toggle("hidden", !on); }
+    head.addEventListener("click", function(){ setOpen(head.getAttribute("aria-expanded") !== "true"); });
+    xs.forEach(function(x){
+      var row = el("button", "xr" + (done[x.id] ? " on" : "")); row.type = "button"; row.setAttribute("role", "checkbox"); row.setAttribute("aria-checked", done[x.id] ? "true" : "false");
+      var bits = [wtText(x) === "-" ? "" : wtText(x), String(x.reps || "").trim() ? x.reps + "회" : "", String(x.sets || "").trim() ? x.sets + "세트" : ""].filter(Boolean);
+      row.appendChild(el("i", null, "✓")); var t = el("span"); t.appendChild(el("b", null, x.name)); if (bits.length) t.appendChild(el("small", null, bits.join(" · "))); row.appendChild(t);
+      if (mode === "trainer"){ row.disabled = true; row.title = "회원이 하고 나서 체크해요"; }
+      else row.addEventListener("click", function(){
+        var on = !done[x.id]; row.disabled = true;
+        App.setExtraCheck(prog.id, member.id, x.id, on).then(function(){
+          if (on) done[x.id] = 1; else delete done[x.id];
+          row.disabled = false; row.classList.toggle("on", on); row.setAttribute("aria-checked", on ? "true" : "false"); sync();
+        }, function(){ row.disabled = false; });
+      });
+      body.appendChild(row);
+    });
+    if (mode === "trainer") body.appendChild(el("div", "none", "회원이 하고 나서 직접 체크해요."));
+    wrap.appendChild(head); wrap.appendChild(body); sync(); setOpen(!!open && mode !== "trainer" && cnt() < xs.length);
+    return wrap;
+  }
   function alertMsg(card, text){ var n = card.querySelector(".delerr") || card.appendChild(el("div", "delerr none")); n.textContent = text; n.style.color = "var(--bad)"; }
   function loadClasses(){
     var box = $("classPane"); box.textContent = ""; box.appendChild(el("div", "card muted", "불러오는 중…"));
-    Promise.all([App.listPrograms(member.id), condDays()]).then(function(res){
+    Promise.all([App.listPrograms(member.id), condDays(), App.listExtraChecks(member.id).then(null, function(){ return {}; })]).then(function(res){
+      var xdone = res[2] || {}, firstCard = true;
       var rows = res[0], cby = res[1];
       box.textContent = "";
       if (mode === "trainer"){                       // 트레이너는 여기서 바로 수업 기록을 쓰러 간다
@@ -1129,7 +1169,10 @@
           } else m.appendChild(el("div", "none", "기록된 운동 없음"));
           card.appendChild(m);
         });
-        if (!sel.length) card.appendChild(el("div", "none", "기록된 운동이 없어요."));
+        var xs = (Array.isArray(d.extra) ? d.extra : []).filter(function(x){ return x && x.id && (x.name || "").trim(); });
+        if (!sel.length && !xs.length) card.appendChild(el("div", "none", "기록된 운동이 없어요."));
+        if (xs.length) card.appendChild(extraBox(r, xs, xdone[r.id] = xdone[r.id] || {}, firstCard));
+        firstCard = false;
         if ((d.feedback || "").trim()){ var fb = el("div", "fbbox"); fb.appendChild(el("small", null, "트레이너 피드백")); fb.appendChild(document.createTextNode(d.feedback.trim())); card.appendChild(fb); }
         var mg = mediaBox(d.media); if (mg) card.appendChild(mg);
         box.appendChild(card);

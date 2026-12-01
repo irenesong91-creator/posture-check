@@ -297,7 +297,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12011858"></script>
+<script src="app.js?v=12012002"></script>
 <script>
 (function(){
   "use strict";
@@ -462,6 +462,14 @@
         mark(m, r.eaten_on, r.created_at).meal[r.meal_type || "식사"] = 1;
       });
       b.programs.forEach(function(r){ (les[r.member_id] = les[r.member_id] || {})[r.workout_date] = 1; });
+      // 수업 후 추가 운동: 이번 주에 낸 것 가운데 가장 최근 수업 것의 진행 (한 것 / 낸 것)
+      var xck = {}; (b.xchecks || []).forEach(function(c){ (xck[c.program_id] = xck[c.program_id] || {})[c.item] = 1; });
+      var xof = {};
+      b.programs.forEach(function(r){
+        var xs = ((r.data || {}).extra || []).filter(function(x){ return x && x.id && (x.name || "").trim(); }); if (!xs.length) return;
+        var cur = xof[r.member_id]; if (cur && cur.day >= r.workout_date) return;
+        xof[r.member_id] = {day:r.workout_date, n:xs.length, k:xs.filter(function(x){ return (xck[r.id] || {})[x.id]; }).length};
+      });
       b.logs.forEach(function(r){
         var m = by[r.member_id], t = new Date(r.done_at); if (!m) return;
         if (+t >= +ws) (slf[m.id] = slf[m.id] || {})[ymd(t)] = 1;
@@ -483,6 +491,8 @@
         var gl = m.lesson_per_week || 0, gs = m.self_per_week || 0, nl = Object.keys(les[m.id] || {}).length, ns = Object.keys(slf[m.id] || {}).length, parts = [];
         if (gl) parts.push("수업 " + nl + "/" + gl); if (gs) parts.push("개인운동 " + ns + "/" + gs);
         if (parts.length){ r.sub.textContent = "이번 주 " + parts.join(" · "); if ((!gl || nl >= gl) && (!gs || ns >= gs)) r.sub.style.color = "var(--good)"; }
+        var xo = xof[m.id]; r.xt.textContent = ""; r.xt.className = "act";
+        if (xo){ r.xt.textContent = "추가 운동 " + (xo.k >= xo.n ? "모두 완료" : xo.k + "/" + xo.n); if (xo.k >= xo.n) r.xt.className = "act ib g"; }
         r.chips.textContent = "";
         if (needDiet[m.id]){ var c1 = el("em", "chip fb", "식단 피드백"); c1.title = "오늘 식단이 올라왔는데 아직 피드백이 없어요"; r.chips.appendChild(c1); }
         if (needSelf[m.id]){ var c2 = el("em", "chip self", "개인운동 확인"); c2.title = "오늘 개인운동 인증이 새로 올라왔어요"; r.chips.appendChild(c2); }
@@ -624,6 +634,7 @@
         var t = el("span"); t.appendChild(el("b", null, m.name)); t.appendChild(el("small", null, m.goal || "운동 목적 미입력"));
         var cd = el("small", "act cond"); t.appendChild(cd);
         var ib = el("small", "act"); t.appendChild(ib);
+        var xt = el("small", "act"); t.appendChild(xt);
         var ac = el("small", "act"); t.appendChild(ac);
         var chips = el("span", "chips");
         b.appendChild(t);
@@ -635,7 +646,7 @@
           });
           b.appendChild(mv);
         } else { b.appendChild(chips); b.appendChild(el("span", "go", "›")); }
-        rowEls[m.id] = {sub:t.querySelector("small"), cond:cd, ib:ib, act:ac, chips:chips};
+        rowEls[m.id] = {sub:t.querySelector("small"), cond:cd, ib:ib, xt:xt, act:ac, chips:chips};
         b.addEventListener("click", function(){ if (!moving) openMember(m.id); });
         (m.ended_at ? endBox : box).appendChild(b);
       });
