@@ -37,7 +37,7 @@
     listMembers: function(){
       return App.session().then(function(s){
         if (!s) return [];
-        return need().from("members").select("id,name,goal,lesson_per_week,self_per_week,user_id,trainer_id,created_at").eq("trainer_id", s.user.id).order("name").then(ok);
+        return need().from("members").select("id,name,goal,lesson_per_week,self_per_week,user_id,trainer_id,ended_at,created_at").eq("trainer_id", s.user.id).order("name").then(ok);
       });
     },
     addMember: function(name){ return need().from("members").insert({name:name}).select("id,name").single().then(ok); },

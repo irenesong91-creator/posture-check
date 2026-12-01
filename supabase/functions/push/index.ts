@@ -56,7 +56,7 @@ Deno.serve(async (req) => {
       const d = Array.isArray(due) ? due[0] : due;
       if (!d || !d.kind) return json({ sent: 0 });
       const left = "$" + Number(d.remain ?? 0).toFixed(2);
-      const text = d.kind === "empty" ? "AI 크레딧이 모두 떨어져 사진 분석이 멈췄어요. Claude Console에서 충전해 주세요."
+      const text = d.kind === "empty" ? "AI 크레딧이 모두 떨어져 사진 분석이 멈추었어요. Claude Console에서 충전해 주세요."
         : d.kind === "verylow" ? `AI 사진 분석 크레딧이 거의 다 떨어졌어요. (약 ${left} 남음) 앱을 열어 바로 결제할 수 있어요.`
         : `AI 사진 분석 크레딧이 10달러 아래로 내려갔어요. (약 ${left} 남음) 앱을 열어 바로 결제할 수 있어요.`;
       const ids = (d.recipients ?? []).slice(0, 5);
@@ -76,13 +76,14 @@ Deno.serve(async (req) => {
     const kind = KINDS[String(body.kind)];
     if (!kind) return json({ error: "kind" }, 400);
     // 본인 권한으로 읽으므로, 이 폴더의 회원이나 담당 트레이너가 아니면 여기서 걸러진다
-    const { data: m } = await user.from("members").select("id,name,trainer_id,user_id").eq("id", String(body.member_id)).maybeSingle();
+    const { data: m } = await user.from("members").select("id,name,trainer_id,user_id,ended_at").eq("id", String(body.member_id)).maybeSingle();
     if (!m) return json({ error: "no access" }, 403);
     const fromTrainer = m.trainer_id === uid;
     if (!fromTrainer && m.user_id !== uid) return json({ error: "no access" }, 403);
     const to = fromTrainer ? m.user_id : m.trainer_id;
     const text = fromTrainer ? kind[1] : (kind[0] ? kind[0](m.name) : null);
     if (!to || to === uid || !text) return json({ sent: 0 });
+    if (!fromTrainer && m.ended_at) return json({ sent: 0 });                 // 만료 회원의 기록은 트레이너에게 알리지 않는다
 
     const day = /^\d{4}-\d{2}-\d{2}$/.test(String(body.day ?? "")) ? `&d=${body.day}` : "";
     const url = SITE + (fromTrainer ? `diet.html?tab=${kind[2]}${day}` : `diet.html?m=${m.id}&tab=${kind[2]}${day}`);

@@ -27,8 +27,8 @@
     font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;-webkit-font-smoothing:antialiased}
   .wrap{max-width:720px;margin:0 auto;padding:16px 16px 56px}
   nav{display:flex;gap:6px;margin-bottom:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px}
-  nav a{flex:1;text-align:center;padding:11px 8px;border-radius:10px;color:var(--muted);text-decoration:none;font-weight:700;font-size:14px}
-  nav a.on{background:var(--line);color:var(--text)}
+  nav a{flex:1;text-align:center;padding:11px 8px;border-radius:10px;color:var(--accent);background:rgba(200,242,81,.10);text-decoration:none;font-weight:700;font-size:14px}
+  nav a.on{background:var(--accent);color:#10130a}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
   h1{font-size:20px;margin:0;letter-spacing:-.02em}
   h2{font-size:15px;margin:0 0 10px}
@@ -67,6 +67,10 @@
   .folder .chips{margin-left:auto;display:flex;flex-direction:column;gap:4px;align-items:flex-end;flex:none}
   .chip{font-style:normal;font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap}
   .chip.fb{background:var(--accent);color:#10130a}
+  .endh{display:flex;align-items:center;gap:8px;width:100%;margin:14px 0 8px;background:transparent;border:1px dashed var(--line);border-radius:14px;padding:12px 14px;color:var(--text);text-align:left;justify-content:flex-start}
+  .endh b{font-size:14.5px} .endh small{color:var(--muted);font-size:12.5px;font-weight:500;flex:1;min-width:0}
+  .endh .arw{color:#ff6b70;font-size:20px;line-height:1;transition:transform .15s} .endh[aria-expanded="true"] .arw{transform:rotate(180deg)}
+  .folder.ended{opacity:.75} .folder.ended svg{color:var(--muted)}
   .chip.self{background:#2f6fed;color:#fff}
   .chip.ibg{background:rgba(90,210,140,.18);color:var(--good);border:1px solid var(--good)}
   .chip.ibb{background:rgba(229,72,77,.16);color:#ff7a7f;border:1px solid #e5484d}
@@ -242,13 +246,20 @@
       <div id="programList"></div>
     </div>
 
+    <div class="card" id="endCard">
+      <h2 id="endTitle">수업이 끝난 회원인가요?</h2>
+      <div class="muted" id="endDesc" style="margin-bottom:10px"></div>
+      <button class="ghost" id="endBtn" type="button" style="width:100%"></button>
+      <div id="endMsg" class="muted" style="min-height:16px;margin-top:6px"></div>
+    </div>
+
     <button class="danger" id="delMember" style="width:100%">이 회원 폴더 삭제</button>
   </div>
 </div>
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12011343"></script>
+<script src="app.js?v=12011357"></script>
 <script>
 (function(){
   "use strict";
@@ -435,11 +446,11 @@
 
   // ---------- 회원 목록 ----------
   // 앱으로 돌아오거나 1분이 지나면 목록의 표시를 다시 계산한다
-  var boardAt = 0;
+  var boardAt = 0, endOpen = false;
   function refreshBoard(){
     if (document.hidden || $("listView").classList.contains("hidden") || Date.now() - boardAt < 20000) return;
     boardAt = Date.now();
-    App.listMembers().then(function(list){ if (!$("listView").classList.contains("hidden") && list.every(function(m){ return rowEls[m.id]; }) && list.length === Object.keys(rowEls).length) renderBoard(list); else if (!$("listView").classList.contains("hidden")) openList(); }, function(){});
+    App.listMembers().then(function(list){ if (!$("listView").classList.contains("hidden") && list.every(function(m){ return rowEls[m.id]; }) && list.length === Object.keys(rowEls).length) renderBoard(list.filter(function(m){ return !m.ended_at; })); else if (!$("listView").classList.contains("hidden")) openList(); }, function(){});
   }
   document.addEventListener("visibilitychange", refreshBoard); setInterval(refreshBoard, 60000);
   function openList(){
@@ -448,8 +459,17 @@
     App.listMembers().then(function(list){
       box.textContent = ""; rowEls = {}; loadAi();
       if (!list.length){ box.appendChild(el("div", "muted", "아직 회원이 없어요. 위에서 이름을 적고 추가해 보세요.")); return; }
-      list.forEach(function(m){
-        var b = el("button", "folder"); b.type = "button";
+      var live = list.filter(function(m){ return !m.ended_at; }), ended = list.filter(function(m){ return m.ended_at; });
+      if (!live.length) box.appendChild(el("div", "muted", "관리 중인 회원이 없어요."));
+      var endBox = null;
+      if (ended.length){
+        var eh = el("button", "endh"); eh.type = "button"; eh.setAttribute("aria-expanded", endOpen ? "true" : "false");
+        eh.appendChild(el("b", null, "만료 회원")); eh.appendChild(el("small", null, ended.length + "명 · 수업은 끝났지만 앱을 쓰는 회원")); var ar = el("span", "arw", "▾"); ar.setAttribute("aria-hidden", "true"); eh.appendChild(ar);
+        endBox = el("div", endOpen ? "" : "hidden");
+        eh.addEventListener("click", function(){ endOpen = !endOpen; eh.setAttribute("aria-expanded", endOpen ? "true" : "false"); endBox.classList.toggle("hidden", !endOpen); });
+      }
+      live.concat(ended).forEach(function(m){
+        var b = el("button", "folder" + (m.ended_at ? " ended" : "")); b.type = "button";
         b.insertAdjacentHTML("beforeend", '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h3.6c.7 0 1.3.3 1.8.8L12.5 6.5h6A2.5 2.5 0 0 1 21 9v8.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/></svg>');
         var t = el("span"); t.appendChild(el("b", null, m.name)); t.appendChild(el("small", null, m.goal || "운동 목적 미입력"));
         var cd = el("small", "act cond"); t.appendChild(cd);
@@ -459,9 +479,10 @@
         b.appendChild(t); b.appendChild(chips); b.appendChild(el("span", "go", "›"));
         rowEls[m.id] = {sub:t.querySelector("small"), cond:cd, ib:ib, act:ac, chips:chips};
         b.addEventListener("click", function(){ openMember(m.id); });
-        box.appendChild(b);
+        (m.ended_at ? endBox : box).appendChild(b);
       });
-      boardAt = Date.now(); renderBoard(list);
+      if (endBox){ box.appendChild(eh); box.appendChild(endBox); }
+      boardAt = Date.now(); renderBoard(live);
     }, function(err){ box.textContent = ""; box.appendChild(el("div", "muted err", korErr(err))); });
   }
   $("addForm").addEventListener("submit", function(e){
@@ -479,10 +500,23 @@
       cur = m; App.setCurrent(m); show("detailView");
       $("dName").textContent = m.name;
       fillProf(); editProf(false);
-      say($("pmsg"), ""); armDelete(false); syncLink();
+      say($("pmsg"), ""); armDelete(false); syncLink(); syncEnd();
       loadPosture(); loadPrograms();
     }, function(err){ openList(); });
   }
+  // 만료 회원: 수업은 끝났지만 앱은 계속 쓰는 회원. 트레이너 목록에서만 따로 모이고, 회원 화면은 그대로다.
+  function syncEnd(){
+    var on = !!cur.ended_at; say($("endMsg"), "");
+    $("endTitle").textContent = on ? "만료 회원이에요" : "수업이 끝난 회원인가요?";
+    $("endDesc").textContent = on ? "목록 아래의 「만료 회원」에 모여 있고, 피드백 표시와 알림이 오지 않아요. 회원은 앱을 그대로 쓰고 있어요."
+      : "「만료 회원」으로 옮기면 목록 아래에 따로 모이고, 피드백 표시와 알림이 오지 않아요. 회원은 앱을 그대로 쓸 수 있고, 회원 화면에는 아무 표시도 뜨지 않아요.";
+    $("endBtn").textContent = on ? "다시 관리 회원으로 되돌리기" : "만료 회원으로 옮기기";
+  }
+  $("endBtn").addEventListener("click", function(){
+    var b = this, m = cur, to = m.ended_at ? null : new Date().toISOString(); b.disabled = true;
+    App.updateMember(m.id, {ended_at:to}).then(function(){ b.disabled = false; if (cur !== m) return; m.ended_at = to; syncEnd(); say($("endMsg"), to ? "만료 회원으로 옮겼어요." : "관리 회원으로 되돌렸어요.", "ok"); },
+      function(e){ b.disabled = false; say($("endMsg"), korErr(e), "err"); });
+  });
   // 기본 정보: 평소에는 요약만 보이고, [수정]을 눌러야 입력칸이 열린다
   function fillProf(){
     var m = cur, dl = $("profSum"); dl.textContent = "";
