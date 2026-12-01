@@ -232,6 +232,13 @@
 
     // ---------- HH: 관리자가 고른 용품·보조제·식품·운동복 목록 (관리자만 넣고 고친다. 다른 트레이너는 보기만, 회원은 못 본다) ----------
     listHH: function(){ return need().from("hh_items").select("id,cat,name,url,note,created_at").order("created_at").limit(400).then(ok); },
+    // ---------- 트레이너 초대 코드: 관리자가 만든 일회용 코드가 있어야 트레이너로 쓸 수 있다 ----------
+    trainerStatus: function(){ return need().rpc("trainer_status").then(ok).then(function(v){ return v || "none"; }); },      // "owner" | "ok" | "none"
+    redeemInvite: function(code){ return need().rpc("redeem_trainer_invite", {p_code:code}).then(ok); },                       // "ok" | "invalid"
+    createTrainerInvite: function(note){ return need().rpc("create_trainer_invite", {p_note:note || ""}).then(ok); },
+    listTrainerInvites: function(){ return need().rpc("list_trainer_invites").then(ok).then(function(v){ return v || []; }); },
+    deleteTrainerInvite: function(code){ return need().rpc("delete_trainer_invite", {p_code:code}).then(ok); },
+
     // AI 사진 분석: 회원 한 명당 한 달 10회 (관리자의 회원은 제한 없음 → null)
     AI_LIMIT_MSG: "이번 달 AI 사진 분석 10회를 모두 썼어요. 다음 달 1일부터 다시 쓸 수 있어요.",
     aiQuota: function(memberId){ return need().rpc("ai_quota", {p_member:memberId}).then(ok).then(function(v){ return v && typeof v.left === "number" ? v : null; }, function(){ return null; }); },

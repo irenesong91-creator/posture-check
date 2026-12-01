@@ -67,6 +67,8 @@
   .folder .chips{margin-left:auto;display:flex;flex-direction:column;gap:4px;align-items:flex-end;flex:none}
   .chip{font-style:normal;font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap}
   .chip.fb{background:var(--accent);color:#10130a}
+  .inv{display:flex;align-items:center;gap:6px;padding:9px 0;border-top:1px solid var(--line)} .inv:first-child{margin-top:8px}
+  .inv span{flex:1;min-width:0} .inv b{display:block;font-size:13.5px} .inv small{display:block;color:var(--muted);font-size:12px;word-break:break-all}
   .endh{display:flex;align-items:center;gap:8px;width:100%;margin:14px 0 8px;background:transparent;border:1px dashed var(--line);border-radius:14px;padding:12px 14px;color:var(--text);text-align:left;justify-content:flex-start}
   .endh b{font-size:14.5px} .endh small{color:var(--muted);font-size:12.5px;font-weight:500;flex:1;min-width:0}
   .endh .arw{color:#ff6b70;font-size:20px;line-height:1;transition:transform .15s} .endh[aria-expanded="true"] .arw{transform:rotate(180deg)}
@@ -128,6 +130,19 @@
     <div class="muted" style="margin-top:12px;font-size:12.5px">가입하면 <a href="privacy.html" style="color:inherit">개인정보 처리방침</a>에 동의하는 것으로 봅니다.</div>
   </div>
 
+  <!-- 초대 코드가 없는 계정 -->
+  <div class="card hidden" id="gateView">
+    <h1>초대 코드가 필요해요</h1>
+    <div class="muted" style="margin-top:8px">HH 트레이너 화면은 초대받은 분만 쓸 수 있어요. 받은 초대 코드를 넣어주세요. 코드는 한 번만 쓸 수 있어요.</div>
+    <form id="gateForm">
+      <label class="f" for="gateCode">초대 코드</label>
+      <input id="gateCode" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="예: A1B2C3D4E5F6" required>
+      <button class="primary" type="submit" id="gateBtn" style="width:100%;margin-top:14px">확인</button>
+    </form>
+    <div id="gmsg" style="min-height:18px;margin-top:8px"></div>
+    <button class="ghost sm" type="button" id="gateOut" style="margin-top:6px">다른 계정으로 로그인</button>
+  </div>
+
   <!-- 회원 목록 -->
   <div id="listView" class="hidden">
     <div class="head">
@@ -162,6 +177,12 @@
         <button class="primary" id="aiSave" type="button" style="flex:0 0 76px">저장</button>
       </div>
       <div id="aiMsg" class="muted" style="font-size:12.5px;margin-top:6px"></div>
+    </div>
+    <div id="tInviteBox" class="hidden" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
+      <div class="row"><b class="grow" style="font-size:14px">트레이너 초대 <small class="muted" style="font-weight:500">· 관리자만 보여요</small></b><button class="ghost sm" id="invNew" type="button" style="flex:none">초대 링크 만들기</button></div>
+      <div class="muted" style="font-size:12.5px;margin-top:4px">링크 하나로 한 명만 가입할 수 있어요. 받은 사람이 다른 사람에게 넘겨도 두 번째 사람은 쓸 수 없어요.</div>
+      <div id="invList"></div>
+      <div id="invMsg" class="muted" style="font-size:12.5px;min-height:16px;margin-top:6px"></div>
     </div>
     <div class="muted" style="margin-top:16px;font-size:12.5px;text-align:center"><a href="privacy.html" style="color:inherit">개인정보 처리방침</a></div>
   </div>
@@ -259,7 +280,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12011409"></script>
+<script src="app.js?v=12011438"></script>
 <script>
 (function(){
   "use strict";
@@ -269,7 +290,7 @@
     erector:"척추기립근",back_etc:"능형근·대원근",pec:"대흉근",delt_f:"전면 삼각근",delt_m:"측면 삼각근",delt_r:"후면 삼각근",cuff:"회전근개",
     biceps:"이두",triceps:"삼두",forearm:"전완근",abs:"복직근",oblique:"복사근",etc:"기타"};
 
-  function show(v){ ["authView","listView","detailView"].forEach(function(id){ $(id).classList.toggle("hidden", id !== v); }); window.scrollTo(0, 0); }
+  function show(v){ ["authView","gateView","listView","detailView"].forEach(function(id){ $(id).classList.toggle("hidden", id !== v); }); window.scrollTo(0, 0); }
   function say(el, text, kind){ el.textContent = text || ""; el.className = kind === "err" ? "err" : kind === "ok" ? "okc" : ""; }
   function el(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function korErr(e){
@@ -306,7 +327,7 @@
   function doSignup(){
     say($("amsg"), "가입하는 중…");
     App.signUp($("email").value.trim(), $("pw").value).then(function(d){
-      if (d && d.session){ say($("amsg"), ""); openList(); }
+      if (d && d.session){ say($("amsg"), ""); enter(); }
       else { setMode("login"); say($("amsg"), "확인 메일을 보냈어요. 메일의 링크를 누른 뒤 여기서 로그인해 주세요.", "ok"); }
     }, function(err){ say($("amsg"), korErr(err), "err"); });
   }
@@ -314,10 +335,74 @@
     e.preventDefault();
     if (mode === "signup"){ doSignup(); return; }
     say($("amsg"), "로그인하는 중…");
-    App.signIn($("email").value.trim(), $("pw").value).then(function(){ say($("amsg"), ""); openList(); },
+    App.signIn($("email").value.trim(), $("pw").value).then(function(){ say($("amsg"), ""); enter(); },
       function(err){ say($("amsg"), korErr(err), "err"); });
   });
   $("logoutBtn").addEventListener("click", function(){ App.signOut().then(function(){ show("authView"); }, function(){ show("authView"); }); });
+
+  // ---------- 초대 코드: 관리자이거나 초대 코드를 쓴 계정만 들어온다 ----------
+  var TKEY = "hh-tcode", role = "none";
+  (function(){ var q = /[?&]tcode=([0-9A-Za-z]+)/.exec(location.search); if (q){ try { localStorage.setItem(TKEY, q[1]); } catch(_){} } })();   // 초대 링크로 들어오면 코드를 기억해 둔다
+  function storedCode(){ try { return localStorage.getItem(TKEY) || ""; } catch(_){ return ""; } }
+  function dropCode(){ try { localStorage.removeItem(TKEY); } catch(_){} }
+  function goIn(){
+    var want = /[?&]m=([^&]+)/.exec(location.search);
+    if (want) openMember(decodeURIComponent(want[1])); else openList();
+  }
+  function enter(){
+    App.trainerStatus().then(function(st){
+      role = st;
+      if (st === "owner" || st === "ok"){ dropCode(); goIn(); return; }
+      var code = storedCode();
+      if (!code){ show("gateView"); say($("gmsg"), ""); return; }
+      return App.redeemInvite(code).then(function(r){
+        dropCode();
+        if (r === "ok"){ role = "ok"; goIn(); }
+        else { show("gateView"); say($("gmsg"), "이 초대 링크는 이미 사용됐거나 올바르지 않아요. 초대한 분께 새 링크를 받아주세요.", "err"); }
+      });
+    }).then(null, function(e){ show("gateView"); say($("gmsg"), korErr(e), "err"); });
+  }
+  $("gateForm").addEventListener("submit", function(e){
+    e.preventDefault(); var b = $("gateBtn"); b.disabled = true; say($("gmsg"), "확인하는 중…");
+    App.redeemInvite($("gateCode").value).then(function(r){
+      b.disabled = false;
+      if (r === "ok"){ role = "ok"; say($("gmsg"), ""); goIn(); }
+      else say($("gmsg"), "코드가 맞지 않거나 이미 사용됐어요. 초대한 분께 확인해 주세요.", "err");
+    }, function(err){ b.disabled = false; say($("gmsg"), korErr(err), "err"); });
+  });
+  $("gateOut").addEventListener("click", function(){ App.signOut().then(function(){ show("authView"); }, function(){ show("authView"); }); });
+  // 관리자: 초대 링크 만들기와 목록
+  function inviteUrl(code){ return location.origin + location.pathname.replace(/[^/]*$/, "") + "members.html?tcode=" + code; }
+  function loadInvites(){
+    var box = $("tInviteBox"); box.classList.toggle("hidden", role !== "owner"); if (role !== "owner") return;
+    App.listTrainerInvites().then(function(rows){
+      var list = $("invList"); list.textContent = "";
+      rows.forEach(function(r){
+        var row = el("div", "inv"), t = el("span"); t.appendChild(el("b", null, r.note || "이름 없음"));
+        t.appendChild(el("small", null, r.used_at ? "가입함 · " + (r.used_email || "계정 삭제됨") + " · 회원 " + (r.folders || 0) + "명" : "아직 안 씀 · " + r.code));
+        row.appendChild(t);
+        if (!r.used_at){
+          var cp = el("button", "ghost sm", "링크 복사"); cp.type = "button";
+          cp.addEventListener("click", function(){ shareInvite(r.code, r.note); });
+          var del = el("button", "ghost sm", "삭제"); del.type = "button"; del.style.color = "var(--bad)";
+          del.addEventListener("click", function(){ del.disabled = true; App.deleteTrainerInvite(r.code).then(loadInvites, function(e){ del.disabled = false; say($("invMsg"), korErr(e), "err"); }); });
+          row.appendChild(cp); row.appendChild(del);
+        } else row.appendChild(el("em", "chip ibg", "사용됨"));
+        list.appendChild(row);
+      });
+    }, function(e){ say($("invMsg"), korErr(e), "err"); });
+  }
+  function shareInvite(code, note){
+    var url = inviteUrl(code), text = "HH 트레이너 초대 링크예요. 한 번만 쓸 수 있어요.\n" + url;
+    var done = function(){ say($("invMsg"), "초대 링크를 복사했어요. 카카오톡에 붙여넣어 보내세요.", "ok"); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function(){ window.prompt("이 링크를 복사해서 보내세요", url); });
+    else window.prompt("이 링크를 복사해서 보내세요", url);
+  }
+  $("invNew").addEventListener("click", function(){
+    var note = window.prompt("누구에게 보낼 초대인가요? (예: 김트레이너) — 나만 보는 메모예요", ""); if (note === null) return;
+    var b = this; b.disabled = true; say($("invMsg"), "만드는 중…");
+    App.createTrainerInvite(note).then(function(code){ b.disabled = false; loadInvites(); shareInvite(code, note); }, function(e){ b.disabled = false; say($("invMsg"), korErr(e), "err"); });
+  });
 
   // ---------- 오늘 볼 것 ----------
   function ymd(d){ return d.getFullYear() + "-" + ("0"+(d.getMonth()+1)).slice(-2) + "-" + ("0"+d.getDate()).slice(-2); }
@@ -457,7 +542,7 @@
     cur = null; show("listView");
     var box = $("folders"); box.textContent = ""; box.appendChild(el("div", "muted", "불러오는 중…"));
     App.listMembers().then(function(list){
-      box.textContent = ""; rowEls = {}; loadAi();
+      box.textContent = ""; rowEls = {}; loadAi(); loadInvites();
       if (!list.length){ box.appendChild(el("div", "muted", "아직 회원이 없어요. 위에서 이름을 적고 추가해 보세요.")); return; }
       var live = list.filter(function(m){ return !m.ended_at; }), ended = list.filter(function(m){ return m.ended_at; });
       if (!live.length) box.appendChild(el("div", "muted", "관리 중인 회원이 없어요."));
@@ -659,9 +744,8 @@
   // ---------- 시작 ----------
   if (!App.ready){ show("authView"); say($("amsg"), "서버에 연결할 수 없어요. 새로고침해 주세요.", "err"); return; }
   App.session().then(function(s){
-    if (!s){ show("authView"); return; }
-    var want = /[?&]m=([^&]+)/.exec(location.search);
-    if (want) openMember(decodeURIComponent(want[1])); else openList();
+    if (!s){ show("authView"); if (storedCode()){ setMode("signup"); say($("amsg"), "초대 링크로 오셨어요. 가입하거나 로그인하면 바로 시작돼요.", "ok"); } return; }
+    enter();
   });
 })();
 </script>
