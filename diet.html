@@ -1079,7 +1079,7 @@
   // 무게: 숫자면 단위를 붙인다 (기록할 때 kg / lb 를 고른다). 함께 쓴 근육: 복합 관절 운동
   function wtText(x){ var v = String(x.kg == null ? "" : x.kg).trim(); return v && /^[\d.,]+$/.test(v) ? v + (x.u === "lb" ? "lb" : "kg") : v; }
   function alsoText(x){ var n = (x.also || []).filter(function(k){ return MUS[k]; }).map(function(k){ return MUS[k][0]; }), e = EQ[x.eq] || ""; return [e, n.length ? "+ " + n.join(" · ") : ""].filter(Boolean).join(" · "); }
-  var EQ = {plate:"플레이트", db:"덤벨"};                              // 무게를 무엇으로 들었는지
+  var EQ = {plate:"플레이트", db:"덤벨", machine:"기구"};                              // 무게를 무엇으로 들었는지
   function noteOf(x){ return String(x.note || "").trim(); }
   function loadClasses(){
     var box = $("classPane"); box.textContent = ""; box.appendChild(el("div", "card muted", "불러오는 중…"));
