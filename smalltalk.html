@@ -63,7 +63,7 @@
 
   <div class="card">
     <h1>오늘의 스몰토크<small id="stDate"></small></h1>
-    <div class="muted">수업 전에 가볍게 꺼낼 오늘의 이야깃거리예요. 제목을 누르면 기사가 열려요.</div>
+    <div class="muted">수업 전에 가볍게 꺼낼 오늘의 이야깃거리예요. 많이 다뤄진 기사부터 보여드려요.</div>
     <div class="row" style="margin-top:12px">
       <input id="stQ" type="search" maxlength="20" placeholder="다른 주제 검색 (예: 러닝, 환율)" aria-label="다른 주제 검색" enterkeyhint="search">
       <button id="stGo" type="button" style="flex:none">검색</button>
@@ -78,11 +78,11 @@
     </div>
     <div id="stMsg" class="muted" style="font-size:12.5px;min-height:16px;margin-top:8px"></div>
   </div>
-  <div class="muted" style="font-size:11.5px;text-align:center">기사 제목 · 링크 제공: Google 뉴스</div>
+  <div class="muted" style="font-size:11.5px;text-align:center">기사 제목 · 링크 제공: Google 뉴스 · 네이버 뉴스 검색</div>
 </div>
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12011452"></script>
+<script src="app.js?v=12011456"></script>
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
@@ -108,7 +108,7 @@
     });
     if (stSel === stTemp && stTopics.indexOf(stTemp) < 0 && stTopics.length < 8){
       var add = el("button", null, "+ 이 주제 추가"); add.type = "button"; add.style.color = "var(--accent)"; add.style.borderStyle = "dashed";
-      add.addEventListener("click", function(){ var t = stTopics.concat([stTemp]); add.disabled = true; App.saveSmalltalkTopics(t).then(function(){ stTopics = t; stTemp = null; stDraw(); say($("stMsg"), "주제에 추가했어요.", "ok"); }, function(e){ add.disabled = false; say($("stMsg"), korErr(e), "err"); }); });
+      add.addEventListener("click", function(){ var t = stTopics.concat([stTemp]); add.disabled = true; App.saveSmalltalkTopics(t).then(function(){ stTopics = t; stTemp = null; stKeep(); stDraw(); say($("stMsg"), "주제에 추가했어요.", "ok"); }, function(e){ add.disabled = false; say($("stMsg"), korErr(e), "err"); }); });
       chips.appendChild(add);
     }
     var items = stNews[stSel];
@@ -116,20 +116,29 @@
     else if (!items) list.appendChild(el("div", "none", "불러오는 중…"));
     else if (!items.length) list.appendChild(el("div", "none", "이 주제의 최근 기사를 찾지 못했어요."));
     else items.slice(0, 6).forEach(function(x){
-      if (!/^https:\/\/news\.google\.com\//.test(x.link)) return;
+      if (!/^https?:\/\/[^\s"'<>]+$/.test(x.link)) return;
       var a = el("a", null, x.title); a.href = x.link; a.target = "_blank"; a.rel = "noopener noreferrer";
       a.appendChild(el("small", null, [x.source, stAgo(x.at)].filter(Boolean).join(" · "))); list.appendChild(a);
     });
   }
+  // 지난번에 본 목록을 기기에 잠깐 넣어 두었다가 다음에 열 때 바로 보여준다 (기사 제목 · 링크뿐)
+  function stKeep(){ try { localStorage.setItem("hh-st-cache", JSON.stringify({at:Date.now(), topics:stTopics, news:stNews})); } catch(_){} }
+  function stRestore(){
+    try { var c = JSON.parse(localStorage.getItem("hh-st-cache") || "null");
+      if (c && Array.isArray(c.topics) && c.news && Date.now() - c.at < 12 * 3600000){ stTopics = c.topics; stNews = c.news; stSel = c.topics[0] || null; return Date.now() - c.at; } } catch(_){}
+    return -1;
+  }
   function stFetch(names){
-    return App.smalltalk(names).then(function(res){ res.forEach(function(t){ stNews[t.topic] = t.items || []; }); names.forEach(function(n){ if (!stNews[n]) stNews[n] = []; }); stDraw(); },
+    return App.smalltalk(names).then(function(res){ res.forEach(function(t){ stNews[t.topic] = t.items || []; }); stKeep(); names.forEach(function(n){ if (!stNews[n]) stNews[n] = []; }); stDraw(); },
       function(e){ names.forEach(function(n){ if (!stNews[n]) stNews[n] = []; }); stDraw(); say($("stMsg"), korErr(e), "err"); });
   }
   function loadSmalltalk(){
     var d = new Date(); $("stDate").textContent = (d.getMonth() + 1) + "월 " + d.getDate() + "일";
-    if (stTopics && Date.now() - stLoadedAt < 10 * 60000){ stDraw(); return; }       // 10분 안에는 다시 받지 않는다
-    (stTopics ? Promise.resolve(stTopics) : App.getSmalltalkTopics().then(function(t){ return t || ["주요 뉴스", "주식", "다이어트", "사회", "연예"]; }, function(){ return ["주요 뉴스", "주식", "다이어트", "사회", "연예"]; }))
-      .then(function(t){ stTopics = t; stNews = {}; stLoadedAt = Date.now(); say($("stMsg"), ""); stDraw(); if (t.length) return stFetch(t); });
+    var age = stRestore();
+    if (age >= 0) stDraw();                                                    // 지난 목록을 먼저 보여주고
+    if (age >= 0 && age < 10 * 60000) return;                                  // 10분 안에 받은 것이면 그대로 둔다
+    App.getSmalltalkTopics().then(function(t){ return t || (age >= 0 ? stTopics : null) || ["주요 뉴스", "주식", "다이어트", "사회", "연예"]; }, function(){ return stTopics || ["주요 뉴스", "주식", "다이어트", "사회", "연예"]; })
+      .then(function(t){ stTopics = t; if (age < 0) stNews = {}; say($("stMsg"), ""); stDraw(); if (t.length) return stFetch(t); });
   }
   function stSearch(){
     var q = stClean($("stQ").value); if (!q || !stTopics) return;
@@ -155,7 +164,7 @@
     var b = this, t = stDraft.slice(); b.disabled = true;
     App.saveSmalltalkTopics(t).then(function(){
       b.disabled = false; stTopics = t; stTemp = null; $("stEditBox").classList.add("hidden"); say($("stMsg"), "주제를 저장했어요.", "ok");
-      var need = t.filter(function(n){ return !stNews[n]; }); stDraw(); if (need.length) stFetch(need);
+      var need = t.filter(function(n){ return !stNews[n]; }); stKeep(); stDraw(); if (need.length) stFetch(need);
     }, function(e){ b.disabled = false; say($("stMsg"), korErr(e), "err"); });
   });
 

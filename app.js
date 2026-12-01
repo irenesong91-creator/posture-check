@@ -240,7 +240,7 @@
     smalltalk: function(topics){
       return need().functions.invoke("smalltalk", {body:{topics:topics}}).then(function(r){
         if (!r || r.error || !r.data || r.data.error) throw new Error("기사를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.");
-        return r.data.topics || [];
+        var t = r.data.topics || []; t.direct = !!r.data.direct; return t;
       });
     },
 
