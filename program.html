@@ -79,6 +79,7 @@
   .ex-head{font-size:11.5px;color:var(--muted);font-weight:600;padding:0 2px 4px}
   .ex-head span:not(:first-child){text-align:center}
   .ex{margin-bottom:6px}
+  .ex.more .subl{color:var(--muted);font-size:12.5px;padding-left:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .ex .wt{display:flex;min-width:0;border:1px solid var(--line);border-radius:10px;background:#0f1215;overflow:hidden}
   .ex .wt input{border:0;background:transparent;min-width:0;flex:1;padding:10px 0 10px 4px;text-align:center;border-radius:0}
   .ex .wt .u{flex:none;border:0;border-left:1px solid var(--line);background:transparent;color:var(--accent);font-size:11.5px;font-weight:700;padding:0 5px;min-height:0;border-radius:0}
@@ -398,7 +399,9 @@ function paint(){
 }
 
 // ---------- 입력 ----------
-function save(){ try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(_){} }
+// 무게만 바꾼 줄(sub)은 바로 위 종목의 이름 · 무게 종류 · 함께 쓴 근육을 그대로 따른다
+function syncSubs(){ Object.keys(state.ex || {}).forEach(k => { let main = null; (state.ex[k] || []).forEach(r => { if (r.sub && main){ r.name = main.name; r.eq = main.eq || "plate"; r.also = (main.also || []).slice(); } else { r.sub = false; main = r; } }); }); }
+function save(){ syncSubs(); try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(_){} }
 function today(){ const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
 try{
   const s = JSON.parse(localStorage.getItem(KEY));
@@ -477,9 +480,15 @@ function renderSecs(){
     const head = document.createElement("div"); head.className = "ex-head";
     ["이름", "무게", "횟수", "세트", ""].forEach(t => { const s = document.createElement("span"); s.textContent = t; head.appendChild(s); });
     sec.appendChild(head);
+    let pending = null;                              // 종목의 무게 종류 · 피드백 칸은 딸린 줄(무게만 바꾼 줄) 뒤에 붙인다
+    const flush = () => { if (pending){ pending.forEach(e => sec.appendChild(e)); pending = null; } };
     rows.forEach((r, idx) => {
-      const row = document.createElement("div"); row.className = "ex";
+      if (idx === 0) r.sub = false;
+      const isSub = !!r.sub;
+      if (!isSub) flush();
+      const row = document.createElement("div"); row.className = "ex" + (isSub ? " more" : "");
       [["name","예: 스쿼트",""],["kg","-","n"],["reps","-","n"],["sets","-","n"]].forEach(f => {
+        if (isSub && f[0] === "name"){ const t = document.createElement("span"); t.className = "subl"; t.textContent = "↳ 무게 바꿔서"; row.appendChild(t); return; }
         const i = document.createElement("input"); i.type = "text"; i.placeholder = f[1]; i.value = r[f[0]] || ""; i.className = f[2];
         i.maxLength = f[0] === "name" ? 30 : 8; if (f[0] !== "name") i.inputMode = "decimal";
         i.setAttribute("aria-label", m.name + " " + {name:"운동 이름",kg:"무게",reps:"횟수",sets:"세트 수"}[f[0]]);
@@ -495,8 +504,11 @@ function renderSecs(){
         showU(); w.appendChild(u); row.appendChild(w);
       });
       const d = document.createElement("button"); d.type = "button"; d.className = "del"; d.textContent = "×"; d.setAttribute("aria-label", "이 운동 삭제");
-      d.addEventListener("click", () => { if (link && link.row === r) link = null; rows.splice(idx, 1); if (!rows.length) rows.push(blank()); render(); save(); });
+      d.setAttribute("aria-label", isSub ? "이 줄 삭제" : "이 운동 삭제");
+      d.addEventListener("click", () => { if (link && link.row === r) link = null; if (!isSub && rows[idx + 1] && rows[idx + 1].sub) rows[idx + 1].sub = false;   // 첫 줄을 지우면 다음 줄이 그 종목의 첫 줄이 된다
+        rows.splice(idx, 1); if (!rows.length) rows.push(blank()); render(); save(); });
       row.appendChild(d); sec.appendChild(row);
+      if (isSub) return;
       // 함께 쓴 근육 (복합 관절 운동)
       const al = document.createElement("div"), mine = link && link.row === r; al.className = "also" + (mine ? " linking" : "");
       // 무게를 무엇으로 들었는지: 바벨 · 덤벨 · 기구
@@ -527,20 +539,23 @@ function renderSecs(){
         const cp = document.createElement("button"); cp.type = "button"; cp.className = "cp"; cp.textContent = "+ 무게만 바꿔 한 줄 더";
         cp.setAttribute("aria-label", (r.name || "이 운동") + " 무게만 바꿔 한 줄 더");
         cp.addEventListener("click", () => {
-          rows.splice(idx + 1, 0, {name:r.name, kg:"", reps:r.reps, sets:r.sets, u:r.u === "lb" ? "lb" : "kg", eq:r.eq || "plate", note:"", also:(r.also || []).slice()});
+          let j = idx; while (rows[j + 1] && rows[j + 1].sub) j++;               // 이 종목의 마지막 줄 바로 아래에 무게 · 횟수 · 세트만 있는 줄을 붙인다
+          const last = rows[j];
+          rows.splice(j + 1, 0, {name:r.name, kg:"", reps:last.reps, sets:last.sets, u:last.u === "lb" ? "lb" : "kg", eq:r.eq || "plate", note:"", also:(r.also || []).slice(), sub:true});
           state.active = key; render(); save();
-          const made = document.querySelectorAll('.sec[data-k="' + key + '"] .ex')[idx + 1], w = made && made.querySelector(".wt input");
+          const made = document.querySelectorAll('.sec[data-k="' + key + '"] .ex')[j + 1], w = made && made.querySelector(".wt input");
           if (w){ w.focus(); made.scrollIntoView({behavior:"smooth", block:"center"}); }
         });
         al.appendChild(cp);
       }
-      sec.appendChild(al);
+      pending = [al];
       // 종목별 한마디 피드백
       const nt = document.createElement("input"); nt.type = "text"; nt.className = "exnote"; nt.maxLength = 120; nt.value = r.note || "";
       nt.placeholder = "이 종목 피드백 (예: 팔꿈치 고정, 다음엔 5kg 올리기)"; nt.setAttribute("aria-label", (r.name || m.name + " 운동") + " 피드백");
       nt.addEventListener("input", () => { r.note = nt.value; save(); });
-      sec.appendChild(nt);
+      pending.push(nt);
     });
+    flush();
     box.appendChild(sec);
   });
 }
@@ -815,7 +830,7 @@ function buildSheet(){
     g.rows.forEach(r => {
       x.fillStyle = "#11151a"; x.font = "600 28px " + F;
       const co = (r.also || []).filter(a => muscleOf(a)).map(a => "+" + muscleOf(a).name); if (r.eq === "db" || r.eq === "machine") co.unshift(EQ[r.eq]);
-      let nm = r.name.trim() + (co.length ? " (" + co.join("·") + ")" : ""); const full = nm; while (x.measureText(nm).width > cols[1] - cols[0] - 40 && nm.length > 1) nm = nm.slice(0, -1);
+      let nm = r.sub ? "   ↳" : r.name.trim() + (co.length ? " (" + co.join("·") + ")" : ""); const full = nm; while (x.measureText(nm).width > cols[1] - cols[0] - 40 && nm.length > 1) nm = nm.slice(0, -1);
       x.fillText(nm === full ? nm : nm + "…", cols[0], y + 41);
       x.font = "500 28px " + F; x.textAlign = "center";
       const wv = (r.kg || "").trim(), wt = wv && /^[\d.,]+$/.test(wv) ? wv + (r.u === "lb" ? "lb" : "kg") : wv;

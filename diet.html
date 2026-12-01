@@ -1120,8 +1120,9 @@
             var hr = el("div", "exr h"); ["운동", "무게", "횟수", "세트"].forEach(function(t){ hr.appendChild(el("span", null, t)); }); m.appendChild(hr);
             list.forEach(function(x){
               var row = el("div", "exr");
-              [x.name, wtText(x), x.reps, x.sets].forEach(function(v){ row.appendChild(el("span", null, String(v == null ? "" : v).trim() || "-")); });
-              if (alsoText(x)) row.firstChild.appendChild(el("small", "co", alsoText(x)));
+              [x.sub ? "↳" : x.name, wtText(x), x.reps, x.sets].forEach(function(v){ row.appendChild(el("span", null, String(v == null ? "" : v).trim() || "-")); });
+              if (x.sub) row.firstChild.style.color = "var(--muted)";                // 같은 종목을 무게만 바꿔 이어서 한 줄
+              else if (alsoText(x)) row.firstChild.appendChild(el("small", "co", alsoText(x)));
               m.appendChild(row);
               if (noteOf(x)) m.appendChild(el("div", "exnote", noteOf(x)));
             });
