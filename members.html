@@ -168,11 +168,13 @@
     </div>
     <div class="card">
       <form id="addForm" class="row">
-        <input id="newName" type="text" maxlength="40" placeholder="새 회원 이름" autocomplete="off" required>
-        <button class="primary" type="submit" style="flex:0 0 92px">추가</button>
+        <input id="newName" type="text" maxlength="40" placeholder="회원 이름" autocomplete="off" aria-label="회원 이름 (검색하거나 새로 추가)" enterkeyhint="search">
+        <button class="ghost" type="button" id="findBtn" style="flex:0 0 68px;padding-left:0;padding-right:0">검색</button>
+        <button class="primary" type="button" id="addBtn" style="flex:0 0 68px;padding-left:0;padding-right:0">추가</button>
       </form>
       <div id="msg"></div>
     </div>
+    <div class="ordbar hidden" id="findBar"><span id="findText" style="font-size:13.5px"></span><button type="button" class="ghost sm" id="findClear">전체 보기</button></div>
     <div class="ordbar hidden" id="ordBar">
       <div class="seg" role="group" aria-label="회원 순서">
         <button type="button" id="ordName">가나다순</button><button type="button" id="ordMine">내 순서</button>
@@ -549,7 +551,7 @@
   // 앱으로 돌아오거나 1분이 지나면 목록의 표시를 다시 계산한다
   var boardAt = 0, endOpen = false;
   function refreshBoard(){
-    if (document.hidden || $("listView").classList.contains("hidden") || Date.now() - boardAt < 20000) return;
+    if (document.hidden || $("listView").classList.contains("hidden") || Date.now() - boardAt < 20000 || findQ || ordEditing) return;
     boardAt = Date.now(); loadAi();                                            // AI 사용량도 같이 새로 읽는다
     App.listMembers().then(function(list){ if (!$("listView").classList.contains("hidden") && list.every(function(m){ return rowEls[m.id]; }) && list.length === Object.keys(rowEls).length) renderBoard(list.filter(function(m){ return !m.ended_at; })); else if (!$("listView").classList.contains("hidden")) openList(); }, function(){});
   }
@@ -593,18 +595,26 @@
     var b = document.querySelector('.folder[data-id="' + m.id + '"]'); if (b) b.scrollIntoView({block:"nearest"});
   }
   function drawList(){
-    var box = $("folders"), list = allMembers;
+    var box = $("folders"), list = allMembers, q = findQ.replace(/\s+/g, "").toLowerCase();
     {
       box.textContent = ""; rowEls = {};
-      $("ordBar").classList.toggle("hidden", list.filter(function(m){ return !m.ended_at; }).length < 2); ordSync();
+      $("ordBar").classList.toggle("hidden", !!q || list.filter(function(m){ return !m.ended_at; }).length < 2); ordSync();
+      $("findBar").classList.toggle("hidden", !q);
       if (!list.length){ box.appendChild(el("div", "muted", "아직 회원이 없어요. 위에서 이름을 적고 추가해 보세요.")); return; }
+      if (q){
+        list = list.filter(function(m){ return String(m.name).replace(/\s+/g, "").toLowerCase().indexOf(q) >= 0; });
+        $("findText").textContent = "「" + findQ + "」 검색 결과 " + list.length + "명";
+        if (!list.length){ box.appendChild(el("div", "muted", "「" + findQ + "」 이름의 회원이 없어요. 새 회원이면 「추가」를 눌러주세요.")); return; }
+      }
       var live = list.filter(function(m){ return !m.ended_at; }).sort(ordMode === "mine" ? byMine : byName), ended = list.filter(function(m){ return m.ended_at; }).sort(byName);
-      if (!live.length) box.appendChild(el("div", "muted", "관리 중인 회원이 없어요."));
+      if (!live.length && !q) box.appendChild(el("div", "muted", "관리 중인 회원이 없어요."));
       var endBox = null;
       if (ended.length){
         var eh = el("button", "endh"); eh.type = "button"; eh.setAttribute("aria-expanded", endOpen ? "true" : "false");
         eh.appendChild(el("b", null, "만료 회원")); eh.appendChild(el("small", null, ended.length + "명 · 수업은 끝났지만 앱을 쓰는 회원")); var ar = el("span", "arw", "▾"); ar.setAttribute("aria-hidden", "true"); eh.appendChild(ar);
-        endBox = el("div", endOpen ? "" : "hidden");
+        var eo = endOpen || !!q;                                              // 검색 중에는 만료 회원 칸을 펼쳐 보여준다
+        if (q) eh.setAttribute("aria-expanded", "true");
+        endBox = el("div", eo ? "" : "hidden");
         eh.addEventListener("click", function(){ endOpen = !endOpen; eh.setAttribute("aria-expanded", endOpen ? "true" : "false"); endBox.classList.toggle("hidden", !endOpen); });
       }
       live.concat(ended).forEach(function(m){
@@ -633,11 +643,17 @@
       boardAt = Date.now(); renderBoard(live);
     }
   }
-  $("addForm").addEventListener("submit", function(e){
-    e.preventDefault();
-    var name = $("newName").value.trim(); if (!name) return;
+  // 이름 칸 하나로 검색과 추가를 같이 한다. 엔터는 검색 (실수로 회원이 추가되지 않게)
+  var findQ = "";
+  function findRun(){ findQ = $("newName").value.trim(); ordEditing = false; say($("msg"), ""); drawList(); $("newName").blur(); }
+  $("addForm").addEventListener("submit", function(e){ e.preventDefault(); findRun(); });
+  $("findBtn").addEventListener("click", findRun);
+  $("findClear").addEventListener("click", function(){ findQ = ""; $("newName").value = ""; drawList(); });
+  $("newName").addEventListener("input", function(){ if (findQ && !this.value.trim()){ findQ = ""; drawList(); } });
+  $("addBtn").addEventListener("click", function(){
+    var name = $("newName").value.trim(); if (!name){ say($("msg"), "추가할 회원 이름을 적어주세요.", "err"); $("newName").focus(); return; }
     say($("msg"), "추가하는 중…");
-    App.addMember(name).then(function(m){ $("newName").value = ""; say($("msg"), ""); openMember(m.id); },
+    App.addMember(name).then(function(m){ $("newName").value = ""; findQ = ""; say($("msg"), ""); openMember(m.id); },
       function(err){ say($("msg"), korErr(err), "err"); });
   });
 
