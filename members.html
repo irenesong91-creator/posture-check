@@ -496,6 +496,7 @@
   function markSeen(id){ try { var s = seenMap(); s[id] = Date.now(); localStorage.setItem("hh-seen", JSON.stringify(s)); } catch(e){} }
   App.wirePush($("pushBtn"), $("pushMsg"), {on:"알림 켜짐", off:"알림 꺼짐"});
   // ---------- AI 크레딧 (추정) ----------
+  function usd(v){ v = Number(v) || 0; return v.toFixed(v > 0 && v < 10 || (v * 100) % 1 > 0.0001 ? 3 : 2); }   // 한 번에 1센트도 안 들어서 소수 셋째 자리까지 보여준다
   function loadAi(){
     App.aiStatus().then(function(s){
       var warn = $("aiWarn"); warn.classList.add("hidden");
@@ -505,7 +506,7 @@
         $("aiText").textContent = "AI 사진 분석 · 이번 달 " + (s.month_calls || 0) + "회 사용. 남은 크레딧을 적어두면 떨어지기 전에 알려드려요.";
         $("aiEdit").textContent = "크레딧 설정";
       } else {
-        $("aiText").textContent = "AI 사진 분석 · 이번 달 " + (s.month_calls || 0) + "회 · 남은 크레딧 약 $" + Number(s.remain).toFixed(2) + " (추정, $" + Number(s.credit).toFixed(2) + " 중 $" + Number(s.spent).toFixed(2) + " 사용)";
+        $("aiText").textContent = "AI 사진 분석 · 이번 달 " + (s.month_calls || 0) + "회 · 남은 크레딧 약 $" + usd(Math.max(Number(s.credit) - Number(s.spent), 0)) + " (추정, $" + Number(s.credit).toFixed(2) + " 중 $" + usd(s.spent) + " 사용 · 잔액 입력 뒤 " + (s.calls || 0) + "회)";
         $("aiEdit").textContent = "수정";
         if (s.credit > 0 && s.remain <= 10){ $("aiWarnText").textContent = "AI 사진 분석 크레딧이 약 $" + Number(s.remain).toFixed(2) + " 남았어요 (추정). 결제한 뒤 맨 아래 「수정」에서 새 잔액을 적어주세요."; warn.classList.remove("hidden"); }
       }
@@ -535,7 +536,7 @@
   var boardAt = 0, endOpen = false;
   function refreshBoard(){
     if (document.hidden || $("listView").classList.contains("hidden") || Date.now() - boardAt < 20000) return;
-    boardAt = Date.now();
+    boardAt = Date.now(); loadAi();                                            // AI 사용량도 같이 새로 읽는다
     App.listMembers().then(function(list){ if (!$("listView").classList.contains("hidden") && list.every(function(m){ return rowEls[m.id]; }) && list.length === Object.keys(rowEls).length) renderBoard(list.filter(function(m){ return !m.ended_at; })); else if (!$("listView").classList.contains("hidden")) openList(); }, function(){});
   }
   document.addEventListener("visibilitychange", refreshBoard); setInterval(refreshBoard, 60000);
