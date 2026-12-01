@@ -1,5 +1,5 @@
 // 오늘의 스몰토크: 주제별 오늘 기사 제목을 가져온다. 제목 · 언론사 · 링크 · 시각만 돌려주고 본문은 다루지 않는다.
-// NAVER_CLIENT_ID / NAVER_CLIENT_SECRET 이 있으면 네이버 뉴스 검색(언론사 기사로 바로 가는 링크)을 쓰고, 없으면 Google 뉴스 RSS를 쓴다.
+// NAVER_CLIENT_ID / NAVER_CLIENT_SECRET (NAVER API HUB에서 발급) 이 있으면 네이버 뉴스 검색(언론사 기사로 바로 가는 링크)을 쓰고, 없으면 Google 뉴스 RSS를 쓴다.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const SB_URL = Deno.env.get("SUPABASE_URL") ?? "";
@@ -74,9 +74,9 @@ const norm = (t: string) => t.replace(/[^0-9A-Za-z가-힣]/g, "");
 async function naver(q: string, n: number): Promise<Item[]> {
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 5000);
   try {
-    const r = await fetch("https://openapi.naver.com/v1/search/news.json?display=" + n + "&sort=sim&query=" + encodeURIComponent(q),
-      { signal: ctl.signal, headers: { "X-Naver-Client-Id": NID, "X-Naver-Client-Secret": NSEC } });
-    if (!r.ok) { console.error("naver status", r.status); return []; }
+    const r = await fetch("https://naverapihub.apigw.ntruss.com/search/v1/news?display=" + n + "&sort=sim&query=" + encodeURIComponent(q),
+      { signal: ctl.signal, headers: { "X-NCP-APIGW-API-KEY-ID": NID, "X-NCP-APIGW-API-KEY": NSEC } });
+    if (!r.ok) { console.error("naver status", r.status, (await r.text()).slice(0, 200)); return []; }
     const body = await r.json();
     const out: Item[] = [];
     for (const x of Array.isArray(body.items) ? body.items : []) {
