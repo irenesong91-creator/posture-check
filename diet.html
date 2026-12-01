@@ -465,7 +465,7 @@
       <img id="photoPrev" class="hidden" alt="선택한 식사 사진">
       <button class="ghost wbtn hidden" id="aiBtn" type="button" style="width:100%;margin-top:8px">사진으로 음식 · 탄단지 추정하기</button>
       <div id="amsg" class="abox" role="status" aria-live="polite"></div>
-      <div class="muted" style="font-size:12.5px;margin-top:6px">과자·음료 같은 포장 제품은 <b style="color:var(--text)">뒷면 영양성분표</b>를 찍어 올리면 적힌 숫자 그대로 담겨요.</div>
+      <div class="muted" id="aiHint" style="font-size:12.5px;margin-top:6px">과자·음료 같은 포장 제품은 <b style="color:var(--text)">뒷면 영양성분표</b>를 찍어 올리면 적힌 숫자 그대로 담겨요.</div>
 
       <button type="button" class="favh" id="favHead" aria-expanded="false"><span class="st">★</span><b>즐겨찾기</b><small id="favCount"></small><span class="arw" aria-hidden="true">▾</span></button>
       <div id="favList" class="found hidden"></div>
@@ -526,8 +526,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12011357"></script>
-<script src="foods.js?v=12011357"></script>
+<script src="app.js?v=12011359"></script>
+<script src="foods.js?v=12011359"></script>
 <script>
 (function(){
   "use strict";
@@ -680,10 +680,11 @@
         if (o.amt){ it.mode = "amt"; it.amt = +o.amt; it.baseUnit = o.amtUnit || it.baseUnit || "g"; it.baseAmt = r1(o.amt / q); }
         draft.items.push(it);
       });
-      if (draft.photoPath && mealUrls[draft.photoPath]){ var pv = $("photoPrev"); pv.src = mealUrls[draft.photoPath]; pv.classList.remove("hidden"); $("aiBtn").classList.remove("hidden"); }
+      if (draft.photoPath && mealUrls[draft.photoPath]){ var pv = $("photoPrev"); pv.src = mealUrls[draft.photoPath]; pv.classList.remove("hidden"); $("aiBtn").classList.toggle("hidden", aiOff()); }
     }
     ["cName","cKcal","cCarb","cProt","cFat"].forEach(function(id){ $(id).value = ""; });
     say("emsg", ""); syncType(); renderItems();
+    $("aiHint").classList.toggle("hidden", aiOff());
     if (fav) showFav(); else loadFav();
     $("favHead").setAttribute("aria-expanded", "false"); $("favList").classList.add("hidden"); loadStars();
     $("editor").classList.remove("hidden"); $("editor").scrollIntoView({behavior:"smooth", block:"start"});
@@ -918,7 +919,7 @@
       c.toBlob(function(b){
         photoBlob = b; if (!b){ say("emsg", "사진을 처리하지 못했어요.", "var(--bad)"); return; }
         var p = $("photoPrev"); p.src = URL.createObjectURL(b); p.classList.remove("hidden");
-        $("aiBtn").classList.remove("hidden"); $("aiBtn").textContent = "사진으로 음식 · 탄단지 추정하기"; aiSay("");
+        $("aiBtn").classList.toggle("hidden", aiOff()); $("aiBtn").textContent = "사진으로 음식 · 탄단지 추정하기"; aiSay("");
       }, "image/jpeg", 0.82);
     };
     im.onerror = function(){ URL.revokeObjectURL(url); say("emsg", "사진을 열 수 없어요. 다른 사진으로 시도해 주세요.", "var(--bad)"); };
@@ -943,7 +944,7 @@
     });
   }
   $("aiBtn").addEventListener("click", function(){
-    if (!draft || aiBusy) return;
+    if (!draft || aiBusy || aiOff()) return;
     var b = this, d = draft, src = photoBlob ? Promise.resolve(photoBlob)
       : fetch(mealUrls[d.photoPath]).then(function(r){ if (!r.ok) throw new Error("사진을 불러오지 못했어요."); return r.blob(); });
     aiBusy = true; b.disabled = true; b.textContent = "사진 분석 중… 잠시만요"; aiSay("사진을 분석하고 있어요. 5~10초쯤 걸려요. 끝나면 아래 「담은 음식」에 자동으로 들어갑니다.", "wait");
@@ -1354,6 +1355,7 @@
     shrinkPic(f, 1800, 0.85).then(function(b){                                  // 용지의 작은 글씨가 읽히도록 크게 남긴다
       ibBlob = b;
       var p = $("ibPrev"); p.src = URL.createObjectURL(b); p.classList.remove("hidden");
+      if (aiOff()){ say("rmsg", "사진을 넣었어요. 수치를 적고 「기록 저장」을 눌러주세요.", "var(--good)"); return; }
       $("ibRead").classList.remove("hidden"); $("ibRead").textContent = "수치 다시 읽기";
       readIb();                                                                // 사진을 넣으면 바로 수치를 읽어 칸에 채운다
     }, function(err){
@@ -1380,7 +1382,7 @@
   }
   $("ibRead").addEventListener("click", function(){ readIb(); });
   function readIb(){
-    var b = $("ibRead");
+    var b = $("ibRead"); if (aiOff()) return;
     if (!ibBlob || ibBusy || b.disabled) return;
     var blob = ibBlob; b.disabled = true; say("rmsg", "사진에서 수치를 읽는 중… (10초쯤 걸려요)");
     App.readInbody(blob).then(function(v){
@@ -1813,6 +1815,9 @@
     drawCond(); $("condMsg").textContent = "";
     App.saveCond(member.id, today(), cond).then(function(){}, function(err){ $("condMsg").textContent = "저장하지 못했어요. " + errText(err); condOpen = true; drawCond(); });
   });
+
+  // 만료 회원 본인은 AI 사진 분석을 쓰지 않는다 (트레이너 크레딧 보호). 트레이너가 대신 입력할 때는 쓸 수 있다.
+  function aiOff(){ return mode !== "trainer" && !!(member && member.ended_at); }
 
   // ---------- 한 달 변화 알림: 처음 시작한 날부터 한 달이 찰 때마다, 앱을 켜면 지난 한 달의 변화를 한 번 보여준다 ----------
   function plusMonths(d, n){ var x = new Date(d.getFullYear(), d.getMonth() + n, d.getDate()); if (x.getDate() !== d.getDate()) x = new Date(d.getFullYear(), d.getMonth() + n + 1, 0); return x; }
