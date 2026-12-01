@@ -177,7 +177,7 @@
     },
     // ---------- 개인운동 인증 ----------
     listWorkoutLogs: function(memberId, sinceIso){
-      return need().from("workout_logs").select("id,done_at,photo_path,note").eq("member_id", memberId).gte("done_at", sinceIso)
+      return need().from("workout_logs").select("id,done_at,photo_path,note,items").eq("member_id", memberId).gte("done_at", sinceIso)
         .order("done_at", {ascending:false}).limit(120).then(ok);
     },
     // 기간 안의 수업 날짜와 인증 시각만 가볍게 가져온다 (주간 목표 계산용)
@@ -229,6 +229,12 @@
     listFavs: function(memberId){ return need().from("food_favs").select("key,item,created_at").eq("member_id", memberId).order("created_at").limit(40).then(ok); },
     addFav: function(memberId, key, item){ return need().from("food_favs").insert({member_id:memberId, key:key, item:item}).then(ok); },
     removeFav: function(memberId, key){ return need().from("food_favs").delete().eq("member_id", memberId).eq("key", key).then(ok); },
+
+    // ---------- HH: 트레이너가 쓰는 용품·보조제·식품·운동복 목록 (지금은 트레이너 본인만 본다) ----------
+    listHH: function(){ return need().from("hh_items").select("id,cat,name,url,note,created_at").order("created_at").limit(400).then(ok); },
+    addHH: function(row){ return need().from("hh_items").insert(row).select("id").single().then(ok); },
+    updateHH: function(id, patch){ return need().from("hh_items").update(patch).eq("id", id).then(ok); },
+    removeHH: function(id){ return need().from("hh_items").delete().eq("id", id).then(ok); },
 
     // ---------- 오늘 컨디션 체크 ----------
     listCond: function(memberId, fromYmd){

@@ -162,6 +162,15 @@
   .log img,.log .ph{flex:0 0 96px;width:96px;height:96px;border-radius:10px;object-fit:cover;background:#0f1215}
   .log .body{flex:1;min-width:0}
   .log .t{font-weight:700;font-size:14px}
+  .log .ex{font-size:13px;line-height:1.55;margin-top:3px} .log .ex b{font-weight:600} .log .ex span{color:var(--muted)}
+  .sx-head,.sx{display:grid;grid-template-columns:minmax(0,1fr) 74px 46px 46px 30px;gap:5px;align-items:center}
+  .sx-head{font-size:11.5px;color:var(--muted);font-weight:600;padding:0 2px 4px} .sx-head span:not(:first-child){text-align:center}
+  .sx{margin-bottom:6px} .sx input{min-width:0;padding:10px 8px;font-size:14px} .sx input.n{text-align:center;padding:10px 2px}
+  .sx .wt{display:flex;min-width:0;border:1px solid var(--line);border-radius:10px;background:#0f1215;overflow:hidden}
+  .sx .wt input{border:0;background:transparent;flex:1;border-radius:0}
+  .sx .wt button{flex:none;border:0;border-left:1px solid var(--line);background:transparent;color:var(--accent);font-size:11.5px;font-weight:700;padding:0 5px;min-height:0;border-radius:0}
+  .sx .wt button.lb{color:#f5b84a}
+  .sx .del{width:30px;min-height:38px;padding:0;background:transparent;border:1px solid var(--line);border-radius:10px;color:var(--muted)}
   .log .d{color:var(--muted);font-size:13px;margin-top:3px;line-height:1.5;word-break:break-word}
   .seg button{font-size:13.5px;padding:6px 2px}
   .lmedia{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}
@@ -255,7 +264,7 @@
   <nav id="trainerNav" class="hidden">
     <a href="members.html">회원</a>
     <a href="./">자세 측정</a>
-    <a href="program.html">운동 프로그램</a>
+    <a href="hh.html">HH</a>
   </nav>
 
   <div class="card hidden" id="loginView">
@@ -351,11 +360,16 @@
       </div>
       <div class="card">
         <h2>개인운동 인증</h2>
-        <div class="muted" style="margin:6px 0 10px">운동한 뒤 사진을 올려주세요. 올린 날짜와 시간이 사진에 함께 찍힙니다.</div>
+        <div class="muted" style="margin:6px 0 10px">수업 루틴이 아니어도 괜찮아요. 오늘 한 운동을 적거나 사진을 올려주세요. 둘 중 하나만 해도 됩니다.</div>
+        <label class="f big" style="margin-top:4px">내가 한 운동 적기</label>
+        <div class="sx-head"><span>운동 이름</span><span>무게</span><span>횟수</span><span>세트</span><span></span></div>
+        <div id="selfRows"></div>
+        <button class="ghost sm" id="selfAddRow" type="button" style="margin:2px 0 6px">+ 운동 추가</button>
+        <label class="f">인증 사진 <span style="font-weight:500">· 올린 날짜와 시간이 함께 찍혀요</span></label>
         <div class="btn ghost pick" style="width:100%">사진 찍기 · 선택<input type="file" id="selfPhoto" accept="image/*" aria-label="개인운동 인증 사진"></div>
         <img id="selfPrev" class="hidden" alt="선택한 인증 사진" style="width:100%;border-radius:10px;margin-top:8px">
-        <label class="f" for="selfNote">어디 운동했나요?</label>
-        <input id="selfNote" type="text" maxlength="200" placeholder="예: 하체, 스쿼트와 런지 40분">
+        <label class="f" for="selfNote">메모</label>
+        <input id="selfNote" type="text" maxlength="200" placeholder="예: 하체 위주로 40분, 컨디션 좋았음">
         <button class="primary" id="selfSave" style="width:100%;margin-top:12px">인증 올리기</button>
         <div id="smsg" class="muted" style="min-height:18px;margin-top:8px"></div>
       </div>
@@ -512,8 +526,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12011338"></script>
-<script src="foods.js?v=12011338"></script>
+<script src="app.js?v=12011343"></script>
+<script src="foods.js?v=12011343"></script>
 <script>
 (function(){
   "use strict";
@@ -1627,16 +1641,51 @@
     im.src = url;
     }, function(){ say("smsg", "사진을 열 수 없어요. 다른 사진으로 시도해 주세요.", "var(--bad)"); });
   });
+  // 내가 한 운동 적기: 이름 · 무게(kg/lb) · 횟수 · 세트
+  var selfRows = [];
+  function selfBlank(){ return {name:"", kg:"", reps:"", sets:"", u:"kg"}; }
+  function drawSelfRows(){
+    var box = $("selfRows"); box.textContent = "";
+    if (!selfRows.length) selfRows.push(selfBlank());
+    selfRows.forEach(function(r, idx){
+      var row = el("div", "sx");
+      [["name", "예: 러닝머신, 스쿼트", ""], ["kg", "-", "n"], ["reps", "-", "n"], ["sets", "-", "n"]].forEach(function(f){
+        var i = document.createElement("input"); i.type = "text"; i.placeholder = f[1]; i.value = r[f[0]] || ""; i.className = f[2]; i.maxLength = f[0] === "name" ? 30 : 8;
+        if (f[0] !== "name") i.inputMode = "decimal";
+        i.setAttribute("aria-label", (idx + 1) + "번째 운동 " + {name:"이름", kg:"무게", reps:"횟수", sets:"세트 수"}[f[0]]);
+        i.addEventListener("input", function(){ r[f[0]] = i.value; });
+        if (f[0] !== "kg"){ row.appendChild(i); return; }
+        var w = el("div", "wt"), u = el("button"); u.type = "button"; w.appendChild(i);
+        var showU = function(){ u.textContent = r.u === "lb" ? "lb" : "kg"; u.className = r.u === "lb" ? "lb" : ""; u.setAttribute("aria-label", "무게 단위, 누르면 바꿈"); };
+        u.addEventListener("click", function(){ r.u = r.u === "lb" ? "kg" : "lb"; showU(); }); showU(); w.appendChild(u); row.appendChild(w);
+      });
+      var d = el("button", "del", "×"); d.type = "button"; d.setAttribute("aria-label", (idx + 1) + "번째 운동 지우기");
+      d.addEventListener("click", function(){ selfRows.splice(idx, 1); drawSelfRows(); });
+      row.appendChild(d); box.appendChild(row);
+    });
+  }
+  $("selfAddRow").addEventListener("click", function(){ if (selfRows.length >= 20) return; selfRows.push(selfBlank()); drawSelfRows(); var ins = $("selfRows").querySelectorAll(".sx:last-child input"); if (ins[0]) ins[0].focus(); });
+  drawSelfRows();
+  function selfItemText(x){
+    var w = String(x.kg || "").trim(), parts = [];
+    if (w) parts.push(/^[\d.,]+$/.test(w) ? w + (x.u === "lb" ? "lb" : "kg") : w);
+    if (String(x.reps || "").trim()) parts.push(String(x.reps).trim() + (/^\d+$/.test(String(x.reps).trim()) ? "회" : ""));
+    if (String(x.sets || "").trim()) parts.push(String(x.sets).trim() + (/^\d+$/.test(String(x.sets).trim()) ? "세트" : ""));
+    return parts.join(" × ");
+  }
   $("selfSave").addEventListener("click", function(){
     if (selfBusy) return;
-    if (!selfBlob){ say("smsg", "인증 사진을 먼저 올려주세요.", "var(--carb)"); return; }
+    var items = selfRows.filter(function(r){ return (r.name || "").trim(); }).map(function(r){ return {name:r.name.trim(), kg:String(r.kg || "").trim(), reps:String(r.reps || "").trim(), sets:String(r.sets || "").trim(), u:r.u === "lb" ? "lb" : "kg"}; });
+    var note = $("selfNote").value.trim();
+    if (!selfBlob && !items.length && !note){ say("smsg", "한 운동을 적거나 인증 사진을 올려주세요.", "var(--carb)"); return; }
     selfBusy = true; say("smsg", "올리는 중…");
     var id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2);
-    var path = member.id + "/w-" + id + ".jpg";
-    App.uploadPhoto(path, selfBlob).then(function(){
-      return App.addWorkoutLog({member_id:member.id, photo_path:path, note:$("selfNote").value.trim() || null});
+    var path = selfBlob ? member.id + "/w-" + id + ".jpg" : null;
+    (selfBlob ? App.uploadPhoto(path, selfBlob) : Promise.resolve()).then(function(){
+      return App.addWorkoutLog({member_id:member.id, photo_path:path, note:note || null, items:items.length ? items : null});
     }).then(function(){
       App.notify(member.id, "self");
+      selfRows = []; drawSelfRows();
       selfBusy = false; selfBlob = null; $("selfPhoto").value = ""; $("selfPrev").classList.add("hidden"); $("selfNote").value = "";
       say("smsg", "인증을 올렸어요.", "var(--good)"); loadSelf(); loadGoals();
     }, function(e){ selfBusy = false; say("smsg", "올리지 못했어요. " + errText(e), "var(--bad)"); });
@@ -1655,8 +1704,9 @@
         rows.forEach(function(r){
           var it = el("div", "log");
           if (r.photo_path && urls[r.photo_path]){ var im = document.createElement("img"); im.src = urls[r.photo_path]; im.alt = "개인운동 인증 사진"; im.loading = "lazy"; it.appendChild(im); }
-          else it.appendChild(el("div", "ph"));
-          var b = el("div", "body"); b.appendChild(el("div", "t", stampText(new Date(r.done_at)))); b.appendChild(el("div", "d", r.note || "메모 없음"));
+          else if (r.photo_path) it.appendChild(el("div", "ph"));
+          var b = el("div", "body"); b.appendChild(el("div", "t", stampText(new Date(r.done_at)))); (r.items || []).forEach(function(x){ if (!x || !x.name) return; var e = el("div", "ex"); e.appendChild(el("b", null, x.name)); var t = selfItemText(x); if (t) e.appendChild(el("span", null, "  " + t)); b.appendChild(e); });
+          if (r.note || !(r.items || []).length) b.appendChild(el("div", "d", r.note || "메모 없음"));
           var cl = condLine(cby[ymd(new Date(r.done_at))]); if (cl) b.appendChild(cl); it.appendChild(b);
           var del = el("button", "danger sm", "삭제"); del.type = "button"; var armed = false;
           del.addEventListener("click", function(){

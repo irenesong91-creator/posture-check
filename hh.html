@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0e1013">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="HH 트레이너">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="HH">
+<meta property="og:title" content="Healthy Mind, Happy Workout">
+<meta property="og:description" content="식단 · 수업 · 개인운동 · 인바디를 선생님과 함께 기록해요.">
+<meta property="og:image" content="https://irenesong91-creator.github.io/posture-check/icons/og-hh.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<title>HH</title>
+<style>
+  :root{ --bg:#0e1013; --panel:#171a1f; --line:#262b33; --text:#eef1f4; --muted:#8b94a1; --accent:#c8f251; --bad:#f2675a; --good:#5ad28c; }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:720px;margin:0 auto;padding:16px 16px 56px}
+  nav{display:flex;gap:6px;margin-bottom:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px}
+  nav a{flex:1;text-align:center;padding:11px 8px;border-radius:10px;color:var(--muted);text-decoration:none;font-weight:700;font-size:14px}
+  nav a.on{background:var(--line);color:var(--text)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+  h1{font-size:22px;margin:0;letter-spacing:-.02em} h1 small{display:block;font-size:13px;font-weight:600;color:var(--accent);margin-top:3px;letter-spacing:0}
+  h2{font-size:16px;margin:0;display:flex;align-items:center;gap:8px}
+  h2 i{font-style:normal;font-size:12px;font-weight:600;color:var(--muted)}
+  .muted{color:var(--muted);font-size:13px;line-height:1.55}
+  .hidden{display:none!important}
+  button,.btn{font:inherit;font-weight:700;font-size:14px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--text);padding:10px 14px;min-height:44px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#10130a}
+  button.sm{min-height:36px;padding:6px 11px;font-size:13px}
+  button:disabled{opacity:.55}
+  input{font:inherit;font-size:15px;width:100%;background:#0f1215;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:11px 12px}
+  input:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .only{display:block;font-size:12px;font-weight:700;line-height:1.5;color:#ff8f93;border:1px solid #e5484d;background:rgba(229,72,77,.14);border-radius:10px;padding:6px 10px;margin-top:10px}
+  .chead{display:flex;align-items:center;gap:8px} .chead h2{flex:1}
+  .item{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+  .item:first-child{margin-top:10px}
+  .item .t{flex:1;min-width:0} .item b{display:block;font-size:15px;word-break:break-word} .item small{display:block;color:var(--muted);font-size:12.5px;line-height:1.5;margin-top:2px;word-break:break-word}
+  .item .buy{flex:none;background:var(--accent);border-color:var(--accent);color:#10130a;min-height:38px;padding:6px 12px;font-size:13px;border-radius:99px}
+  .item .nolink{flex:none;font-size:12px;color:var(--muted)}
+  .item .ed{flex:none;min-height:36px;padding:4px 9px;font-size:12.5px;color:var(--muted)}
+  .none{color:var(--muted);font-size:13px;padding:12px 0 2px}
+  .form{margin-top:10px;border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
+  .form .row{display:flex;gap:8px} .form .row button{flex:1}
+  .form .del{flex:none!important;color:var(--bad)}
+  .sugg{display:flex;flex-wrap:wrap;gap:6px} .sugg button{min-height:32px;padding:3px 11px;font-size:12.5px;border-radius:99px;border-style:dashed;color:var(--muted)}
+  .msg{font-size:12.5px;min-height:16px;color:var(--bad)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a href="members.html">회원</a>
+    <a href="./">자세 측정</a>
+    <a href="hh.html" class="on">HH</a>
+  </nav>
+
+  <div class="card">
+    <h1>HH PICK<small>Healthy Mind, Happy Workout</small></h1>
+    <div class="muted" style="margin-top:8px">내가 직접 쓰고 먹는 것들을 모아두는 곳이에요. 이름과 구매 링크를 넣어두면 「구매하러 가기」로 바로 열려요.</div>
+    <span class="only">지금은 트레이너 본인만 볼 수 있어요 · 회원에게는 보이지 않습니다</span>
+  </div>
+
+  <div id="cats"></div>
+  <div id="pmsg" class="muted" style="text-align:center"></div>
+</div>
+
+<script src="vendor/supabase.js"></script>
+<script src="install.js" defer></script>
+<script src="app.js?v=12011343"></script>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  function el(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  var CATS = [
+    {key:"gear", title:"트레이너가 즐겨쓰는 용품",   hint:["스트랩", "코어벨트", "쉐이크 통"]},
+    {key:"supp", title:"트레이너가 챙겨먹는 보조제", hint:["마그네슘", "오메가3", "크레아틴", "EAA", "칼슘", "아연", "비타민", "프로틴 쉐이크"]},
+    {key:"food", title:"트레이너가 즐겨먹는 식품",   hint:["쌀", "닭가슴살", "미네랄 워터", "반숙란", "단백질 바", "그릭요거트", "오트밀"]},
+    {key:"wear", title:"트레이너가 즐겨입는 운동복", hint:["헬스복"]}
+  ];
+  var items = [], openForm = null;                       // openForm = {cat, id|null}
+  function okUrl(u){ return /^https?:\/\/[^\s]+\.[^\s]+$/i.test(u); }
+  function fixUrl(u){ u = (u || "").trim(); if (u && !/^https?:\/\//i.test(u)) u = "https://" + u; return u; }
+  function host(u){ try { return new URL(u).hostname.replace(/^www\./, ""); } catch(e){ return ""; } }
+
+  function draw(){
+    var box = $("cats"); box.textContent = "";
+    CATS.forEach(function(c){
+      var list = items.filter(function(x){ return x.cat === c.key; });
+      var card = el("div", "card"), head = el("div", "chead"), h = el("h2", null, c.title);
+      h.appendChild(el("i", null, list.length ? list.length + "개" : ""));
+      var add = el("button", "sm", "+ 추가"); add.type = "button";
+      add.addEventListener("click", function(){ openForm = openForm && openForm.cat === c.key && !openForm.id ? null : {cat:c.key, id:null}; draw(); });
+      head.appendChild(h); head.appendChild(add); card.appendChild(head);
+      if (!list.length && !(openForm && openForm.cat === c.key)) card.appendChild(el("div", "none", "아직 없어요. 「+ 추가」로 넣어보세요."));
+      list.forEach(function(x){
+        if (openForm && openForm.id === x.id){ card.appendChild(form(c, x)); return; }
+        var row = el("div", "item"), t = el("div", "t"); t.appendChild(el("b", null, x.name));
+        var sub = [x.note, x.url ? host(x.url) : ""].filter(Boolean).join(" · "); if (sub) t.appendChild(el("small", null, sub));
+        row.appendChild(t);
+        if (x.url && okUrl(x.url)){ var a = el("a", "btn buy", "구매하러 가기"); a.href = x.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.setAttribute("aria-label", x.name + " 구매하러 가기 (새 창)"); row.appendChild(a); }
+        else row.appendChild(el("span", "nolink", "링크 없음"));
+        var ed = el("button", "ed", "수정"); ed.type = "button"; ed.setAttribute("aria-label", x.name + " 수정");
+        ed.addEventListener("click", function(){ openForm = {cat:c.key, id:x.id}; draw(); });
+        row.appendChild(ed); card.appendChild(row);
+      });
+      if (openForm && openForm.cat === c.key && !openForm.id) card.appendChild(form(c, null));
+      box.appendChild(card);
+    });
+  }
+  function form(c, x){
+    var f = el("form", "form"); f.noValidate = true; var name = el("input"), url = el("input"), note = el("input"), msg = el("div", "msg");
+    name.type = "text"; name.maxLength = 60; name.placeholder = "이름 (예: 스트랩)"; name.value = x ? x.name : ""; name.setAttribute("aria-label", "이름"); name.required = true;
+    url.type = "text"; url.inputMode = "url"; url.autocapitalize = "off"; url.spellcheck = false; url.maxLength = 600; url.placeholder = "구매 링크 붙여넣기 (https://…)"; url.value = x && x.url ? x.url : ""; url.setAttribute("aria-label", "구매 링크");
+    note.type = "text"; note.maxLength = 200; note.placeholder = "한마디 (예: 제로투히어로 · 손목이 편해요)"; note.value = x && x.note ? x.note : ""; note.setAttribute("aria-label", "한마디");
+    if (!x){                                             // 전에 말씀하신 목록을 눌러서 이름을 채울 수 있게
+      var have = items.filter(function(i){ return i.cat === c.key; }).map(function(i){ return i.name; });
+      var left = c.hint.filter(function(n){ return have.indexOf(n) < 0; });
+      if (left.length){ var sg = el("div", "sugg"); left.forEach(function(n){ var b = el("button", null, n); b.type = "button"; b.addEventListener("click", function(){ name.value = n; url.focus(); }); sg.appendChild(b); }); f.appendChild(sg); }
+    }
+    f.appendChild(name); f.appendChild(url); f.appendChild(note);
+    var row = el("div", "row"), save = el("button", "primary", x ? "저장" : "추가"), cancel = el("button", null, "취소"); save.type = "submit"; cancel.type = "button";
+    cancel.addEventListener("click", function(){ openForm = null; draw(); });
+    row.appendChild(save); row.appendChild(cancel);
+    if (x){
+      var del = el("button", "del", "삭제"); del.type = "button"; var armed = false;
+      del.addEventListener("click", function(){
+        if (!armed){ armed = true; del.textContent = "한 번 더 누르면 삭제"; setTimeout(function(){ armed = false; del.textContent = "삭제"; }, 3000); return; }
+        del.disabled = true; App.removeHH(x.id).then(function(){ items = items.filter(function(i){ return i.id !== x.id; }); openForm = null; draw(); },
+          function(e){ del.disabled = false; msg.textContent = "삭제하지 못했어요. " + ((e && e.message) || ""); });
+      });
+      row.appendChild(del);
+    }
+    f.appendChild(row); f.appendChild(msg);
+    f.addEventListener("submit", function(e){
+      e.preventDefault(); msg.textContent = "";
+      var n = name.value.trim(), u = fixUrl(url.value), t = note.value.trim();
+      if (!n){ msg.textContent = "이름을 적어주세요."; name.focus(); return; }
+      if (u && !okUrl(u)){ msg.textContent = "링크 주소가 올바르지 않아요. 상품 페이지 주소를 그대로 붙여넣어 주세요."; url.focus(); return; }
+      save.disabled = true;
+      var data = {name:n, url:u || null, note:t || null};
+      (x ? App.updateHH(x.id, data).then(function(){ x.name = n; x.url = u || null; x.note = t || null; })
+         : App.addHH({cat:c.key, name:n, url:u || null, note:t || null}).then(function(r){ items.push({id:r.id, cat:c.key, name:n, url:u || null, note:t || null}); }))
+        .then(function(){ openForm = null; draw(); }, function(err){ save.disabled = false; msg.textContent = "저장하지 못했어요. " + ((err && err.message) || ""); });
+    });
+    setTimeout(function(){ if (!x) name.focus(); }, 0);
+    return f;
+  }
+
+  if (!App.ready){ $("pmsg").textContent = "서버에 연결할 수 없어요. 새로고침해 주세요."; return; }
+  App.session().then(function(s){
+    if (!s){ location.replace("members.html"); return; }
+    return App.myFolder().then(function(mine){
+      if (mine){ location.replace("diet.html"); return; }                 // 회원 계정은 회원 화면으로
+      $("pmsg").textContent = "불러오는 중…";
+      return App.listHH().then(function(rows){ items = rows; $("pmsg").textContent = ""; draw(); });
+    });
+  }).then(null, function(e){ $("pmsg").textContent = "불러오지 못했어요. " + ((e && e.message) || "") + " 새로고침해 주세요."; draw(); });
+})();
+</script>
+</body>
+</html>
