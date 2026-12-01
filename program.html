@@ -213,7 +213,7 @@ const muscleOf = k => k === "etc" ? ETC : MUSCLES.find(m => m.key === k);
 const colorOf = k => { const m = muscleOf(k); return m && m.part ? partOf(m.part).color : "#8b94a1"; };
 const $ = id => document.getElementById(id);
 const blank = () => ({name:"", kg:"", reps:"", sets:"", u:"kg", eq:"plate", note:"", also:[]});
-const EQ = {plate:"플레이트", db:"덤벨", machine:"기구"};
+const EQ = {plate:"바벨", db:"덤벨", machine:"기구"};
 const state = {member:"", date:"", sel:[], ex:{}, feedback:"", active:null, id:null, memberId:null, media:[]};
 const KEY = "program-draft-v2";
 let openPart = null;
@@ -499,7 +499,7 @@ function renderSecs(){
       row.appendChild(d); sec.appendChild(row);
       // 함께 쓴 근육 (복합 관절 운동)
       const al = document.createElement("div"), mine = link && link.row === r; al.className = "also" + (mine ? " linking" : "");
-      // 무게를 무엇으로 들었는지: 플레이트 · 덤벨 · 기구
+      // 무게를 무엇으로 들었는지: 바벨 · 덤벨 · 기구
       const eq = document.createElement("div"); eq.className = "eqsel"; eq.setAttribute("role", "group"); eq.setAttribute("aria-label", "무게 종류");
       Object.keys(EQ).forEach(k => {
         const b = document.createElement("button"); b.type = "button"; b.textContent = EQ[k];
