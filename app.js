@@ -403,4 +403,6 @@
     }
   };
   window.App = App;
+  // 큰 부품을 기기에 저장해 두는 서비스워커를 항상 켠다 (알림을 켜지 않아도)
+  if ("serviceWorker" in navigator && location.protocol === "https:") window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js").then(null, function(){}); });
 })();

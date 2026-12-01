@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="manifest.json">
+<!-- importmap은 모듈을 미리 받기 전에 있어야 한다 -->
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<link rel="modulepreload" href="./vendor/three.module.js">
+<link rel="modulepreload" href="./vendor/three.core.js">
+<link rel="modulepreload" href="vendor/jsm/loaders/GLTFLoader.js">
+<link rel="modulepreload" href="vendor/jsm/libs/meshopt_decoder.module.js">
+<link rel="preload" href="models/body.glb" as="fetch" crossorigin="anonymous">
 <meta name="theme-color" content="#0e1013">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -39,6 +46,10 @@
   #stage{position:relative;width:100%;height:min(66vh,620px);min-height:340px;border-radius:10px;overflow:hidden;
     background:radial-gradient(ellipse at 50% 35%,#1f242c 0%,#111418 75%);touch-action:none;cursor:grab}
   #stage canvas{display:block;width:100%;height:100%}
+  #stageLoad{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13.5px;pointer-events:none}
+  .zoomer{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px}
+  .zoomer button{width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;background:rgba(23,26,31,.85);border:1px solid var(--line);color:var(--text);font-size:19px;font-weight:700;line-height:1}
+  .zoomer button.hidden{display:none}
   .views{display:flex;gap:6px;margin-top:8px}
   .hint{font-size:12px;color:var(--muted);text-align:center;margin-top:8px}
   h1{font-size:19px;margin:0 0 14px;letter-spacing:-.02em}
@@ -128,13 +139,16 @@
 
   <div class="split">
     <div class="card left">
-      <div id="stage" aria-label="근육을 눌러 선택하는 3D 인체 모델"></div>
+      <div id="stage" aria-label="근육을 눌러 선택하는 3D 인체 모델">
+        <div id="stageLoad">인체 모델을 불러오는 중…</div>
+        <div class="zoomer"><button type="button" id="zIn" aria-label="확대">＋</button><button type="button" id="zOut" aria-label="축소">－</button><button type="button" id="zReset" aria-label="원래 크기로" class="hidden">⟲</button></div>
+      </div>
       <div class="views">
         <button class="ghost sm" data-view="0">앞</button>
         <button class="ghost sm" data-view="1.5708">옆</button>
         <button class="ghost sm" data-view="3.1416">뒤</button>
       </div>
-      <div class="hint">근육을 누르면 그 근육의 운동 칸이 열려요 · 끌면 회전</div>
+      <div class="hint">근육을 누르면 그 근육의 운동 칸이 열려요 · 끌면 회전 · 두 손가락으로 확대</div>
       <div class="hint" style="font-size:10.5px;opacity:.7">3D 모델: Z-Anatomy (CC BY-SA 4.0) · BodyParts3D (CC BY-SA 2.1 JP)</div>
     </div>
 
@@ -171,8 +185,7 @@
 </div>
 
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=12010815"></script>
-<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script src="app.js?v=12011338"></script>
 <script type="module">
 import * as THREE from "three";
 import { GLTFLoader } from "./vendor/jsm/loaders/GLTFLoader.js";
@@ -218,7 +231,7 @@ const keyL = new THREE.DirectionalLight(0xffffff, 1.9); keyL.position.set(1.4, 2
 const rim = new THREE.DirectionalLight(0xbfd0ff, 0.8); rim.position.set(-2, 1.5, -3); scene.add(rim);
 
 const body = new THREE.Group(); scene.add(body);
-const mannequin = new THREE.Group(); body.add(mannequin);
+const mannequin = new THREE.Group(); mannequin.visible = false; body.add(mannequin);   // 진짜 모델을 못 불러올 때만 보인다
 const BASE = new THREE.MeshStandardMaterial({color:0xcdd2d9, roughness:.75, metalness:0});
 const IDLE = new THREE.Color(0x9c8a88);
 const mk = () => new THREE.MeshStandardMaterial({color:IDLE.clone(), roughness:.55, metalness:0});
@@ -267,16 +280,27 @@ new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load("./models/body.glb", glt
     const n = (o.name || (o.parent && o.parent.name) || "").replace(/_\d+$/, "");
     o.material = n === "bone" ? BONE : (muscleMat[n] || OTHER);
   });
-  body.remove(mannequin); body.add(gltf.scene); window.__modelReady = true;
-}, undefined, () => { window.__modelReady = "fallback"; });
+  body.remove(mannequin); body.add(gltf.scene); window.__modelReady = true; $("stageLoad").remove();
+}, undefined, () => { mannequin.visible = true; window.__modelReady = "fallback"; const l = $("stageLoad"); if (l) l.remove(); });
 
 let rotY = .45, rotX = 0, targetY = null;
+// 확대(1~4배)와 이동: 카메라를 당기고, 확대했을 때만 위아래 · 좌우로 옮길 수 있다
+let baseZ = 4.5, zoom = 1, panX = 0, panY = 0;
+const ZMAX = 4;
+function applyCam(){
+  zoom = Math.max(1, Math.min(ZMAX, zoom));
+  const lim = 1 - 1 / zoom; panX = Math.max(-.45 * lim, Math.min(.45 * lim, panX)); panY = Math.max(-.95 * lim, Math.min(.85 * lim, panY));
+  if (zoom === 1){ panX = 0; panY = 0; }
+  camera.position.set(panX, .98 + panY, baseZ / zoom); camera.lookAt(panX, .9 + panY, 0); camera.updateProjectionMatrix();
+  const rz = $("zReset"); if (rz) rz.classList.toggle("hidden", zoom === 1);
+}
+function zoomBy(f){ zoom *= f; applyCam(); }
 function resize(){
   const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
   renderer.setSize(w, h, false); camera.aspect = w / h;
   const fit = 1.02 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  camera.position.z = Math.max(fit, fit * 0.62 / camera.aspect * 0.9);
-  camera.updateProjectionMatrix();
+  baseZ = Math.max(fit, fit * 0.62 / camera.aspect * 0.9);
+  applyCam();
 }
 new ResizeObserver(resize).observe(stage); resize();
 function frame(){
@@ -307,20 +331,44 @@ function pick(e){
   }
   return null;
 }
-stage.addEventListener("pointerdown", e => { downAt = {x:e.clientX, y:e.clientY, t:performance.now()}; drag = {x:e.clientX, y:e.clientY}; targetY = null; stage.style.cursor = "grabbing"; try{ stage.setPointerCapture(e.pointerId); }catch(_){} });
+const pts = new Map(); let pinch = null;
+const pinchState = () => { const a = Array.from(pts.values()); return {d:Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1, x:(a[0].x + a[1].x) / 2, y:(a[0].y + a[1].y) / 2}; };
+stage.addEventListener("pointerdown", e => {
+  if (e.target.closest && e.target.closest(".zoomer")) return;
+  pts.set(e.pointerId, {x:e.clientX, y:e.clientY}); targetY = null;
+  try{ stage.setPointerCapture(e.pointerId); }catch(_){}
+  if (pts.size === 2){ pinch = pinchState(); drag = null; downAt = null; return; }        // 두 손가락: 확대 · 이동
+  if (pts.size > 2) return;
+  downAt = {x:e.clientX, y:e.clientY, t:performance.now()}; drag = {x:e.clientX, y:e.clientY}; stage.style.cursor = "grabbing";
+});
 stage.addEventListener("pointermove", e => {
+  if (pts.has(e.pointerId)) pts.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if (pinch && pts.size >= 2){
+    const n = pinchState(), perPx = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * (baseZ / zoom) / (stage.clientHeight || 1);
+    zoom *= n.d / pinch.d; panX -= (n.x - pinch.x) * perPx; panY += (n.y - pinch.y) * perPx; pinch = n; applyCam(); return;
+  }
   if (!drag) return;
-  rotY += (e.clientX - drag.x) * .011; rotX = Math.max(-.35, Math.min(.35, rotX + (e.clientY - drag.y) * .005));
+  rotY += (e.clientX - drag.x) * .011 / Math.sqrt(zoom); rotX = Math.max(-.35, Math.min(.35, rotX + (e.clientY - drag.y) * .005 / Math.sqrt(zoom)));
   drag = {x:e.clientX, y:e.clientY};
 });
 const end = () => { drag = null; stage.style.cursor = "grab"; };
+const lift = e => {
+  pts.delete(e.pointerId);
+  if (pinch){ if (pts.size < 2){ pinch = null; const rest = Array.from(pts.values())[0]; drag = rest ? {x:rest.x, y:rest.y} : null; } return true; }
+  return false;
+};
 stage.addEventListener("pointerup", e => {
+  if (lift(e)){ downAt = null; if (!pts.size) end(); return; }
   const d = downAt; downAt = null; end();
   if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8 && performance.now() - d.t < 600){
     const k = pick(e); if (k){ if (link) toggleAlso(k); else openMuscle(k); }
   }
 });
-stage.addEventListener("pointercancel", () => { downAt = null; end(); });
+stage.addEventListener("pointercancel", e => { lift(e); downAt = null; if (!pts.size) end(); });
+stage.addEventListener("wheel", e => { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.12 : 1 / 1.12); }, {passive:false});
+$("zIn").addEventListener("click", () => zoomBy(1.4));
+$("zOut").addEventListener("click", () => zoomBy(1 / 1.4));
+$("zReset").addEventListener("click", () => { zoom = 1; applyCam(); });
 document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => { targetY = parseFloat(b.dataset.view); rotX = 0; }));
 
 // 복합 관절 운동: 한 운동에 함께 쓴 근육을 붙인다. link = 지금 근육을 붙이고 있는 운동 줄
@@ -693,12 +741,12 @@ $("cloudBtn").addEventListener("click", async () => {
 
 // ---------- JPG 저장 ----------
 function snapshot(angle, w, h){
-  const pr = renderer.getPixelRatio(), sz = renderer.getSize(new THREE.Vector2()), asp = camera.aspect, z = camera.position.z;
+  const pr = renderer.getPixelRatio(), sz = renderer.getSize(new THREE.Vector2()), asp = camera.aspect;
   renderer.setPixelRatio(1); renderer.setSize(w, h, false); camera.aspect = w / h;
-  camera.position.z = 1.02 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)); camera.updateProjectionMatrix();
+  camera.position.set(0, .98, 1.02 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))); camera.lookAt(0, .9, 0); camera.updateProjectionMatrix();   // 확대 상태와 상관없이 전신으로 찍는다
   body.rotation.set(0, angle, 0); renderer.render(scene, camera);
   const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(renderer.domElement, 0, 0);
-  renderer.setPixelRatio(pr); renderer.setSize(sz.x, sz.y, false); camera.aspect = asp; camera.position.z = z; camera.updateProjectionMatrix();
+  renderer.setPixelRatio(pr); renderer.setSize(sz.x, sz.y, false); camera.aspect = asp; applyCam();
   return c;
 }
 function wrap(ctx, text, maxW){
