@@ -27,7 +27,7 @@
     font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;-webkit-font-smoothing:antialiased}
   .wrap{max-width:720px;margin:0 auto;padding:16px 16px 56px}
   nav{display:flex;gap:6px;margin-bottom:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px}
-  nav a{flex:1;text-align:center;padding:11px 8px;border-radius:10px;color:var(--accent);background:rgba(200,242,81,.10);text-decoration:none;font-weight:700;font-size:14px}
+  nav a{flex:1;text-align:center;padding:11px 4px;border-radius:10px;color:var(--accent);background:rgba(200,242,81,.10);text-decoration:none;font-weight:700;font-size:13.5px;white-space:nowrap}
   nav a.on{background:var(--accent);color:#10130a}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
   h1{font-size:20px;margin:0;letter-spacing:-.02em}
@@ -67,17 +67,6 @@
   .folder .chips{margin-left:auto;display:flex;flex-direction:column;gap:4px;align-items:flex-end;flex:none}
   .chip{font-style:normal;font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap}
   .chip.fb{background:var(--accent);color:#10130a}
-  .card.st{padding:12px 14px}
-  .sth{display:flex;align-items:center;gap:8px;width:100%;background:transparent;border:0;padding:2px 0;color:var(--text);text-align:left;min-height:32px;justify-content:flex-start}
-  .sth b{font-size:15.5px} .sth small{color:var(--muted);font-size:12px;font-weight:500;flex:1}
-  .sth .arw{color:#ff6b70;font-size:20px;line-height:1;transition:transform .15s} .sth[aria-expanded="true"] .arw{transform:rotate(180deg)}
-  .stchips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 4px;scrollbar-width:none} .stchips::-webkit-scrollbar{display:none}
-  #stPick{flex-wrap:wrap;overflow:visible}
-  .stchips button{flex:none;min-height:32px;padding:4px 12px;font-size:13px;border-radius:99px;background:transparent;border:1px solid var(--line);color:var(--muted)}
-  .stchips button.on{background:var(--accent);border-color:var(--accent);color:#10130a}
-  .stlist a{display:block;padding:9px 0;border-top:1px solid var(--line);color:var(--text);text-decoration:none;font-size:14px;line-height:1.45}
-  .stlist a:first-child{border-top:0} .stlist a small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
-  .stlist .none{color:var(--muted);font-size:13px;padding:10px 0}
   .inv{display:flex;align-items:center;gap:6px;padding:9px 0;border-top:1px solid var(--line)} .inv:first-child{margin-top:8px}
   .inv span{flex:1;min-width:0} .inv b{display:block;font-size:13.5px} .inv small{display:block;color:var(--muted);font-size:12px;word-break:break-all}
   .endh{display:flex;align-items:center;gap:8px;width:100%;margin:14px 0 8px;background:transparent;border:1px dashed var(--line);border-radius:14px;padding:12px 14px;color:var(--text);text-align:left;justify-content:flex-start}
@@ -118,6 +107,7 @@
 <div class="wrap">
   <nav>
     <a href="members.html" class="on">회원</a>
+    <a href="smalltalk.html">스몰토크</a>
     <a href="./">자세 측정</a>
     <a href="hh.html">HH</a>
   </nav>
@@ -156,24 +146,6 @@
 
   <!-- 회원 목록 -->
   <div id="listView" class="hidden">
-    <div class="card st" id="stCard">
-      <button type="button" class="sth" id="stHead" aria-expanded="true"><b>오늘은 스몰토크</b><small id="stDate"></small><span class="arw" aria-hidden="true">▾</span></button>
-      <div id="stBody">
-        <div class="stchips" id="stChips" role="tablist" aria-label="주제"></div>
-        <div id="stList" class="stlist"></div>
-        <div class="row" style="margin-top:10px">
-          <input id="stQ" type="search" maxlength="20" placeholder="다른 주제 검색 (예: 러닝, 환율)" aria-label="다른 주제 검색" enterkeyhint="search">
-          <button class="ghost sm" id="stGo" type="button" style="flex:none">검색</button>
-          <button class="ghost sm" id="stEdit" type="button" style="flex:none">주제 설정</button>
-        </div>
-        <div id="stEditBox" class="hidden">
-          <div class="muted" style="font-size:12.5px;margin:10px 0 6px">보고 싶은 주제를 눌러 고르세요 (최대 8개). 목록에 없으면 위 검색창에 적고 「이 주제 추가」를 누르세요.</div>
-          <div class="stchips" id="stPick"></div>
-          <div class="row" style="margin-top:8px"><button class="primary sm" id="stSave" type="button" style="flex:1">주제 저장</button><button class="ghost sm" id="stCancel" type="button" style="flex:none">취소</button></div>
-        </div>
-        <div id="stMsg" class="muted" style="font-size:12px;min-height:14px;margin-top:6px"></div>
-      </div>
-    </div>
     <div class="head">
       <h1 style="flex:1;min-width:0">회원 폴더</h1>
       <button class="sm pushb" id="pushBtn" type="button">알림</button>
@@ -309,7 +281,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12011450"></script>
+<script src="app.js?v=12011452"></script>
 <script>
 (function(){
   "use strict";
@@ -368,80 +340,6 @@
       function(err){ say($("amsg"), korErr(err), "err"); });
   });
   $("logoutBtn").addEventListener("click", function(){ App.signOut().then(function(){ show("authView"); }, function(){ show("authView"); }); });
-
-  // ---------- 오늘은 스몰토크: 고른 주제의 오늘 기사 제목 (누르면 원문이 새 창으로 열린다) ----------
-  var ST_PRESETS = ["주요 뉴스", "주식", "다이어트", "건강", "사회", "연예", "스포츠", "경제", "부동산", "날씨", "영화 드라마", "맛집"];
-  var stTopics = null, stNews = {}, stSel = null, stTemp = null, stDraft = null, stLoadedAt = 0;
-  function stClean(v){ return String(v || "").replace(/[<>"'&]/g, " ").replace(/\s+/g, " ").trim().slice(0, 20); }
-  function stAgo(iso){
-    var m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-    return m < 1 ? "방금" : m < 60 ? m + "분 전" : m < 1440 ? Math.round(m / 60) + "시간 전" : Math.round(m / 1440) + "일 전";
-  }
-  function stOpen(on){ $("stHead").setAttribute("aria-expanded", on ? "true" : "false"); $("stBody").classList.toggle("hidden", !on); try { localStorage.setItem("hh-st-open", on ? "1" : "0"); } catch(_){} }
-  function stDraw(){
-    var chips = $("stChips"), list = $("stList"); chips.textContent = ""; list.textContent = "";
-    var names = (stTopics || []).concat(stTemp && (stTopics || []).indexOf(stTemp) < 0 ? [stTemp] : []);
-    if (names.indexOf(stSel) < 0) stSel = names[0] || null;
-    names.forEach(function(n){
-      var b = el("button", n === stSel ? "on" : null, n === stTemp && stTopics.indexOf(n) < 0 ? "검색: " + n : n); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", n === stSel ? "true" : "false");
-      b.addEventListener("click", function(){ stSel = n; stDraw(); });
-      chips.appendChild(b);
-    });
-    if (stSel === stTemp && stTopics.indexOf(stTemp) < 0 && stTopics.length < 8){
-      var add = el("button", null, "+ 이 주제 추가"); add.type = "button"; add.style.color = "var(--accent)"; add.style.borderStyle = "dashed";
-      add.addEventListener("click", function(){ var t = stTopics.concat([stTemp]); add.disabled = true; App.saveSmalltalkTopics(t).then(function(){ stTopics = t; stTemp = null; stDraw(); say($("stMsg"), "주제에 추가했어요.", "ok"); }, function(e){ add.disabled = false; say($("stMsg"), korErr(e), "err"); }); });
-      chips.appendChild(add);
-    }
-    var items = stNews[stSel];
-    if (!stSel) list.appendChild(el("div", "none", "「주제 설정」에서 보고 싶은 주제를 골라주세요."));
-    else if (!items) list.appendChild(el("div", "none", "불러오는 중…"));
-    else if (!items.length) list.appendChild(el("div", "none", "이 주제의 최근 기사를 찾지 못했어요."));
-    else items.slice(0, 5).forEach(function(x){
-      if (!/^https:\/\/news\.google\.com\//.test(x.link)) return;
-      var a = el("a", null, x.title); a.href = x.link; a.target = "_blank"; a.rel = "noopener noreferrer";
-      a.appendChild(el("small", null, [x.source, stAgo(x.at)].filter(Boolean).join(" · "))); list.appendChild(a);
-    });
-  }
-  function stFetch(names){
-    return App.smalltalk(names).then(function(res){ res.forEach(function(t){ stNews[t.topic] = t.items || []; }); names.forEach(function(n){ if (!stNews[n]) stNews[n] = []; }); stDraw(); },
-      function(e){ names.forEach(function(n){ if (!stNews[n]) stNews[n] = []; }); stDraw(); say($("stMsg"), korErr(e), "err"); });
-  }
-  function loadSmalltalk(){
-    var d = new Date(); $("stDate").textContent = (d.getMonth() + 1) + "월 " + d.getDate() + "일";
-    var open = true; try { open = localStorage.getItem("hh-st-open") !== "0"; } catch(_){}
-    stOpen(open);
-    if (stTopics && Date.now() - stLoadedAt < 10 * 60000){ stDraw(); return; }       // 10분 안에는 다시 받지 않는다
-    (stTopics ? Promise.resolve(stTopics) : App.getSmalltalkTopics().then(function(t){ return t || ["주요 뉴스", "주식", "다이어트", "사회", "연예"]; }, function(){ return ["주요 뉴스", "주식", "다이어트", "사회", "연예"]; }))
-      .then(function(t){ stTopics = t; stNews = {}; stLoadedAt = Date.now(); say($("stMsg"), ""); stDraw(); if (t.length) return stFetch(t); });
-  }
-  $("stHead").addEventListener("click", function(){ stOpen(this.getAttribute("aria-expanded") !== "true"); });
-  function stSearch(){
-    var q = stClean($("stQ").value); if (!q || !stTopics) return;
-    stTemp = q; stSel = q; delete stNews[q]; say($("stMsg"), ""); stDraw(); stFetch([q]);
-  }
-  $("stGo").addEventListener("click", stSearch);
-  $("stQ").addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); stSearch(); this.blur(); } });
-  function stPickDraw(){
-    var box = $("stPick"); box.textContent = "";
-    ST_PRESETS.concat(stDraft.filter(function(n){ return ST_PRESETS.indexOf(n) < 0; })).forEach(function(n){
-      var on = stDraft.indexOf(n) >= 0, b = el("button", on ? "on" : null, n); b.type = "button"; b.setAttribute("aria-pressed", on ? "true" : "false");
-      b.addEventListener("click", function(){
-        var i = stDraft.indexOf(n);
-        if (i >= 0) stDraft.splice(i, 1); else if (stDraft.length >= 8){ say($("stMsg"), "주제는 8개까지 고를 수 있어요.", "err"); return; } else stDraft.push(n);
-        say($("stMsg"), ""); stPickDraw();
-      });
-      box.appendChild(b);
-    });
-  }
-  $("stEdit").addEventListener("click", function(){ if (!stTopics) return; var box = $("stEditBox"), open = box.classList.contains("hidden"); box.classList.toggle("hidden", !open); if (open){ stDraft = stTopics.slice(); stPickDraw(); } });
-  $("stCancel").addEventListener("click", function(){ $("stEditBox").classList.add("hidden"); });
-  $("stSave").addEventListener("click", function(){
-    var b = this, t = stDraft.slice(); b.disabled = true;
-    App.saveSmalltalkTopics(t).then(function(){
-      b.disabled = false; stTopics = t; stTemp = null; $("stEditBox").classList.add("hidden"); say($("stMsg"), "주제를 저장했어요.", "ok");
-      var need = t.filter(function(n){ return !stNews[n]; }); stDraw(); if (need.length) stFetch(need);
-    }, function(e){ b.disabled = false; say($("stMsg"), korErr(e), "err"); });
-  });
 
   // ---------- 초대 코드: 관리자이거나 초대 코드를 쓴 계정만 들어온다 ----------
   var TKEY = "hh-tcode", role = "none";
@@ -645,7 +543,7 @@
     cur = null; show("listView");
     var box = $("folders"); box.textContent = ""; box.appendChild(el("div", "muted", "불러오는 중…"));
     App.listMembers().then(function(list){
-      box.textContent = ""; rowEls = {}; loadAi(); loadInvites(); loadSmalltalk();
+      box.textContent = ""; rowEls = {}; loadAi(); loadInvites();
       if (!list.length){ box.appendChild(el("div", "muted", "아직 회원이 없어요. 위에서 이름을 적고 추가해 보세요.")); return; }
       var live = list.filter(function(m){ return !m.ended_at; }), ended = list.filter(function(m){ return m.ended_at; });
       if (!live.length) box.appendChild(el("div", "muted", "관리 중인 회원이 없어요."));
