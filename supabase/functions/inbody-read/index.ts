@@ -66,8 +66,10 @@ Deno.serve(async (req) => {
     if (!who?.user?.id) return json({ error: "sign in required" }, 401);
     const uid = who.user.id;
     // 회원 폴더가 있는 사람(회원 본인 또는 담당 트레이너)만 쓸 수 있다
-    const { data: mine } = await user.from("members").select("id").limit(1);
+    const { data: mine } = await user.from("members").select("id,user_id,ended_at").limit(50);
     if (!mine || !mine.length) return json({ error: "no access" }, 403);
+    // 만료 회원 본인은 쓸 수 없다 (담당 트레이너가 대신 입력할 때는 쓸 수 있다)
+    if (mine.every((m) => m.user_id === uid && m.ended_at)) return json({ error: "ended" }, 403);
 
     const body = await req.json().catch(() => ({}));
     const image = String(body.image ?? "");
