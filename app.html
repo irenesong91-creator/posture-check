@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest-store.json">
+<meta name="theme-color" content="#0e1013">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="HH">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="HH">
+<meta property="og:title" content="Healthy Mind, Happy Workout">
+<meta property="og:description" content="식단 · 수업 · 개인운동 · 인바디를 선생님과 함께 기록해요.">
+<meta property="og:image" content="https://irenesong91-creator.github.io/posture-check/icons/og-hh.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<title>HH</title>
+<style>
+  :root{ --bg:#0e1013; --panel:#171a1f; --line:#262b33; --text:#eef1f4; --muted:#8b94a1; --accent:#c8f251; }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:420px;margin:0 auto;padding:18vh 22px 40px;text-align:center}
+  .logo{font-size:84px;font-weight:900;letter-spacing:-3px;line-height:1;color:var(--accent)}
+  .tag{font-size:15px;font-weight:700;margin-top:10px}
+  .lead{color:var(--muted);font-size:13.5px;line-height:1.6;margin:10px 0 34px}
+  a.go{display:block;border-radius:14px;padding:16px;font-weight:800;font-size:16px;text-decoration:none;margin-bottom:10px;border:1px solid var(--line);color:var(--text)}
+  a.go small{display:block;font-weight:500;font-size:12.5px;color:var(--muted);margin-top:3px}
+  a.go.p{background:var(--accent);border-color:var(--accent);color:#10130a} a.go.p small{color:#3d4a12}
+  a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .foot{margin-top:26px;font-size:12.5px} .foot a{color:var(--muted)}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="logo" aria-hidden="true">HH</div>
+  <div class="tag">Healthy Mind, Happy Workout</div>
+  <div id="load" class="lead">불러오는 중…</div>
+  <div id="pick" class="hidden">
+    <div class="lead">식단 · 수업 · 개인운동 · 인바디를<br>선생님과 함께 기록해요.</div>
+    <a class="go p" href="diet.html">회원으로 시작<small>선생님께 받은 초대 링크가 있어야 해요</small></a>
+    <a class="go" href="members.html">트레이너로 시작<small>초대받은 트레이너만 쓸 수 있어요</small></a>
+    <div class="foot"><a href="privacy.html">개인정보 처리방침</a></div>
+  </div>
+</div>
+<script src="vendor/supabase.js"></script>
+<script src="app.js?v=12011440"></script>
+<script>
+// 앱을 열면: 로그인돼 있으면 회원은 회원 화면, 트레이너는 트레이너 화면으로 바로 보낸다. 아니면 고르게 한다.
+(function(){
+  function pick(){ document.getElementById("load").classList.add("hidden"); document.getElementById("pick").classList.remove("hidden"); }
+  if (!window.App || !App.ready){ pick(); return; }
+  App.session().then(function(s){
+    if (!s){ pick(); return; }
+    return App.myFolder().then(function(mine){ location.replace(mine ? "diet.html" : "members.html"); });
+  }).then(null, pick);
+})();
+</script>
+</body>
+</html>
