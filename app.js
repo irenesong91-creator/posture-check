@@ -230,8 +230,9 @@
     addFav: function(memberId, key, item){ return need().from("food_favs").insert({member_id:memberId, key:key, item:item}).then(ok); },
     removeFav: function(memberId, key){ return need().from("food_favs").delete().eq("member_id", memberId).eq("key", key).then(ok); },
 
-    // ---------- HH: 트레이너가 쓰는 용품·보조제·식품·운동복 목록 (지금은 트레이너 본인만 본다) ----------
+    // ---------- HH: 관리자가 고른 용품·보조제·식품·운동복 목록 (관리자만 넣고 고친다. 다른 트레이너는 보기만, 회원은 못 본다) ----------
     listHH: function(){ return need().from("hh_items").select("id,cat,name,url,note,created_at").order("created_at").limit(400).then(ok); },
+    isOwner: function(){ return need().rpc("is_app_owner").then(ok).then(function(v){ return v === true; }, function(){ return false; }); },   // 목록을 넣고 고칠 수 있는 관리자인지
     addHH: function(row){ return need().from("hh_items").insert(row).select("id").single().then(ok); },
     updateHH: function(id, patch){ return need().from("hh_items").update(patch).eq("id", id).then(ok); },
     removeHH: function(id){ return need().from("hh_items").delete().eq("id", id).then(ok); },

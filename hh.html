@@ -67,8 +67,8 @@
 
   <div class="card">
     <h1>HH PICK<small>Healthy Mind, Happy Workout</small></h1>
-    <div class="muted" style="margin-top:8px">내가 직접 쓰고 먹는 것들을 모아두는 곳이에요. 이름과 구매 링크를 넣어두면 「구매하러 가기」로 바로 열려요.</div>
-    <span class="only">지금은 트레이너 본인만 볼 수 있어요 · 회원에게는 보이지 않습니다</span>
+    <div class="muted" id="lead" style="margin-top:8px">직접 쓰고 먹어본 것만 모았어요. 「구매하러 가기」를 누르면 상품 페이지가 열려요.</div>
+    <span class="only hidden" id="only">관리자 화면 · 목록과 구매 링크는 나만 넣고 고칠 수 있어요. 다른 트레이너는 보기만 하고, 회원에게는 보이지 않아요.</span>
   </div>
 
   <div id="cats"></div>
@@ -77,7 +77,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12011359"></script>
+<script src="app.js?v=12011403"></script>
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
@@ -88,7 +88,7 @@
     {key:"food", title:"트레이너가 즐겨먹는 식품",   hint:["쌀", "닭가슴살", "미네랄 워터", "반숙란", "단백질 바", "그릭요거트", "오트밀"]},
     {key:"wear", title:"트레이너가 즐겨입는 운동복", hint:["헬스복"]}
   ];
-  var items = [], openForm = null;                       // openForm = {cat, id|null}
+  var items = [], openForm = null, owner = false;        // openForm = {cat, id|null} · owner = 넣고 고칠 수 있는 관리자
   function okUrl(u){ return /^https?:\/\/[^\s]+\.[^\s]+$/i.test(u); }
   function fixUrl(u){ u = (u || "").trim(); if (u && !/^https?:\/\//i.test(u)) u = "https://" + u; return u; }
   function host(u){ try { return new URL(u).hostname.replace(/^www\./, ""); } catch(e){ return ""; } }
@@ -101,15 +101,16 @@
       h.appendChild(el("i", null, list.length ? list.length + "개" : ""));
       var add = el("button", "sm", "+ 추가"); add.type = "button";
       add.addEventListener("click", function(){ openForm = openForm && openForm.cat === c.key && !openForm.id ? null : {cat:c.key, id:null}; draw(); });
-      head.appendChild(h); head.appendChild(add); card.appendChild(head);
-      if (!list.length && !(openForm && openForm.cat === c.key)) card.appendChild(el("div", "none", "아직 없어요. 「+ 추가」로 넣어보세요."));
+      head.appendChild(h); if (owner) head.appendChild(add); card.appendChild(head);
+      if (!list.length && !(openForm && openForm.cat === c.key)) card.appendChild(el("div", "none", owner ? "아직 없어요. 「+ 추가」로 넣어보세요." : "준비 중이에요."));
       list.forEach(function(x){
         if (openForm && openForm.id === x.id){ card.appendChild(form(c, x)); return; }
         var row = el("div", "item"), t = el("div", "t"); t.appendChild(el("b", null, x.name));
         var sub = [x.note, x.url ? host(x.url) : ""].filter(Boolean).join(" · "); if (sub) t.appendChild(el("small", null, sub));
         row.appendChild(t);
         if (x.url && okUrl(x.url)){ var a = el("a", "btn buy", "구매하러 가기"); a.href = x.url; a.target = "_blank"; a.rel = "noopener noreferrer"; a.setAttribute("aria-label", x.name + " 구매하러 가기 (새 창)"); row.appendChild(a); }
-        else row.appendChild(el("span", "nolink", "링크 없음"));
+        else if (owner) row.appendChild(el("span", "nolink", "링크 없음"));
+        if (!owner){ card.appendChild(row); return; }
         var ed = el("button", "ed", "수정"); ed.type = "button"; ed.setAttribute("aria-label", x.name + " 수정");
         ed.addEventListener("click", function(){ openForm = {cat:c.key, id:x.id}; draw(); });
         row.appendChild(ed); card.appendChild(row);
@@ -163,7 +164,11 @@
     return App.myFolder().then(function(mine){
       if (mine){ location.replace("diet.html"); return; }                 // 회원 계정은 회원 화면으로
       $("pmsg").textContent = "불러오는 중…";
-      return App.listHH().then(function(rows){ items = rows; $("pmsg").textContent = ""; draw(); });
+      return Promise.all([App.listHH(), App.isOwner()]).then(function(r){
+        items = r[0]; owner = r[1]; $("pmsg").textContent = ""; $("only").classList.toggle("hidden", !owner);
+        if (owner) $("lead").textContent = "내가 직접 쓰고 먹는 것들을 모아두는 곳이에요. 이름과 구매 링크를 넣어두면 「구매하러 가기」로 바로 열려요.";
+        draw();
+      });
     });
   }).then(null, function(e){ $("pmsg").textContent = "불러오지 못했어요. " + ((e && e.message) || "") + " 새로고침해 주세요."; draw(); });
 })();
