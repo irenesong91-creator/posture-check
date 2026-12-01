@@ -232,6 +232,18 @@
 
     // ---------- HH: 관리자가 고른 용품·보조제·식품·운동복 목록 (관리자만 넣고 고친다. 다른 트레이너는 보기만, 회원은 못 본다) ----------
     listHH: function(){ return need().from("hh_items").select("id,cat,name,url,note,created_at").order("created_at").limit(400).then(ok); },
+    // ---------- 오늘은 스몰토크: 트레이너가 고른 주제의 오늘 기사 제목 ----------
+    getSmalltalkTopics: function(){ return need().from("smalltalk_prefs").select("topics").limit(1).then(ok).then(function(r){ return r[0] && Array.isArray(r[0].topics) ? r[0].topics : null; }); },
+    saveSmalltalkTopics: function(list){
+      return App.session().then(function(s){ return need().from("smalltalk_prefs").upsert({user_id:s.user.id, topics:list, updated_at:new Date().toISOString()}, {onConflict:"user_id"}).then(ok); });
+    },
+    smalltalk: function(topics){
+      return need().functions.invoke("smalltalk", {body:{topics:topics}}).then(function(r){
+        if (!r || r.error || !r.data || r.data.error) throw new Error("기사를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+        return r.data.topics || [];
+      });
+    },
+
     // ---------- 트레이너 초대 코드: 관리자가 만든 일회용 코드가 있어야 트레이너로 쓸 수 있다 ----------
     trainerStatus: function(){ return need().rpc("trainer_status").then(ok).then(function(v){ return v || "none"; }); },      // "owner" | "ok" | "none"
     redeemInvite: function(code){ return need().rpc("redeem_trainer_invite", {p_code:code}).then(ok); },                       // "ok" | "invalid"
