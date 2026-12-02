@@ -539,8 +539,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12020917"></script>
-<script src="foods.js?v=12020917"></script>
+<script src="app.js?v=12020938"></script>
+<script src="foods.js?v=12020938"></script>
 <script>
 (function(){
   "use strict";
@@ -853,6 +853,8 @@
     box.textContent = ""; clearTimeout(searchTimer);
     if (!q){ showFav(); return; }
     var hits = (window.FOODS || []).filter(function(f){ return f[0].replace(/\s+/g, "").indexOf(q) >= 0; }).slice(0, 12);
+    // 못 찾으면 검색어 안에 들어 있는 기본 음식도 보여준다 (예: "구운고구마" → 고구마, 군고구마)
+    if (!hits.length && q.length >= 3) hits = (window.FOODS || []).filter(function(f){ var n = f[0].replace(/\s+/g, ""); return n.length >= 2 && q.indexOf(n) >= 0; }).slice(0, 6);
     hits.forEach(function(f){ box.appendChild(foundButton({name:f[0], unit:f[1], kcal:f[2], carb:f[3], prot:f[4], fat:f[5]}, f[1])); });
     if (raw.length < 2){ if (!hits.length) box.appendChild(el("div", "none", "두 글자 이상 입력해 주세요.")); return; }
     var showServer = function(list){
