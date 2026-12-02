@@ -79,6 +79,9 @@
   .ex-head{font-size:11.5px;color:var(--muted);font-weight:600;padding:0 2px 4px}
   .ex-head span:not(:first-child){text-align:center}
   .ex{margin-bottom:6px}
+  body.finish .nofin{display:none!important}
+  .finsum{background:#0f1215;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.6;color:var(--muted);margin:8px 0 4px}
+  .finsum b{color:var(--text);font-weight:600}
   .xrows:not(:empty){border:1px solid #6b5522;border-radius:14px;padding:10px 10px 4px;background:rgba(245,184,74,.05)}
   .ex.more .subl{color:var(--muted);font-size:12.5px;padding-left:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .ex .wt{display:flex;min-width:0;border:1px solid var(--line);border-radius:10px;background:#0f1215;overflow:hidden}
@@ -154,7 +157,8 @@
     </div>
 
     <div class="card">
-      <h1>오늘의 운동 프로그램</h1>
+      <h1 id="pageTitle">오늘의 운동 프로그램</h1>
+      <div id="finSum" class="finsum hidden"></div>
       <div class="two">
         <div><label class="f" for="member">회원</label><input id="member" type="text" maxlength="20" placeholder="이름" autocomplete="off"><select id="memberSel" class="hidden" aria-label="회원"></select></div>
         <div><label class="f" for="date">날짜</label><input id="date" type="date"></div>
@@ -190,7 +194,7 @@
 </div>
 
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=12021405"></script>
+<script src="app.js?v=12021412"></script>
 <script type="module">
 import * as THREE from "three";
 import { GLTFLoader } from "./vendor/jsm/loaders/GLTFLoader.js";
@@ -220,6 +224,7 @@ const $ = id => document.getElementById(id);
 const blank = () => ({name:"", kg:"", reps:"", sets:"", u:"kg", eq:"plate", note:"", also:[]});
 const EQ = {plate:"바벨", db:"덤벨", machine:"기구", bw:"맨몸"};
 const state = {member:"", date:"", sel:[], ex:{}, feedback:"", active:null, id:null, memberId:null, media:[], extra:[]};
+const FINISH = /[?&]finish=1/.test(location.search);     // 수업 모드에서 「수업 끝」을 누르고 넘어온 마무리 화면
 const KEY = "program-draft-v2";
 let openPart = null;
 
@@ -363,6 +368,7 @@ const lift = e => {
   return false;
 };
 stage.addEventListener("pointerup", e => {
+  if (FINISH) return;                                  // 수업 마무리 화면에서는 근육을 눌러 고르지 않는다 (돌려 보기만)
   if (lift(e)){ downAt = null; if (!pts.size) end(); return; }
   const d = downAt; downAt = null; end();
   if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8 && performance.now() - d.t < 600){
@@ -762,6 +768,7 @@ $("cloudBtn").addEventListener("click", async () => {
     const extra = (state.extra || []).filter(r => (r.name || "").trim()).slice(0, 12).map(r => ({id:r.id || xid(), name:r.name.trim(), kg:r.kg || "", u:r.u === "lb" ? "lb" : "kg", reps:r.reps || "", sets:r.sets || ""}));
     const r = await App.saveProgram(state.id, state.memberId, state.date || today(), {sel: state.sel, ex, extra, feedback: state.feedback, media: state.media || []});
     state.id = r.id; save(); App.notify(state.memberId, "program", state.date || today()); note((names[state.memberId] || "") + " 회원 폴더에 저장했어요.", "#5ad28c");
+    if (FINISH && document.body.classList.contains("finish")){ note("수업 기록을 마쳤어요.", "#5ad28c"); location.href = "diet.html?m=" + encodeURIComponent(state.memberId) + "&tab=class"; return; }
   }catch(e){ note("저장하지 못했어요. " + ((e && e.message) || ""), "#f2675a"); }
   b.disabled = false;
 });
@@ -780,6 +787,7 @@ $("cloudBtn").addEventListener("click", async () => {
       state.sel = (d.sel || []).filter(k => muscleOf(k)); state.ex = d.ex || {}; state.feedback = d.feedback || ""; state.active = null; state.media = Array.isArray(d.media) ? d.media : []; state.extra = Array.isArray(d.extra) ? d.extra : [];
       state.sel.forEach(k => { if (!state.ex[k] || !state.ex[k].length) state.ex[k] = [blank()]; });
       syncInputs(); render(); renderMedia(); save(); note("저장된 프로그램을 불러왔어요. 고친 뒤 다시 저장하면 덮어씁니다.");
+      if (FINISH) finishMode();
       return;
     }catch(_){ note("프로그램을 불러오지 못했어요.", "#f2675a"); }
   }
@@ -793,6 +801,24 @@ $("cloudBtn").addEventListener("click", async () => {
   if (state.memberId && !names[state.memberId]){ state.memberId = null; state.id = null; }
   syncInputs(); renderMedia();
 })();
+
+// ---------- 수업 마무리: 운동 적는 칸은 감추고 추가 운동 · 피드백만 남긴다 (오늘 한 운동은 수업 모드에서 이미 저장됨) ----------
+function finishMode(){
+  document.body.classList.add("finish");
+  const hide = e => { if (e) e.classList.add("nofin"); };
+  [document.querySelector("nav"), $("member").closest(".two"), $("chips"), $("chips").previousElementSibling, $("sub"), $("secs"), $("secs").previousElementSibling,
+   $("mediaGrid"), $("mediaGrid").previousElementSibling, $("mediaGrid").nextElementSibling, $("mediaMsg"), $("saveBtn"), $("newBtn")].forEach(hide);
+  const p = String(state.date || "").split("-");
+  $("pageTitle").textContent = (state.member ? state.member + " · " : "") + (p.length === 3 ? (+p[1]) + "/" + (+p[2]) + " " : "") + "수업 마무리";
+  $("cloudBtn").textContent = "수업 기록 완료"; $("cloudBtn").style.gridColumn = "1 / -1";
+  const box = $("finSum"); box.textContent = ""; box.classList.remove("hidden");
+  const names2 = [];
+  state.sel.forEach(k => (state.ex[k] || []).forEach(r => { if (!r.sub && (r.name || "").trim() && names2.indexOf(r.name.trim()) < 0) names2.push(r.name.trim()); }));
+  const b = document.createElement("b"); b.textContent = "오늘 한 운동 " + names2.length + "종목"; box.appendChild(b);
+  if (names2.length) box.appendChild(document.createTextNode(" · " + names2.join(", ")));
+  note("오늘 한 운동은 이미 저장돼 있어요. 추가 운동과 피드백을 적고 「수업 기록 완료」를 눌러주세요.");
+  window.scrollTo(0, 0);
+}
 
 // ---------- JPG 저장 ----------
 function snapshot(angle, w, h){

@@ -71,6 +71,14 @@
   .foot{position:fixed;left:0;right:0;bottom:0;background:rgba(14,16,19,.96);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
   .foot .in{max-width:692px;margin:0 auto;display:flex;align-items:center;gap:10px} .foot .sum{flex:1;font-size:13.5px;color:var(--muted);min-width:0} .foot .sum b{color:var(--text)}
   .foot button{flex:none;min-height:48px;padding:10px 20px}
+  .cam{position:relative;overflow:hidden;flex:none;width:52px;height:48px;border:1px solid var(--line);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px}
+  .cam input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
+  .cam.busy{opacity:.5;pointer-events:none}
+  .mbox{margin-top:12px} .mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px} .mgrid:empty{display:none}
+  .mcell{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#0f1216;border:1px solid var(--line)}
+  .mcell img,.mcell video{width:100%;height:100%;object-fit:cover;display:block}
+  .mcell button{position:absolute;top:4px;right:4px;width:28px;height:28px;min-height:0;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:13px;padding:0}
+  .grid .addnew{border-style:dashed;color:var(--accent);background:transparent}
   .today{margin-top:14px} .today h3{font-size:13px;color:var(--muted);margin:0 0 6px;font-weight:700}
   .today button{display:flex;width:100%;text-align:left;justify-content:space-between;gap:10px;margin-bottom:6px;background:var(--panel);font-weight:600;font-size:14.5px;align-items:center}
   .today button span{color:var(--muted);font-size:13px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
@@ -87,14 +95,16 @@
 
   <div id="pick" class="hidden">
     <div class="parts" id="parts" role="tablist" aria-label="운동 부위"></div>
-    <div class="grid" id="grid"></div>
-    <div class="addrow hidden" id="addRow">
-      <input id="newEx" type="text" maxlength="30" placeholder="추가할 종목 이름" aria-label="추가할 종목 이름" enterkeyhint="done">
-      <button class="primary" id="newOk" type="button">추가</button>
+    <div class="addrow" style="margin:0 0 10px">
+      <input id="q" type="search" maxlength="30" placeholder="종목 검색 (없으면 바로 추가)" aria-label="종목 검색" enterkeyhint="search" autocomplete="off">
     </div>
+    <div class="grid" id="grid"></div>
     <div class="tools">
-      <button id="addEx" type="button">+ 종목 추가</button>
       <button id="editEx" type="button">종목 정리</button>
+    </div>
+    <div class="mbox" id="mBox">
+      <div id="mMsg" class="muted"></div>
+      <div id="mGrid" class="mgrid"></div>
     </div>
     <div class="today hidden" id="today"><h3>오늘 한 운동</h3><div id="todayList"></div></div>
   </div>
@@ -113,10 +123,13 @@
     </div>
   </div>
 </div>
-<div class="foot hidden" id="foot"><div class="in"><div class="sum" id="sum"></div><button class="primary" id="endBtn" type="button">수업 끝</button></div></div>
+<div class="foot hidden" id="foot"><div class="in">
+  <div class="cam" id="camBtn" role="button" aria-label="동작 사진 · 영상 찍기">📷<input type="file" id="mIn" accept="image/*,video/*" multiple aria-label="동작 사진과 영상 추가"></div>
+  <div class="sum" id="sum"></div><button class="primary" id="endBtn" type="button">수업 끝</button></div></div>
 
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=12021405"></script>
+<script src="media.js?v=1"></script>
+<script src="app.js?v=12021412"></script>
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
@@ -159,7 +172,7 @@
 
   var member = null, today = ymd(new Date()), list = [], part = "하체", editing = false;
   var prog = {id:null, data:{}}, log = [];          // log: 오늘 한 것 [{name, m, eq, u, note, also, sets:[{kg, reps}]}]
-  var hist = {}, cur = null, lastU = "kg";
+  var hist = {}, cur = null, lastU = "kg", media = [], query = "";
 
   // ---------- 지난 기록: 종목 이름별 최고 기록과 가장 최근 수업 ----------
   function toKg(v, u){ return u === "lb" ? v * 0.45359237 : v; }
@@ -212,7 +225,7 @@
       });
       ex[e.m] = ex[e.m].concat(rows);
     });
-    d.sel = sel; d.ex = ex; if (!d.media) d.media = []; if (d.feedback == null) d.feedback = "";
+    d.sel = sel; d.ex = ex; d.media = media.slice(); if (d.feedback == null) d.feedback = "";
     return d;
   }
   // 누를 때마다 저장한다. 저장 중에 또 바뀌면 끝난 뒤 한 번 더.
@@ -220,7 +233,7 @@
   function sv(t, c){ $("sv").textContent = t; $("sv").className = "sv" + (c ? " " + c : ""); }
   function save(){
     if (saving){ dirty = true; return; }
-    if (!prog.id && !log.some(function(e){ return e.sets.length; })) return;      // 아직 아무것도 없으면 빈 기록을 만들지 않는다
+    if (!prog.id && !media.length && !log.some(function(e){ return e.sets.length; })) return;      // 아직 아무것도 없으면 빈 기록을 만들지 않는다
     saving = true; dirty = false; sv("저장 중…");
     var data = toData();
     App.saveProgram(prog.id, member.id, today, data).then(function(r){
@@ -234,18 +247,18 @@
     var box = $("parts"); box.textContent = "";
     PARTS.filter(function(p){ return p === part || list.some(function(x){ return x.part === p; }) || p === "복근" || p === "기타"; }).forEach(function(p){
       var b = el("button", p === part ? "on" : null, p); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", p === part ? "true" : "false");
-      b.addEventListener("click", function(){ part = p; $("addRow").classList.add("hidden"); drawParts(); drawGrid(); });
+      b.addEventListener("click", function(){ part = p; query = ""; $("q").value = ""; drawParts(); drawGrid(); });
       box.appendChild(b);
     });
   }
   function drawGrid(){
     var box = $("grid"); box.textContent = "";
-    var items = list.filter(function(x){ return x.part === part; });
-    if (!items.length) box.appendChild(el("div", "muted", "이 부위에는 아직 종목이 없어요. 「+ 종목 추가」로 넣어주세요."));
+    var qn = norm(query), items = qn ? list.filter(function(x){ return norm(x.name).indexOf(qn) >= 0; }) : list.filter(function(x){ return x.part === part; });   // 검색은 모든 부위에서 찾는다
+    if (!items.length && !qn) box.appendChild(el("div", "muted", "이 부위에는 아직 종목이 없어요. 위 검색 칸에 이름을 적어 추가해 주세요."));
     items.forEach(function(x){
       var e = entry(x.name), n = e ? e.sets.length : 0, h = hist[norm(x.name)];
       var b = el("button", n ? "done" : null); b.type = "button"; b.appendChild(document.createTextNode(x.name));
-      b.appendChild(el("small", null, n ? "오늘 " + n + "세트" : h && h.best ? "최고 " + setText(h.best.kg, h.best.u, h.best.reps) : "기록 없음"));
+      b.appendChild(el("small", null, (qn ? x.part + " · " : "") + (n ? "오늘 " + n + "세트" : h && h.best ? "최고 " + setText(h.best.kg, h.best.u, h.best.reps) : "기록 없음")));
       if (editing){ var rm = el("span", "rm", "×"); rm.setAttribute("aria-hidden", "true"); b.appendChild(rm); b.setAttribute("aria-label", x.name + " 목록에서 빼기"); }
       b.addEventListener("click", function(){
         if (editing){ list = list.filter(function(y){ return y !== x; }); saveList(); drawParts(); drawGrid(); return; }
@@ -253,6 +266,10 @@
       });
       box.appendChild(b);
     });
+    if (qn && !editing && !list.some(function(x){ return norm(x.name) === qn; })){             // 없는 종목이면 지금 고른 부위에 바로 추가
+      var nb = el("button", "addnew"); nb.type = "button"; nb.appendChild(document.createTextNode("+ 「" + query.trim() + "」 추가"));
+      nb.appendChild(el("small", null, part + " 종목으로 넣고 바로 기록")); nb.addEventListener("click", addEx); box.appendChild(nb);
+    }
     $("editEx").textContent = editing ? "정리 끝" : "종목 정리"; $("editEx").style.color = editing ? "var(--accent)" : "";
     drawToday();
   }
@@ -275,15 +292,14 @@
   }
   var listTimer = null;
   function saveList(){ clearTimeout(listTimer); listTimer = setTimeout(function(){ App.saveExerciseList(list).then(null, function(){ note("종목 목록을 저장하지 못했어요. 연결을 확인해 주세요.", true); }); }, 600); }
-  $("addEx").addEventListener("click", function(){ var r = $("addRow"); r.classList.toggle("hidden"); if (!r.classList.contains("hidden")){ $("newEx").value = ""; $("newEx").focus(); } });
+  $("q").addEventListener("input", function(){ query = this.value; editing = false; drawGrid(); });
+  $("q").addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); this.blur(); } });
   function addEx(){
-    var n = $("newEx").value.replace(/\s+/g, " ").trim().slice(0, 30); if (!n) return;
-    if (list.some(function(x){ return x.part === part && norm(x.name) === norm(n); })){ note("이미 있는 종목이에요."); return; }
+    var n = query.replace(/\s+/g, " ").trim().slice(0, 30); if (!n) return;
     if (list.length >= 300){ note("종목은 300개까지 넣을 수 있어요.", true); return; }
-    list.push({name:n, part:part, m:guessM(part, n)}); saveList(); note(""); $("newEx").value = ""; $("addRow").classList.add("hidden"); drawParts(); drawGrid();
+    var x = {name:n, part:part, m:guessM(part, n)};
+    list.push(x); saveList(); note(""); query = ""; $("q").value = ""; openEx(x);
   }
-  $("newOk").addEventListener("click", addEx);
-  $("newEx").addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); addEx(); } });
   $("editEx").addEventListener("click", function(){ editing = !editing; note(editing ? "뺄 종목을 누르세요. 지난 기록은 지워지지 않아요." : ""); drawGrid(); });
 
   // ---------- 화면: 종목 하나 ----------
@@ -340,12 +356,61 @@
   });
   $("toList").addEventListener("click", function(){ $("panel").classList.add("hidden"); $("pick").classList.remove("hidden"); cur = null; drawParts(); drawGrid(); });
 
+  // ---------- 동작 사진 · 영상: 찍는 대로 오늘 수업 기록에 붙는다 ----------
+  var M = window.HHMedia, mSeq = 0, mBusy = false;
+  function mNote(t, c){ $("mMsg").textContent = t || ""; $("mMsg").style.color = c || ""; }
+  function drawMedia(){
+    var box = $("mGrid"), seq = ++mSeq; box.textContent = "";
+    if (!media.length) return;
+    App.signMedia(media.map(function(x){ return x.p; })).then(function(u){ return u; }, function(){ return {}; }).then(function(urls){
+      if (seq !== mSeq) return; box.textContent = "";
+      media.forEach(function(x, i){
+        var cell = el("div", "mcell"), u = urls[x.p];
+        if (u && x.t === "video"){ var v = document.createElement("video"); v.src = u + "#t=0.1"; v.preload = "metadata"; v.muted = true; v.playsInline = true; v.controls = true; v.setAttribute("aria-label", "동작 영상 " + (i + 1)); cell.appendChild(v); }
+        else if (u){ var im = document.createElement("img"); im.src = u; im.alt = "동작 사진 " + (i + 1); cell.appendChild(im); }
+        var del = el("button", null, "✕"); del.type = "button"; del.setAttribute("aria-label", (x.t === "video" ? "영상 " : "사진 ") + (i + 1) + " 빼기");
+        del.addEventListener("click", function(){ media = media.filter(function(y){ return y !== x; }); App.removeMedia([x.p]); drawMedia(); mNote(""); save(); });
+        cell.appendChild(del); box.appendChild(cell);
+      });
+    });
+  }
+  $("mIn").addEventListener("change", function(e){
+    var files = Array.prototype.slice.call(e.target.files || []); e.target.value = "";
+    if (!files.length || mBusy || !member) return;
+    mBusy = true; $("camBtn").classList.add("busy"); var done = 0, problems = [];
+    var next = function(i){
+      if (i >= files.length){ mBusy = false; $("camBtn").classList.remove("busy"); drawMedia(); mNote(problems.length ? problems.join(" ") : done + "개를 올렸어요.", problems.length ? "var(--bad)" : "var(--good)"); return; }
+      var f = files[i];
+      if (media.length >= M.MEDIA_MAX){ problems.push("수업당 " + M.MEDIA_MAX + "개까지만 올릴 수 있어요."); return next(files.length); }
+      var isVideo = /^video\//.test(f.type) || /\.(mp4|mov|webm|m4v)$/i.test(f.name), id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2));
+      var label = (isVideo ? "영상" : "사진") + " 올리는 중… (" + (i + 1) + "/" + files.length + ")"; mNote(label + " 화면을 닫지 마세요.");
+      var job;
+      if (isVideo){
+        var small = false;
+        job = (f.size > M.SHRINK_OVER ? M.shrinkVideo(f, function(pct){ mNote("영상 줄이는 중… " + pct + "% · 화면을 켜 둔 채로 기다려 주세요."); }).then(function(b){ if (b.size < f.size){ small = true; return b; } return f; }, function(){ return f; }) : Promise.resolve(f))
+          .then(function(body){
+            if (body.size > M.VIDEO_MAX) throw new Error("영상이 너무 커요. 더 짧게 찍어 주세요.");
+            var src = small ? body.type : f.type + f.name, type = /quicktime|\.mov$/i.test(src) ? "video/quicktime" : /webm/i.test(src) ? "video/webm" : "video/mp4";
+            var path = member.id + "/l-" + id + "." + (type === "video/quicktime" ? "mov" : type === "video/webm" ? "webm" : "mp4");
+            mNote(label + " 화면을 닫지 마세요.");
+            return App.uploadMedia(path, body, type).then(function(){ media.push({p:path, t:"video"}); });
+          });
+      } else {
+        var path2 = member.id + "/l-" + id + ".jpg";
+        job = M.shrinkImage(f).then(function(b){ return App.uploadMedia(path2, b, "image/jpeg"); }).then(function(){ media.push({p:path2, t:"image"}); });
+      }
+      job.then(function(){ done++; save(); }, function(err){ problems.push("「" + f.name + "」을 올리지 못했어요. " + ((err && err.message) || "")); }).then(function(){ next(i + 1); });
+    };
+    next(0);
+  });
+
+  // 「수업 끝」: 마무리 화면(추가 운동 · 피드백)으로 넘어간다. 아무것도 기록하지 않았으면 회원 화면으로.
   $("endBtn").addEventListener("click", function(){
-    var b = this, go = function(){ location.href = "diet.html?m=" + encodeURIComponent(member.id) + "&tab=class"; };
-    if (!prog.id){ go(); return; }
+    var b = this;
+    if (mBusy){ note("사진 · 영상을 올리는 중이에요. 끝난 뒤 다시 눌러주세요.", true); return; }
+    if (!prog.id && !saving){ location.href = "diet.html?m=" + encodeURIComponent(member.id) + "&tab=class"; return; }
     b.disabled = true; b.textContent = "저장 중…";
-    var wait = function(){ if (saving || dirty){ setTimeout(wait, 200); return; }
-      Promise.resolve(App.notify ? App.notify(member.id, "program", today) : null).then(go, go); };
+    var wait = function(){ if (saving || dirty){ setTimeout(wait, 200); return; } location.href = "program.html?id=" + encodeURIComponent(prog.id) + "&finish=1"; };
     wait();
   });
 
@@ -363,9 +428,9 @@
         document.title = member.name + " · 수업 모드";
         list = (r[2] && r[2].length ? r[2] : defaultList()).filter(function(x){ return x && x.name && PARTS.indexOf(x.part) >= 0; });
         var mine2 = r[1].filter(function(p){ return p.workout_date === today; })[0];      // 오늘 기록이 이미 있으면 이어서 쓴다
-        if (mine2){ prog = {id:mine2.id, data:mine2.data || {}}; log = fromData(prog.data); sv("이어 쓰는 중", "ok"); }
+        if (mine2){ prog = {id:mine2.id, data:mine2.data || {}}; log = fromData(prog.data); media = Array.isArray(prog.data.media) ? prog.data.media.slice() : []; sv("이어 쓰는 중", "ok"); }
         buildHist(r[1]);
-        $("pick").classList.remove("hidden"); drawParts(); drawGrid();
+        $("pick").classList.remove("hidden"); drawParts(); drawGrid(); drawMedia();
       });
     });
   }).then(null, function(e){ note("회원 정보를 불러오지 못했어요. 회원 화면에서 다시 들어와 주세요.", true); });
