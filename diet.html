@@ -542,8 +542,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12021505"></script>
-<script src="foods.js?v=12021505"></script>
+<script src="app.js?v=12021639"></script>
+<script src="foods.js?v=12021639"></script>
 <script>
 (function(){
   "use strict";
@@ -1109,8 +1109,9 @@
     head.addEventListener("click", function(){ setOpen(head.getAttribute("aria-expanded") !== "true"); });
     xs.forEach(function(x){
       var row = el("button", "xr" + (done[x.id] ? " on" : "")); row.type = "button"; row.setAttribute("role", "checkbox"); row.setAttribute("aria-checked", done[x.id] ? "true" : "false");
-      var bits = [wtText(x) === "-" ? "" : wtText(x), String(x.reps || "").trim() ? x.reps + "회" : "", String(x.sets || "").trim() ? x.sets + "세트" : ""].filter(Boolean);
-      row.appendChild(el("i", null, "✓")); var t = el("span"); t.appendChild(el("b", null, x.name)); if (bits.length) t.appendChild(el("small", null, bits.join(" · "))); row.appendChild(t);
+      var bitsOf = function(y){ return [wtText(y) === "-" ? "" : wtText(y), String(y.reps || "").trim() ? y.reps + "회" : "", String(y.sets || "").trim() ? y.sets + "세트" : ""].filter(Boolean).join(" · "); };
+      row.appendChild(el("i", null, "✓")); var t = el("span"); t.appendChild(el("b", null, x.name));
+      [x].concat(x.more || []).forEach(function(y){ var bt = bitsOf(y); if (bt) t.appendChild(el("small", null, bt)); }); row.appendChild(t);
       if (mode === "trainer"){ row.disabled = true; row.title = "회원이 하고 나서 체크해요"; }
       else row.addEventListener("click", function(){
         var on = !done[x.id]; row.disabled = true;
@@ -1181,7 +1182,11 @@
           } else m.appendChild(el("div", "none", "기록된 운동 없음"));
           card.appendChild(m);
         });
-        var xs = (Array.isArray(d.extra) ? d.extra : []).filter(function(x){ return x && x.id && (x.name || "").trim(); });
+        var xs = [];                                              // 이름 없는 줄(무게만 바꾼 줄)은 바로 위 종목에 붙인다
+        (Array.isArray(d.extra) ? d.extra : []).forEach(function(x){
+          if (!x || !x.id) return;
+          if ((x.name || "").trim() && !x.sub) xs.push(Object.assign({more:[]}, x)); else if (x.sub && xs.length) xs[xs.length - 1].more.push(x);
+        });
         if (!sel.length && !xs.length) card.appendChild(el("div", "none", "기록된 운동이 없어요."));
         if (xs.length) card.appendChild(extraBox(r, xs, xdone[r.id] = xdone[r.id] || {}, firstCard));
         firstCard = false;
