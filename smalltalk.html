@@ -82,7 +82,7 @@
 </div>
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12012002"></script>
+<script src="app.js?v=12020917"></script>
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
@@ -128,9 +128,19 @@
       if (c && Array.isArray(c.topics) && c.news && Date.now() - c.at < 12 * 3600000){ stTopics = c.topics; stNews = c.news; stSel = c.topics[0] || null; return Date.now() - c.at; } } catch(_){}
     return -1;
   }
-  function stFetch(names){
-    return App.smalltalk(names).then(function(res){ res.forEach(function(t){ stNews[t.topic] = t.items || []; }); stKeep(); names.forEach(function(n){ if (!stNews[n]) stNews[n] = []; }); stDraw(); },
-      function(e){ names.forEach(function(n){ if (!stNews[n]) stNews[n] = []; }); stDraw(); say($("stMsg"), korErr(e), "err"); });
+  // 받아 둔 목록은 바로 보여주고, 새로 받아오는 중인 주제만 2.5초 뒤 다시 읽는다 (최대 4번)
+  function stFetch(names, tries){
+    tries = tries || 0;
+    return App.smalltalk(names).then(function(res){
+      var wait = [];
+      res.forEach(function(t){
+        var items = t.items || [];
+        if (t.pending && tries < 4) wait.push(t.topic);
+        if (items.length || !t.pending || tries >= 4) stNews[t.topic] = items;       // 아직 받은 적 없는 주제는 올 때까지 「불러오는 중」
+      });
+      stKeep(); stDraw();
+      if (wait.length) setTimeout(function(){ stFetch(wait, tries + 1); }, 2500);
+    }, function(e){ names.forEach(function(n){ if (!stNews[n]) stNews[n] = []; }); stDraw(); say($("stMsg"), korErr(e), "err"); });
   }
   function loadSmalltalk(){
     var d = new Date(); $("stDate").textContent = (d.getMonth() + 1) + "월 " + d.getDate() + "일";

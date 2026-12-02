@@ -251,10 +251,11 @@
     saveSmalltalkTopics: function(list){
       return App.session().then(function(s){ return need().from("smalltalk_prefs").upsert({user_id:s.user.id, topics:list, updated_at:new Date().toISOString()}, {onConflict:"user_id"}).then(ok); });
     },
+    // DB가 미리 받아 둔 목록을 바로 읽는다. pending 인 주제는 새 기사를 받아오는 중이라 잠시 뒤 다시 부르면 채워진다.
     smalltalk: function(topics){
-      return need().functions.invoke("smalltalk", {body:{topics:topics}}).then(function(r){
-        if (!r || r.error || !r.data || r.data.error) throw new Error("기사를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.");
-        var t = r.data.topics || []; t.direct = !!r.data.direct; return t;
+      return need().rpc("smalltalk_get", {p_topics:topics}).then(function(r){
+        if (!r || r.error || !Array.isArray(r.data)) throw new Error("기사를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+        return r.data;
       });
     },
 
