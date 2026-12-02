@@ -67,6 +67,20 @@
       return need().from("programs").select("id,workout_date,data,updated_at").eq("member_id", memberId)
         .order("workout_date", {ascending:false}).order("updated_at", {ascending:false}).limit(60).then(ok);
     },
+    // ---------- 계단 게임 ----------
+    gameState: function(){ return need().rpc("game_state").then(ok); },
+    gameJoin: function(nick, gender, tier){ return need().rpc("game_join", {p_nick:nick, p_gender:gender, p_tier:tier}).then(ok); },
+    gameWeightDone: function(){ return need().rpc("game_weight_done").then(ok); },
+    gameAsk: function(kind){ return need().rpc("game_ask", {p_kind:kind}).then(ok); },
+    gameDecide: function(id, pass){ return need().rpc("game_decide", {p_id:id, p_ok:!!pass}).then(ok); },
+    gameRestart: function(){ return need().rpc("game_restart").then(ok); },
+    // 사진 인증: {ok, note, why} 또는 {error}. 사진은 서버에 저장하지 않는다.
+    gameVerify: function(kind, blob){
+      return new Promise(function(res, rej){ var fr = new FileReader(); fr.onload = function(){ res(String(fr.result).split(",")[1] || ""); }; fr.onerror = rej; fr.readAsDataURL(blob); })
+        .then(function(b64img){ return need().functions.invoke("game-verify", {body:{kind:kind, image:b64img}}); })
+        .then(function(r){ if (!r || r.error || !r.data) throw new Error("사진을 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요."); return r.data; });
+    },
+
     // 수업 모드: 트레이너의 센터 종목 목록 [{name, part, m}] (없으면 null → 화면의 기본 목록)
     getExerciseList: function(){ return need().from("exercise_lists").select("items").limit(1).then(ok).then(function(r){ return r[0] && Array.isArray(r[0].items) ? r[0].items : null; }); },
     saveExerciseList: function(items){

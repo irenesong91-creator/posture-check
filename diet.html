@@ -277,7 +277,7 @@
   <nav id="trainerNav" class="hidden">
     <a href="members.html">회원</a>
     <a href="smalltalk.html">스몰토크</a>
-    <a href="./">자세 측정</a>
+    <a href="game.html">게임</a>
     <a href="hh.html">HH</a>
   </nav>
 
@@ -356,6 +356,7 @@
       </div>
     </div>
 
+    <a id="gameLink" class="btn ghost hidden" href="game.html" style="display:flex;width:100%;margin-bottom:10px;border-color:#3a4a26;color:var(--accent)">🪜 천국의 계단 게임 하러 가기</a>
     <div class="seg" id="paneTabs" style="margin-bottom:12px">
       <button type="button" data-p="diet" class="on">식단</button>
       <button type="button" data-p="class">수업</button>
@@ -541,8 +542,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12021412"></script>
-<script src="foods.js?v=12021412"></script>
+<script src="app.js?v=12021505"></script>
+<script src="foods.js?v=12021505"></script>
 <script>
 (function(){
   "use strict";
@@ -1816,7 +1817,7 @@
 
   function start(m, asTrainer){
     member = m; mode = asTrainer ? "trainer" : "member";
-    $("trainerNav").classList.toggle("hidden", !asTrainer);
+    $("trainerNav").classList.toggle("hidden", !asTrainer); $("gameLink").classList.toggle("hidden", !!asTrainer || !!(member && member.ended_at));
     $("backLink").classList.toggle("hidden", !asTrainer); $("backLink").href = "members.html?m=" + encodeURIComponent(m.id);
     $("outBtn2").classList.toggle("hidden", asTrainer);
     $("fbEdit").classList.toggle("hidden", !asTrainer); $("fbRead").classList.toggle("hidden", asTrainer);
