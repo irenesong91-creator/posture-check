@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0e1013">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="HH 트레이너">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="HH">
+<meta property="og:title" content="Healthy Mind, Happy Workout">
+<meta property="og:description" content="식단 · 수업 · 개인운동 · 인바디를 선생님과 함께 기록해요.">
+<meta property="og:image" content="https://irenesong91-creator.github.io/posture-check/icons/og-hh.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<title>수업 모드</title>
+<style>
+  :root{ --bg:#0e1013; --panel:#171a1f; --line:#262b33; --text:#eef1f4; --muted:#8b94a1; --accent:#c8f251; --bad:#f2675a; --good:#5ad28c; --warm:#f5b84a; }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:720px;margin:0 auto;padding:12px 14px 120px}
+  .hidden{display:none!important}
+  button{font:inherit;font-weight:700;font-size:15px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--text);padding:10px 14px;min-height:44px;cursor:pointer;touch-action:manipulation}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#10130a}
+  button:disabled{opacity:.45}
+  input{font:inherit;font-size:16px;min-width:0;background:#0f1216;border:1px solid var(--line);border-radius:12px;color:var(--text);padding:10px 12px;min-height:44px}
+  .muted{color:var(--muted);font-size:13px;line-height:1.5}
+  .top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+  .top a{color:var(--muted);text-decoration:none;font-weight:700;font-size:14px;padding:10px 4px;flex:none}
+  .top h1{font-size:19px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.02em}
+  .top h1 small{font-size:12.5px;color:var(--muted);font-weight:600;margin-left:6px;letter-spacing:0}
+  .top .sv{font-size:12px;color:var(--muted);flex:none} .top .sv.ok{color:var(--good)} .top .sv.err{color:var(--bad)}
+  .parts{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px;scrollbar-width:none} .parts::-webkit-scrollbar{display:none}
+  .parts button{flex:none;border-radius:99px;min-height:42px;padding:6px 18px;color:var(--muted)}
+  .parts button.on{background:var(--accent);border-color:var(--accent);color:#10130a}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .grid button{min-height:58px;text-align:left;padding:10px 12px;font-size:15px;line-height:1.3;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;background:var(--panel);position:relative}
+  .grid button small{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-top:2px}
+  .grid button.done{border-color:#2f6b47;background:rgba(90,210,140,.08)} .grid button.done small{color:var(--good)}
+  .grid button .rm{position:absolute;right:6px;top:6px;width:26px;height:26px;border-radius:50%;background:var(--bad);color:#fff;font-size:15px;line-height:26px;text-align:center}
+  .tools{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap} .tools button{font-size:13px;min-height:40px;color:var(--muted);flex:1}
+  .addrow{display:flex;gap:8px;margin-top:10px} .addrow input{flex:1}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
+  .ename{display:flex;align-items:center;gap:8px;margin-bottom:10px} .ename h2{font-size:21px;margin:0;flex:1;min-width:0;letter-spacing:-.02em} .ename button{flex:none;font-size:13px;min-height:38px;padding:6px 12px;color:var(--muted)}
+  .rec{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .rec div{background:#0f1216;border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
+  .rec small{display:block;color:var(--muted);font-size:11.5px;font-weight:700;margin-bottom:3px}
+  .rec b{display:block;font-size:19px;letter-spacing:-.01em;font-variant-numeric:tabular-nums} .rec .best b{color:var(--accent)}
+  .rec span{display:block;color:var(--muted);font-size:12px;margin-top:2px;line-height:1.45}
+  .first{color:var(--muted);font-size:13.5px;padding:4px 2px}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:99px;overflow:hidden;margin:12px 0 4px}
+  .seg button{border:0;border-radius:0;min-height:36px;padding:4px 15px;font-size:13px;color:var(--muted)} .seg button.on{background:var(--warm);color:#1c1503}
+  .inp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+  .inp label{display:block;color:var(--muted);font-size:12px;font-weight:700;margin-bottom:4px}
+  .step{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#0f1216}
+  .step button{border:0;border-radius:0;min-height:52px;padding:0;width:44px;flex:none;font-size:22px;color:var(--muted)}
+  .step input{border:0;border-radius:0;background:transparent;text-align:center;font-size:21px;font-weight:700;flex:1;width:0;padding:0;min-height:52px;font-variant-numeric:tabular-nums}
+  .step .u{width:auto;padding:0 8px;font-size:13px;color:var(--accent);border-left:1px solid var(--line)} .step .u.lb{color:var(--warm)}
+  #addSet{width:100%;margin-top:10px;min-height:54px;font-size:17px}
+  .sets{margin-top:10px} .sets:empty{display:none}
+  .sets div{display:flex;align-items:center;gap:8px;padding:8px 2px;border-top:1px solid var(--line);font-size:16px;font-variant-numeric:tabular-nums}
+  .sets div i{font-style:normal;color:var(--muted);font-size:13px;width:44px;flex:none} .sets div b{flex:1}
+  .sets div button{min-height:36px;width:36px;padding:0;color:var(--muted);font-size:17px;flex:none}
+  .foot{position:fixed;left:0;right:0;bottom:0;background:rgba(14,16,19,.96);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+  .foot .in{max-width:692px;margin:0 auto;display:flex;align-items:center;gap:10px} .foot .sum{flex:1;font-size:13.5px;color:var(--muted);min-width:0} .foot .sum b{color:var(--text)}
+  .foot button{flex:none;min-height:48px;padding:10px 20px}
+  .today{margin-top:14px} .today h3{font-size:13px;color:var(--muted);margin:0 0 6px;font-weight:700}
+  .today button{display:flex;width:100%;text-align:left;justify-content:space-between;gap:10px;margin-bottom:6px;background:var(--panel);font-weight:600;font-size:14.5px;align-items:center}
+  .today button span{color:var(--muted);font-size:13px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a href="members.html" id="back" aria-label="회원 화면으로">←</a>
+    <h1><span id="mName">수업 모드</span><small id="mDate"></small></h1>
+    <span class="sv" id="sv" aria-live="polite"></span>
+  </div>
+  <div id="msg" class="muted" style="margin-bottom:8px"></div>
+
+  <div id="pick" class="hidden">
+    <div class="parts" id="parts" role="tablist" aria-label="운동 부위"></div>
+    <div class="grid" id="grid"></div>
+    <div class="addrow hidden" id="addRow">
+      <input id="newEx" type="text" maxlength="30" placeholder="추가할 종목 이름" aria-label="추가할 종목 이름" enterkeyhint="done">
+      <button class="primary" id="newOk" type="button">추가</button>
+    </div>
+    <div class="tools">
+      <button id="addEx" type="button">+ 종목 추가</button>
+      <button id="editEx" type="button">종목 정리</button>
+    </div>
+    <div class="today hidden" id="today"><h3>오늘 한 운동</h3><div id="todayList"></div></div>
+  </div>
+
+  <div id="panel" class="hidden">
+    <div class="card">
+      <div class="ename"><h2 id="eName"></h2><button id="toList" type="button">← 종목 목록</button></div>
+      <div id="eRec"></div>
+      <div class="seg" id="eEq" role="group" aria-label="무게 종류"></div>
+      <div class="inp">
+        <div><label for="kg">무게</label><div class="step"><button type="button" id="kgDn" aria-label="무게 줄이기">−</button><input id="kg" type="text" inputmode="decimal" maxlength="6" placeholder="-"><button type="button" id="kgU" class="u" aria-label="무게 단위">kg</button><button type="button" id="kgUp" aria-label="무게 늘리기">+</button></div></div>
+        <div><label for="reps">횟수</label><div class="step"><button type="button" id="rpDn" aria-label="횟수 줄이기">−</button><input id="reps" type="text" inputmode="numeric" maxlength="4" placeholder="-"><button type="button" id="rpUp" aria-label="횟수 늘리기">+</button></div></div>
+      </div>
+      <button class="primary" id="addSet" type="button">세트 추가</button>
+      <div class="sets" id="sets"></div>
+    </div>
+  </div>
+</div>
+<div class="foot hidden" id="foot"><div class="in"><div class="sum" id="sum"></div><button class="primary" id="endBtn" type="button">수업 끝</button></div></div>
+
+<script src="vendor/supabase.js"></script>
+<script src="app.js?v=12021405"></script>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  function el(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function note(t, bad){ $("msg").textContent = t || ""; $("msg").style.color = bad ? "var(--bad)" : ""; }
+  function ymd(d){ return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function md(s){ var p = String(s).split("-"); return (+p[1]) + "/" + (+p[2]); }
+  var norm = function(n){ return String(n || "").replace(/\s+/g, "").toLowerCase(); };
+  var num = function(v){ var n = parseFloat(String(v == null ? "" : v).replace(",", ".")); return isFinite(n) ? n : null; };
+  var fmt = function(n){ return String(Math.round(n * 100) / 100); };
+
+  // ---------- 종목 목록: 트레이너마다 따로 저장. 처음에는 아래 기본 목록으로 시작한다 ----------
+  var PARTS = ["하체", "등", "가슴", "어깨", "이두", "삼두", "복근", "기타"];
+  var PART_M = {"하체":"legs_etc", "등":"lat", "가슴":"pec", "어깨":"delt_m", "이두":"biceps", "삼두":"triceps", "복근":"abs", "기타":"etc"};
+  var DEFAULTS = {
+    "하체":["파워레그프레스","레그프레스","싱글레그프레스","아웃타이","스탠딩아웃타이","몬스터 글루트","이너타이","힙쓰러스트","스탠딩힙쓰러스트","스쿼트 머신","힙프레스","브이스쿼트","핵스쿼트","바벨스쿼트","고블릿스쿼트","와이드스쿼트","런지","불가리안스플릿스쿼트","루마니안데드리프트","스티프데드리프트","스모데드리프트","백익스텐션","레그컬","레그익스텐션","카프레이즈"],
+    "등":["풀업","바벨로우","덤벨로우","티바로우","하이로우","로우로우","롱풀","렛풀다운","암풀다운","풀오버"],
+    "가슴":["펙덱플라이","체스트프레스","벤치프레스","인클라인벤치프레스","딥스","푸쉬업"],
+    "어깨":["숄더프레스","오버헤드프레스","밀리터리프레스","사이드레터럴레이즈","프론트레이즈","리어델트플라이","케이블크로스오버"],
+    "이두":["바이셉스컬"],
+    "삼두":["푸쉬다운","라잉트라이셉스익스텐션","트라이셉스 백 익스텐션","딥스"]
+  };
+  // 종목 이름으로 수업 기록의 근육 칸을 정한다 (회원 화면에서 어느 근육 아래에 보일지)
+  function guessM(part, name){
+    var n = norm(name);
+    if (part === "하체"){
+      if (/이너타이|어덕/.test(n)) return "adductor";
+      if (/힙|글루트|아웃타이|킥백|어브덕/.test(n)) return "glute";
+      if (/데드리프트|레그컬/.test(n)) return "ham";
+      if (/카프/.test(n)) return "calf";
+      if (/백익스텐션/.test(n)) return "erector";
+      if (/스쿼트|레그프레스|레그익스텐션|런지/.test(n)) return "quad";
+    }
+    if (part === "어깨"){ if (/리어/.test(n)) return "delt_r"; if (/사이드|레터럴/.test(n)) return "delt_m"; if (/프론트|프레스|크로스오버/.test(n)) return "delt_f"; }
+    return PART_M[part] || "etc";
+  }
+  function guessEq(name){ var n = norm(name); return /덤벨|고블릿/.test(n) ? "db" : /바벨|벤치프레스|데드리프트|밀리터리|오버헤드프레스/.test(n) ? "plate" : /풀업|푸쉬업|딥스|런지|백익스텐션/.test(n) ? "bw" : "machine"; }
+  var EQ = {plate:"바벨", db:"덤벨", machine:"기구", bw:"맨몸"};
+  function defaultList(){ var out = []; PARTS.forEach(function(p){ (DEFAULTS[p] || []).forEach(function(n){ out.push({name:n, part:p, m:guessM(p, n)}); }); }); return out; }
+
+  var member = null, today = ymd(new Date()), list = [], part = "하체", editing = false;
+  var prog = {id:null, data:{}}, log = [];          // log: 오늘 한 것 [{name, m, eq, u, note, also, sets:[{kg, reps}]}]
+  var hist = {}, cur = null, lastU = "kg";
+
+  // ---------- 지난 기록: 종목 이름별 최고 기록과 가장 최근 수업 ----------
+  function toKg(v, u){ return u === "lb" ? v * 0.45359237 : v; }
+  function buildHist(programs){
+    hist = {};
+    programs.forEach(function(p){                      // 최근 수업부터 들어온다
+      if (p.workout_date >= today) return;
+      var d = p.data || {};
+      (d.sel || []).forEach(function(k){ (d.ex && d.ex[k] || []).forEach(function(r){
+        var key = norm(r.name); if (!key) return;
+        var h = hist[key] = hist[key] || {best:null, last:null, eq:null};
+        if (!h.eq && r.eq) h.eq = r.eq;
+        if (!h.last) h.last = {date:p.workout_date, pid:p.id, rows:[]};          // 이 종목을 한 가장 최근 수업
+        if (h.last.pid === p.id) h.last.rows.push(r);
+        var w = num(r.kg), rp = num(r.reps), u = r.u === "lb" ? "lb" : "kg", wk = w == null ? -1 : toKg(w, u);
+        if (w == null && rp == null) return;
+        var b = h.best;
+        if (!b || wk > b.wk + 1e-9 || (Math.abs(wk - b.wk) < 1e-9 && (rp || 0) > (b.reps || 0))) h.best = {wk:wk, kg:w, u:u, reps:rp, date:p.workout_date};
+      }); });
+    });
+  }
+  function setText(kg, u, reps, sets){
+    var a = []; if (kg != null && kg !== "") a.push(kg + (u === "lb" ? "lb" : "kg")); if (reps != null && reps !== "") a.push(reps + "회"); if (sets) a.push(sets + "세트");
+    return a.join(" × ") || "-";
+  }
+
+  // ---------- 오늘 수업 기록 ↔ 화면의 세트 목록 ----------
+  function fromData(d){
+    var out = [];
+    (d.sel || []).forEach(function(k){
+      var e = null;
+      (d.ex && d.ex[k] || []).forEach(function(r){
+        if (!(r.sub && e)){ e = {name:r.name, m:k, eq:EQ[r.eq] ? r.eq : "plate", u:r.u === "lb" ? "lb" : "kg", note:r.note || "", also:r.also || [], sets:[]}; out.push(e); }
+        var n = Math.max(1, Math.min(20, parseInt(r.sets, 10) || 1)), u = r.u === "lb" ? "lb" : "kg";
+        for (var i = 0; i < n; i++) e.sets.push({kg:String(r.kg || ""), reps:String(r.reps || ""), u:u});
+      });
+    });
+    return out;
+  }
+  function toData(){
+    var d = Object.assign({}, prog.data), sel = [], ex = {};
+    log.forEach(function(e){
+      if (!e.sets.length) return;
+      if (sel.indexOf(e.m) < 0){ sel.push(e.m); ex[e.m] = []; }
+      var rows = [];
+      e.sets.forEach(function(s){
+        var last = rows[rows.length - 1];
+        if (last && last.kg === s.kg && last.reps === s.reps && last.u === (s.u || e.u)) last.sets = String((+last.sets) + 1);
+        else rows.push({name:e.name, kg:s.kg, reps:s.reps, sets:"1", u:s.u || e.u, eq:e.eq, note:rows.length ? "" : (e.note || ""), also:(e.also || []).slice(), sub:rows.length > 0});
+      });
+      ex[e.m] = ex[e.m].concat(rows);
+    });
+    d.sel = sel; d.ex = ex; if (!d.media) d.media = []; if (d.feedback == null) d.feedback = "";
+    return d;
+  }
+  // 누를 때마다 저장한다. 저장 중에 또 바뀌면 끝난 뒤 한 번 더.
+  var saving = false, dirty = false;
+  function sv(t, c){ $("sv").textContent = t; $("sv").className = "sv" + (c ? " " + c : ""); }
+  function save(){
+    if (saving){ dirty = true; return; }
+    if (!prog.id && !log.some(function(e){ return e.sets.length; })) return;      // 아직 아무것도 없으면 빈 기록을 만들지 않는다
+    saving = true; dirty = false; sv("저장 중…");
+    var data = toData();
+    App.saveProgram(prog.id, member.id, today, data).then(function(r){
+      prog.id = r.id; prog.data = data; saving = false; sv("저장됨", "ok"); if (dirty) save();
+    }, function(){ saving = false; sv("저장 실패 · 다시 시도 중", "err"); setTimeout(save, 3000); });
+  }
+  function entry(name){ var k = norm(name); return log.filter(function(e){ return norm(e.name) === k; })[0] || null; }
+
+  // ---------- 화면: 부위 → 종목 ----------
+  function drawParts(){
+    var box = $("parts"); box.textContent = "";
+    PARTS.filter(function(p){ return p === part || list.some(function(x){ return x.part === p; }) || p === "복근" || p === "기타"; }).forEach(function(p){
+      var b = el("button", p === part ? "on" : null, p); b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", p === part ? "true" : "false");
+      b.addEventListener("click", function(){ part = p; $("addRow").classList.add("hidden"); drawParts(); drawGrid(); });
+      box.appendChild(b);
+    });
+  }
+  function drawGrid(){
+    var box = $("grid"); box.textContent = "";
+    var items = list.filter(function(x){ return x.part === part; });
+    if (!items.length) box.appendChild(el("div", "muted", "이 부위에는 아직 종목이 없어요. 「+ 종목 추가」로 넣어주세요."));
+    items.forEach(function(x){
+      var e = entry(x.name), n = e ? e.sets.length : 0, h = hist[norm(x.name)];
+      var b = el("button", n ? "done" : null); b.type = "button"; b.appendChild(document.createTextNode(x.name));
+      b.appendChild(el("small", null, n ? "오늘 " + n + "세트" : h && h.best ? "최고 " + setText(h.best.kg, h.best.u, h.best.reps) : "기록 없음"));
+      if (editing){ var rm = el("span", "rm", "×"); rm.setAttribute("aria-hidden", "true"); b.appendChild(rm); b.setAttribute("aria-label", x.name + " 목록에서 빼기"); }
+      b.addEventListener("click", function(){
+        if (editing){ list = list.filter(function(y){ return y !== x; }); saveList(); drawParts(); drawGrid(); return; }
+        openEx(x);
+      });
+      box.appendChild(b);
+    });
+    $("editEx").textContent = editing ? "정리 끝" : "종목 정리"; $("editEx").style.color = editing ? "var(--accent)" : "";
+    drawToday();
+  }
+  function drawToday(){
+    var done = log.filter(function(e){ return e.sets.length; }), box = $("todayList"); box.textContent = "";
+    $("today").classList.toggle("hidden", !done.length);
+    done.forEach(function(e){
+      var b = el("button"); b.type = "button"; b.appendChild(document.createTextNode(e.name));
+      var kinds = {}; e.sets.forEach(function(s){ var t = setText(s.kg, s.u || e.u, s.reps); kinds[t] = (kinds[t] || 0) + 1; });
+      b.appendChild(el("span", null, Object.keys(kinds).map(function(t){ return t + (kinds[t] > 1 ? " × " + kinds[t] + "세트" : ""); }).join(" / ")));
+      b.addEventListener("click", function(){ openEx({name:e.name, part:part, m:e.m}); });
+      box.appendChild(b);
+    });
+    drawSum();
+  }
+  function drawSum(){
+    var done = log.filter(function(e){ return e.sets.length; }), sets = done.reduce(function(a, e){ return a + e.sets.length; }, 0);
+    $("sum").textContent = ""; $("sum").appendChild(document.createTextNode("오늘 ")); $("sum").appendChild(el("b", null, done.length + "종목 " + sets + "세트"));
+    $("foot").classList.remove("hidden");
+  }
+  var listTimer = null;
+  function saveList(){ clearTimeout(listTimer); listTimer = setTimeout(function(){ App.saveExerciseList(list).then(null, function(){ note("종목 목록을 저장하지 못했어요. 연결을 확인해 주세요.", true); }); }, 600); }
+  $("addEx").addEventListener("click", function(){ var r = $("addRow"); r.classList.toggle("hidden"); if (!r.classList.contains("hidden")){ $("newEx").value = ""; $("newEx").focus(); } });
+  function addEx(){
+    var n = $("newEx").value.replace(/\s+/g, " ").trim().slice(0, 30); if (!n) return;
+    if (list.some(function(x){ return x.part === part && norm(x.name) === norm(n); })){ note("이미 있는 종목이에요."); return; }
+    if (list.length >= 300){ note("종목은 300개까지 넣을 수 있어요.", true); return; }
+    list.push({name:n, part:part, m:guessM(part, n)}); saveList(); note(""); $("newEx").value = ""; $("addRow").classList.add("hidden"); drawParts(); drawGrid();
+  }
+  $("newOk").addEventListener("click", addEx);
+  $("newEx").addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); addEx(); } });
+  $("editEx").addEventListener("click", function(){ editing = !editing; note(editing ? "뺄 종목을 누르세요. 지난 기록은 지워지지 않아요." : ""); drawGrid(); });
+
+  // ---------- 화면: 종목 하나 ----------
+  function openEx(x){
+    var e = entry(x.name), h = hist[norm(x.name)];
+    cur = e || {name:x.name, m:x.m || guessM(x.part, x.name), eq:(h && EQ[h.eq] ? h.eq : guessEq(x.name)), u:lastU, note:"", also:[], sets:[], fresh:true};
+    $("pick").classList.add("hidden"); $("panel").classList.remove("hidden"); $("eName").textContent = cur.name; editing = false; note("");
+    var rec = $("eRec"); rec.textContent = "";
+    if (h && (h.best || h.last)){
+      var g = el("div", "rec");
+      if (h.best){ var b = el("div", "best"); b.appendChild(el("small", null, "최고 기록")); b.appendChild(el("b", null, setText(h.best.kg, h.best.u, h.best.reps))); b.appendChild(el("span", null, md(h.best.date))); g.appendChild(b); }
+      if (h.last){
+        var l = el("div"), rows = h.last.rows, top = rows[0];
+        l.appendChild(el("small", null, "지난 수업 · " + md(h.last.date))); l.appendChild(el("b", null, setText(top.kg, top.u, top.reps, top.sets)));
+        if (rows.length > 1) l.appendChild(el("span", null, rows.slice(1).map(function(r){ return setText(r.kg, r.u, r.reps, r.sets); }).join(" / ")));
+        g.appendChild(l);
+      }
+      rec.appendChild(g);
+    } else rec.appendChild(el("div", "first", "이 종목은 첫 기록이에요."));
+    // 입력 칸은 오늘 마지막 세트 → 지난 수업 첫 줄 순서로 미리 채운다
+    var lastSet = cur.sets[cur.sets.length - 1], seed = lastSet || (h && h.last && h.last.rows[0]) || null;
+    if (seed){ $("kg").value = seed.kg || ""; $("reps").value = seed.reps || ""; cur.u = (seed.u === "lb" ? "lb" : seed.u === "kg" ? "kg" : cur.u); } else { $("kg").value = ""; $("reps").value = ""; }
+    drawEq(); drawU(); drawSets(); window.scrollTo(0, 0);
+  }
+  function drawEq(){
+    var box = $("eEq"); box.textContent = "";
+    ["plate", "db", "machine", "bw"].forEach(function(k){ var b = el("button", cur.eq === k ? "on" : null, EQ[k]); b.type = "button"; b.setAttribute("aria-pressed", cur.eq === k ? "true" : "false");
+      b.addEventListener("click", function(){ cur.eq = k; drawEq(); if (cur.sets.length) save(); }); box.appendChild(b); });
+  }
+  function drawU(){ var lb = cur.u === "lb"; $("kgU").textContent = lb ? "lb" : "kg"; $("kgU").className = "u" + (lb ? " lb" : ""); }
+  $("kgU").addEventListener("click", function(){ cur.u = cur.u === "lb" ? "kg" : "lb"; lastU = cur.u; drawU(); });
+  function bump(id, d, min){ var v = num($(id).value); v = Math.max(min, (v == null ? 0 : v) + d); $(id).value = v ? fmt(v) : ""; }
+  $("kgDn").addEventListener("click", function(){ bump("kg", cur.u === "lb" ? -5 : -2.5, 0); });
+  $("kgUp").addEventListener("click", function(){ bump("kg", cur.u === "lb" ? 5 : 2.5, 0); });
+  $("rpDn").addEventListener("click", function(){ bump("reps", -1, 0); });
+  $("rpUp").addEventListener("click", function(){ bump("reps", 1, 0); });
+  function drawSets(){
+    var box = $("sets"); box.textContent = "";
+    cur.sets.forEach(function(s, i){
+      var r = el("div"); r.appendChild(el("i", null, (i + 1) + "세트")); r.appendChild(el("b", null, setText(s.kg, s.u || cur.u, s.reps)));
+      var x = el("button", null, "×"); x.type = "button"; x.setAttribute("aria-label", (i + 1) + "세트 지우기");
+      x.addEventListener("click", function(){ cur.sets.splice(i, 1); drawSets(); save(); });
+      r.appendChild(x); box.appendChild(r);
+    });
+    $("addSet").textContent = cur.sets.length ? (cur.sets.length + 1) + "세트 추가" : "세트 추가"; drawSum();
+  }
+  $("addSet").addEventListener("click", function(){
+    var w = num($("kg").value), rp = num($("reps").value);
+    if (w == null && rp == null){ note("무게나 횟수를 적어주세요.", true); return; }
+    note("");
+    if (cur.fresh){ delete cur.fresh; log.push(cur); }
+    cur.sets.push({kg:w == null || w === 0 ? "" : fmt(w), reps:rp == null || rp === 0 ? "" : fmt(rp), u:cur.u});
+    drawSets(); save();
+  });
+  $("toList").addEventListener("click", function(){ $("panel").classList.add("hidden"); $("pick").classList.remove("hidden"); cur = null; drawParts(); drawGrid(); });
+
+  $("endBtn").addEventListener("click", function(){
+    var b = this, go = function(){ location.href = "diet.html?m=" + encodeURIComponent(member.id) + "&tab=class"; };
+    if (!prog.id){ go(); return; }
+    b.disabled = true; b.textContent = "저장 중…";
+    var wait = function(){ if (saving || dirty){ setTimeout(wait, 200); return; }
+      Promise.resolve(App.notify ? App.notify(member.id, "program", today) : null).then(go, go); };
+    wait();
+  });
+
+  // ---------- 시작 ----------
+  if (!window.App || !App.ready){ note("서버에 연결할 수 없어요. 새로고침해 주세요.", true); return; }
+  var want = new URLSearchParams(location.search).get("m") || (App.current() || {}).id;
+  App.session().then(function(s){
+    if (!s){ location.replace("members.html"); return; }
+    if (!want){ location.replace("members.html"); return; }
+    return App.myFolder().then(function(mine){
+      if (mine){ location.replace("diet.html"); return; }
+      return Promise.all([App.getMember(want), App.listPrograms(want), App.getExerciseList().then(null, function(){ return null; })]).then(function(r){
+        member = r[0]; App.setCurrent(member);
+        $("mName").textContent = member.name; $("mDate").textContent = md(today) + " 수업"; $("back").href = "diet.html?m=" + encodeURIComponent(member.id) + "&tab=class";
+        document.title = member.name + " · 수업 모드";
+        list = (r[2] && r[2].length ? r[2] : defaultList()).filter(function(x){ return x && x.name && PARTS.indexOf(x.part) >= 0; });
+        var mine2 = r[1].filter(function(p){ return p.workout_date === today; })[0];      // 오늘 기록이 이미 있으면 이어서 쓴다
+        if (mine2){ prog = {id:mine2.id, data:mine2.data || {}}; log = fromData(prog.data); sv("이어 쓰는 중", "ok"); }
+        buildHist(r[1]);
+        $("pick").classList.remove("hidden"); drawParts(); drawGrid();
+      });
+    });
+  }).then(null, function(e){ note("회원 정보를 불러오지 못했어요. 회원 화면에서 다시 들어와 주세요.", true); });
+})();
+</script>
+</body>
+</html>

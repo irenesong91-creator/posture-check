@@ -539,8 +539,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12020938"></script>
-<script src="foods.js?v=12020938"></script>
+<script src="app.js?v=12021405"></script>
+<script src="foods.js?v=12021405"></script>
 <script>
 (function(){
   "use strict";
@@ -1092,7 +1092,7 @@
   // 무게: 숫자면 단위를 붙인다 (기록할 때 kg / lb 를 고른다). 함께 쓴 근육: 복합 관절 운동
   function wtText(x){ var v = String(x.kg == null ? "" : x.kg).trim(); return v && /^[\d.,]+$/.test(v) ? v + (x.u === "lb" ? "lb" : "kg") : v; }
   function alsoText(x){ var n = (x.also || []).filter(function(k){ return MUS[k]; }).map(function(k){ return MUS[k][0]; }), e = EQ[x.eq] || ""; return [e, n.length ? "+ " + n.join(" · ") : ""].filter(Boolean).join(" · "); }
-  var EQ = {plate:"바벨", db:"덤벨", machine:"기구"};                              // 무게를 무엇으로 들었는지
+  var EQ = {plate:"바벨", db:"덤벨", machine:"기구", bw:"맨몸"};                              // 무게를 무엇으로 들었는지
   function noteOf(x){ return String(x.note || "").trim(); }
   // 수업 후 추가 운동: 접힌 한 줄 → 누르면 목록. 회원이 한 것을 체크한다 (트레이너는 보기만)
   function extraBox(prog, xs, done, open){
@@ -1131,7 +1131,8 @@
       box.textContent = "";
       if (mode === "trainer"){                       // 트레이너는 여기서 바로 수업 기록을 쓰러 간다
         App.setCurrent(member);
-        var w = el("a", "btn primary", "+ 오늘 수업 기록 작성"); w.href = "program.html?new=1"; w.style.cssText = "display:flex;width:100%;margin-bottom:12px"; box.appendChild(w);
+        var lv = el("a", "btn primary", "▶ 수업 시작 (수업 모드)"); lv.href = "live.html?m=" + encodeURIComponent(member.id); lv.style.cssText = "display:flex;width:100%;margin-bottom:8px;min-height:52px;font-size:16px"; box.appendChild(lv);
+        var w = el("a", "btn ghost", "+ 근육 모델로 수업 기록 작성"); w.href = "program.html?new=1"; w.style.cssText = "display:flex;width:100%;margin-bottom:12px"; box.appendChild(w);
       }
       if (!rows.length){ box.appendChild(el("div", "card muted", mode === "trainer" ? "아직 수업 기록이 없어요. 위 버튼으로 오늘 수업을 기록하면 회원 앱에도 바로 보입니다." : "아직 수업 기록이 없어요. 트레이너가 수업 내용을 저장하면 여기에 나타납니다.")); return; }
       rows.forEach(function(r){

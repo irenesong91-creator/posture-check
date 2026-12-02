@@ -67,6 +67,11 @@
       return need().from("programs").select("id,workout_date,data,updated_at").eq("member_id", memberId)
         .order("workout_date", {ascending:false}).order("updated_at", {ascending:false}).limit(60).then(ok);
     },
+    // 수업 모드: 트레이너의 센터 종목 목록 [{name, part, m}] (없으면 null → 화면의 기본 목록)
+    getExerciseList: function(){ return need().from("exercise_lists").select("items").limit(1).then(ok).then(function(r){ return r[0] && Array.isArray(r[0].items) ? r[0].items : null; }); },
+    saveExerciseList: function(items){
+      return App.session().then(function(s){ return need().from("exercise_lists").upsert({user_id:s.user.id, items:items, updated_at:new Date().toISOString()}, {onConflict:"user_id"}).then(ok); });
+    },
     // 수업 후 추가 운동 체크: {programId:{itemId:1}}
     listExtraChecks: function(memberId){
       return need().from("extra_checks").select("program_id,item").eq("member_id", memberId).limit(2000).then(ok).then(function(rows){
