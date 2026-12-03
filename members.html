@@ -302,17 +302,14 @@
         <a class="btn ghost" id="goReport" href="diet.html">리포트 · 성장</a>
       </div>
       <div class="row" style="margin-top:8px">
-        <button class="ghost" id="postureBtn" type="button" aria-expanded="false">자세 측정 기록</button>
-      </div>
-      <div class="row" style="margin-top:8px">
-        <button class="ghost" id="chgBtn" type="button" aria-expanded="false" style="border-color:rgba(200,242,81,.45);color:var(--accent)">📨 회원에게 변화 보내기</button>
-      </div>
-      <div class="row" style="margin-top:8px">
         <button class="ghost" id="inviteBtn" type="button">초대 링크 만들기</button>
       </div>
       <div id="inviteBox" class="hidden" style="margin-top:10px">
         <div class="row"><input id="inviteUrl" type="text" readonly aria-label="초대 링크"><button class="ghost" id="copyInvite" type="button" style="flex:0 0 76px">복사</button></div>
         <div class="muted" style="margin-top:6px">이 링크를 회원에게 카카오톡으로 보내세요. 회원이 링크를 열고 카카오로 로그인하면 이 폴더에 연결됩니다. 한 번 연결되면 링크는 다시 쓸 수 없어요.</div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="ghost" id="chgBtn" type="button" aria-expanded="false" style="border-color:rgba(200,242,81,.45);color:var(--accent)">📨 회원에게 변화 보내기</button>
       </div>
       <button class="danger sm hidden" id="unlinkBtn" type="button" style="margin-top:10px">회원 계정 연결 끊기</button>
       <div id="imsg" class="muted" style="margin-top:8px"></div>
@@ -346,14 +343,6 @@
       <div id="chgSent" style="margin-top:6px"></div>
     </div>
 
-    <div class="card hidden" id="postureCard">
-      <div class="row" style="align-items:center;margin-bottom:6px">
-        <h2 class="grow">자세 측정 기록</h2>
-        <a class="btn primary sm" id="goPosture" href="./" style="flex:none">+ 새로 측정</a>
-      </div>
-      <div id="postureList"></div>
-    </div>
-
     <div class="card">
       <h2>운동 프로그램</h2>
       <div id="programList"></div>
@@ -372,8 +361,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12031215"></script>
-<script src="change.js?v=12031215"></script>
+<script src="app.js?v=12031228"></script>
+<script src="change.js?v=12031228"></script>
 <script>
 (function(){
   "use strict";
@@ -752,7 +741,7 @@
       $("dName").textContent = m.name; $("liveBtn").href = "live.html?m=" + encodeURIComponent(m.id); $("liveBtn").classList.toggle("hidden", !!m.ended_at);
       fillProf(); editProf(false);
       say($("pmsg"), ""); armDelete(false); syncLink(); syncEnd();
-      $("ptNudge").classList.add("hidden"); chgShow(false); loadPosture(); loadPrograms(); loadWeeks(); postureShow(false);
+      $("ptNudge").classList.add("hidden"); chgShow(false); loadPosture(); loadPrograms(); loadWeeks();
     }, function(err){ openList(); });
   }
   // 달별 계획: {months:{"2026-12":{goal, weeks:[{title, text}]}}}. 예전 모양({start, weeks:[{ex, goal}]})은 그 달로 옮겨 읽는다.
@@ -946,9 +935,6 @@
     box.classList.remove("hidden");
   }
   $("ptLater").addEventListener("click", function(){ try { localStorage.setItem(ptKey(), String(Date.now())); } catch(e){} $("ptNudge").classList.add("hidden"); });
-  // 자세 측정 기록: 평소에는 접어 두고, 버튼을 누르면 펼친다
-  function postureShow(on){ $("postureCard").classList.toggle("hidden", !on); $("postureBtn").setAttribute("aria-expanded", on ? "true" : "false"); $("postureBtn").style.borderColor = on ? "var(--accent)" : ""; }
-  $("postureBtn").addEventListener("click", function(){ var on = $("postureCard").classList.contains("hidden"); postureShow(on); if (on) $("postureCard").scrollIntoView({behavior:"smooth", block:"start"}); });
   // 만료 회원: 수업은 끝났지만 앱은 계속 쓰는 회원. 트레이너 목록에서만 따로 모이고, 회원 화면은 그대로다.
   function syncEnd(){
     var on = !!cur.ended_at; say($("endMsg"), "");
@@ -1032,46 +1018,8 @@
     });
     return b;
   }
-  function loadPosture(){
-    var box = $("postureList"); box.textContent = ""; box.appendChild(el("div", "muted", "불러오는 중…"));
-    var id = cur.id;
-    App.listPosture(id).then(function(rows){
-      if (!cur || cur.id !== id) return;
-      box.textContent = ""; ptNudge(rows);
-      if (!rows.length){ box.appendChild(el("div", "muted", "아직 측정 기록이 없어요.")); return; }
-      rows.forEach(function(r){
-        var it = el("div", "item"), main = el("div", "main"), m = r.metrics || {}, s = r.scores || {}, parts = [];
-        if (typeof m.shoulder === "number") parts.push("정면 " + (s.front != null ? s.front + "점 · " : "") + "어깨 " + m.shoulder.toFixed(1) + "° · 골반 " + m.pelvis.toFixed(1) + "°");
-        [["left","좌측"],["right","우측"]].forEach(function(v){
-          if (typeof m[v[0] + "_head"] === "number") parts.push(v[1] + " " + (s[v[0]] != null ? s[v[0]] + "점 · " : "") + "거북목 " + m[v[0] + "_head"].toFixed(1) + "°");
-        });
-        main.appendChild(el("div", "t", App.fmtDate(r.measured_at)));
-        main.appendChild(el("div", "d", parts.join(" / ") || "수치 없음"));
-        it.appendChild(main);
-        var ph = r.photos || {}, keys = ["front","left","right"].filter(function(k){ return ph[k]; }), shots = null;
-        if (keys.length){
-          var pb = el("button", "ghost sm", "사진"); pb.type = "button"; pb.style.flex = "none";
-          pb.addEventListener("click", function(){
-            if (shots){ shots.remove(); shots = null; pb.textContent = "사진"; return; }
-            pb.textContent = "닫기"; shots = el("div", "shots"); shots.appendChild(el("div", "muted", "불러오는 중…")); it.after(shots);
-            var mine = shots;
-            App.signPhotos(keys.map(function(k){ return ph[k]; })).then(function(urls){
-              mine.textContent = "";
-              keys.forEach(function(k){
-                if (!urls[ph[k]]) return;
-                var f = el("a"); f.href = urls[ph[k]]; f.target = "_blank"; f.rel = "noopener";
-                var im = document.createElement("img"); im.src = urls[ph[k]]; im.alt = App.fmtDate(r.measured_at) + " " + VN[k] + " 자세 사진"; f.appendChild(im);
-                f.appendChild(el("small", null, VN[k])); mine.appendChild(f);
-              });
-              if (!mine.children.length) mine.appendChild(el("div", "muted", "사진을 찾을 수 없어요."));
-            }, function(){ mine.textContent = "사진을 불러오지 못했어요."; });
-          });
-          it.appendChild(pb);
-        }
-        it.appendChild(delBtn(function(){ App.deletePosture(r).then(loadPosture, loadPosture); }));
-        box.appendChild(it);
-      });
-    }, function(err){ box.textContent = ""; box.appendChild(el("div", "muted err", korErr(err))); });
+  function loadPosture(){      // 기록 목록은 「리포트 · 성장」 맨 아래에 있다. 여기서는 측정할 때가 됐는지만 본다.
+    var id = cur.id; App.listPosture(id).then(function(rows){ if (cur && cur.id === id) ptNudge(rows); }, function(){});
   }
   function loadPrograms(){
     var box = $("programList"); box.textContent = ""; box.appendChild(el("div", "muted", "불러오는 중…"));
