@@ -590,10 +590,10 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12032059"></script>
-<script src="keep.js?v=12032059"></script>
-<script src="change.js?v=12032059"></script>
-<script src="foods.js?v=12032059"></script>
+<script src="app.js?v=12040824"></script>
+<script src="keep.js?v=12040824"></script>
+<script src="change.js?v=12040824"></script>
+<script src="foods.js?v=12040824"></script>
 <script>
 (function(){
   "use strict";
@@ -1251,6 +1251,7 @@
               else if (alsoText(x)) row.firstChild.appendChild(el("small", "co", alsoText(x)));
               m.appendChild(row);
               if (noteOf(x)) m.appendChild(el("div", "exnote", noteOf(x)));
+              if (x.add && x.add.n > 0) m.appendChild(el("div", "exnote", "보조 추 " + x.add.n + "개 포함 (" + (Math.round(x.add.n * x.add.w * 100) / 100) + (x.u === "lb" ? "lb" : "kg") + ")"));      // 수업 모드에서 스택에 꽂은 보조 추
               if (!x.sub && Array.isArray(x.drops)) x.drops.forEach(function(ds, i){ if (!Array.isArray(ds) || !ds.length) return;      // 수업 모드에서 적은 드랍세트
                 m.appendChild(el("div", "exnote", (i + 1) + "세트 드랍 ↘ " + ds.map(function(q){ var u = q.u === "lb" ? "lb" : "kg"; return (String(q.kg || "").trim() ? q.kg + u + " × " : "") + (q.reps || "-") + "회"; }).join(" ↘ "))); });
               if (!x.sub && Array.isArray(x.memos)) x.memos.forEach(function(t, i){ t = String(t || "").trim(); if (t) m.appendChild(el("div", "exnote", (i + 1) + "세트 · " + t)); });      // 수업 모드에서 적은 세트 메모

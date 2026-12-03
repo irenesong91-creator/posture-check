@@ -63,6 +63,13 @@
   .step button{border:0;border-radius:0;min-height:52px;padding:0;width:44px;flex:none;font-size:22px;color:var(--muted)}
   .step input{border:0;border-radius:0;background:transparent;text-align:center;font-size:21px;font-weight:700;flex:1;width:0;padding:0;min-height:52px;font-variant-numeric:tabular-nums}
   .step .u{width:auto;padding:0 8px;font-size:13px;color:var(--accent);border-left:1px solid var(--line)} .step .u.lb{color:var(--warm)}
+  .addw{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:13.5px;color:var(--muted);flex-wrap:wrap}
+  .addw > b{font-weight:700;color:var(--text);font-size:13.5px;margin-right:2px}
+  .addw button{min-height:38px;width:38px;padding:0;font-size:18px;color:var(--muted);flex:none}
+  .addw #adN{min-width:34px;text-align:center;font-size:16px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums} .addw.on #adN{color:var(--warm)}
+  .addw input{width:58px;min-height:38px;text-align:center;font-size:15px;padding:0 4px;font-variant-numeric:tabular-nums}
+  .addw #adSum{flex-basis:100%;color:var(--warm);font-weight:700;font-size:13.5px} .addw #adSum:empty{display:none}
+  .sets div b small{font-weight:500;color:var(--muted);font-size:12.5px;margin-left:5px}
   #addSet{width:100%;margin-top:10px;min-height:54px;font-size:17px}
   .sets{margin-top:10px} .sets:empty{display:none}
   .sets div{display:flex;align-items:center;gap:8px;padding:8px 2px;border-top:1px solid var(--line);font-size:16px;font-variant-numeric:tabular-nums}
@@ -146,6 +153,7 @@
         <div><label for="kg">무게</label><div class="step"><button type="button" id="kgDn" aria-label="무게 줄이기">−</button><input id="kg" type="text" inputmode="decimal" maxlength="6" placeholder="-"><button type="button" id="kgU" class="u" aria-label="무게 단위">kg</button><button type="button" id="kgUp" aria-label="무게 늘리기">+</button></div></div>
         <div><label for="reps">횟수</label><div class="step"><button type="button" id="rpDn" aria-label="횟수 줄이기">−</button><input id="reps" type="text" inputmode="numeric" maxlength="4" placeholder="-"><button type="button" id="rpUp" aria-label="횟수 늘리기">+</button></div></div>
       </div>
+      <div class="addw" id="adRow"><b>보조 추</b><button type="button" id="adDn" aria-label="보조 추 줄이기">−</button><span id="adN">0</span><button type="button" id="adUp" aria-label="보조 추 늘리기">+</button><span>개 · 1개에</span><input id="adW" type="text" inputmode="decimal" maxlength="5" aria-label="보조 추 1개 무게"><span id="adU">kg</span><span id="adSum" aria-live="polite"></span></div>
       <button class="primary" id="addSet" type="button">세트 추가</button>
       <div class="rest hidden" id="rest" aria-live="off"><small>휴식 중</small><b id="restT">0:00</b><button type="button" id="restOff">끄기</button></div>
       <div class="rask hidden" id="restAsk" role="dialog" aria-live="polite"><b>휴식 시간을 기록하지 않으시겠습니까?</b><div><button type="button" id="restNo">아니요</button><button type="button" class="primary" id="restYes">네</button></div></div>
@@ -161,8 +169,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="media.js?v=1"></script>
-<script src="track.js?v=12032059"></script>
-<script src="app.js?v=12032059"></script>
+<script src="track.js?v=12040824"></script>
+<script src="app.js?v=12040824"></script>
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
@@ -227,6 +235,7 @@
       }); });
     });
   }
+  function adKey(a){ return a && a.n > 0 ? a.n + "x" + a.w : ""; }
   function setText(kg, u, reps, sets){
     var a = []; if (kg != null && kg !== "") a.push(kg + (u === "lb" ? "lb" : "kg")); if (reps != null && reps !== "") a.push(reps + "회"); if (sets) a.push(sets + "세트");
     return a.join(" × ") || "-";
@@ -240,7 +249,7 @@
       (d.ex && d.ex[k] || []).forEach(function(r){
         if (!(r.sub && e)){ e = {name:r.name, m:k, eq:EQ[r.eq] ? r.eq : "plate", u:r.u === "lb" ? "lb" : "kg", note:r.note || "", also:r.also || [], sets:[]}; out.push(e); }
         var n = Math.max(1, Math.min(20, parseInt(r.sets, 10) || 1)), u = r.u === "lb" ? "lb" : "kg";
-        for (var i = 0; i < n; i++) e.sets.push({kg:String(r.kg || ""), reps:String(r.reps || ""), u:u});
+        for (var i = 0; i < n; i++){ var st0 = {kg:String(r.kg || ""), reps:String(r.reps || ""), u:u}; if (r.add && r.add.n > 0) st0.add = {n:+r.add.n, w:+r.add.w || 0}; e.sets.push(st0); }
         if (!r.sub && Array.isArray(r.rests)) e._rests = r.rests;
         if (!r.sub && Array.isArray(r.memos)) e._memos = r.memos;
         if (!r.sub && Array.isArray(r.drops)) e._drops = r.drops;
@@ -259,8 +268,8 @@
       var rows = [];
       e.sets.forEach(function(s){
         var last = rows[rows.length - 1];
-        if (last && last.kg === s.kg && last.reps === s.reps && last.u === (s.u || e.u)) last.sets = String((+last.sets) + 1);
-        else rows.push({name:e.name, kg:s.kg, reps:s.reps, sets:"1", u:s.u || e.u, eq:e.eq, note:rows.length ? "" : (e.note || ""), also:(e.also || []).slice(), sub:rows.length > 0});
+        if (last && last.kg === s.kg && last.reps === s.reps && last.u === (s.u || e.u) && adKey(last.add) === adKey(s.add)) last.sets = String((+last.sets) + 1);
+        else { rows.push({name:e.name, kg:s.kg, reps:s.reps, sets:"1", u:s.u || e.u, eq:e.eq, note:rows.length ? "" : (e.note || ""), also:(e.also || []).slice(), sub:rows.length > 0}); if (s.add && s.add.n > 0) rows[rows.length - 1].add = {n:s.add.n, w:s.add.w}; }      // add: 스택에 꽂은 보조 추 (kg 에는 이미 더해져 있다)
       });
       if (e.sets.some(function(s){ return s.rest > 0; })) rows[0].rests = e.sets.map(function(s){ return s.rest > 0 ? s.rest : 0; });      // 세트 앞에 쉰 시간(초)
       if (e.sets.some(function(s){ return s.drops && s.drops.length; })) rows[0].drops = e.sets.map(function(s){ return s.drops || []; });      // 세트별 드랍 (회원에게도 보인다)
@@ -365,6 +374,8 @@
     // 입력 칸은 오늘 마지막 세트 → 지난 수업 첫 줄 순서로 미리 채운다
     var lastSet = cur.sets[cur.sets.length - 1], seed = lastSet || (h && h.last && h.last.rows[0]) || null;
     if (seed){ $("kg").value = seed.kg || ""; $("reps").value = seed.reps || ""; cur.u = (seed.u === "lb" ? "lb" : seed.u === "kg" ? "kg" : cur.u); } else { $("kg").value = ""; $("reps").value = ""; }
+    adN = 0;      // 보조 추를 꽂았던 세트면 무게 칸에는 스택 무게만, 추 개수는 아래 줄에 되살린다
+    if (seed && seed.add && seed.add.n > 0){ var tot = num(seed.kg), aw = +seed.add.w || 0; adN = +seed.add.n; if (aw > 0) adSetW(cur.u, aw); if (tot != null){ var base = tot - adN * aw; $("kg").value = base > 0 ? fmt(base) : ""; } }
     drawEq(); drawU(); drawSets(); window.scrollTo(0, 0);
   }
   function drawEq(){
@@ -372,9 +383,25 @@
     ["plate", "db", "machine", "bw"].forEach(function(k){ var b = el("button", cur.eq === k ? "on" : null, EQ[k]); b.type = "button"; b.setAttribute("aria-pressed", cur.eq === k ? "true" : "false");
       b.addEventListener("click", function(){ cur.eq = k; drawEq(); if (cur.sets.length) save(); }); box.appendChild(b); });
   }
-  function drawU(){ var lb = cur.u === "lb"; $("kgU").textContent = lb ? "lb" : "kg"; $("kgU").className = "u" + (lb ? " lb" : ""); }
+  function drawU(){ var lb = cur.u === "lb"; $("kgU").textContent = lb ? "lb" : "kg"; $("kgU").className = "u" + (lb ? " lb" : ""); drawAd(true); }
+  // ---------- 보조 추: 스택 옆에 꽂는 동그란 추. 개수만 누르면 무게에 더해 기록한다 (1개 무게는 단위별로 기억) ----------
+  var adN = 0, AD_KEY = "hh-addon-w", AD_DEF = {kg:1.25, lb:2.5};
+  function adW(u){ try { var o = JSON.parse(localStorage.getItem(AD_KEY) || "{}"); if (o[u] > 0) return +o[u]; } catch(e){} return AD_DEF[u]; }
+  function adSetW(u, v){ try { var o = JSON.parse(localStorage.getItem(AD_KEY) || "{}"); o[u] = v; localStorage.setItem(AD_KEY, JSON.stringify(o)); } catch(e){} }
+  function adNow(){ var w = num($("adW").value); return adN > 0 && w > 0 ? {n:adN, w:Math.round(w * 100) / 100} : null; }
+  function drawAd(fill){
+    var u = cur.u === "lb" ? "lb" : "kg"; if (fill) $("adW").value = fmt(adW(u));
+    $("adU").textContent = u; $("adN").textContent = adN; $("adRow").classList.toggle("on", adN > 0);
+    var a = adNow(), base = num($("kg").value) || 0;
+    $("adSum").textContent = a ? "합계 " + fmt(base + a.n * a.w) + u + " (" + (base ? fmt(base) + " + " : "") + "추 " + a.n + "개 " + fmt(a.n * a.w) + u + ")" : "";
+  }
+  function adText(s, u){ if (!(s.add && s.add.n > 0)) return ""; var t = num(s.kg), b = t == null ? 0 : t - s.add.n * s.add.w; return (b > 0 ? fmt(b) + " + " : "") + "추 " + s.add.n + "개"; }
+  $("adDn").addEventListener("click", function(){ adN = Math.max(0, adN - 1); drawAd(); });
+  $("adUp").addEventListener("click", function(){ adN = Math.min(10, adN + 1); drawAd(); });
+  $("adW").addEventListener("input", function(){ var w = num($("adW").value); if (w > 0 && w <= 50) adSetW(cur.u === "lb" ? "lb" : "kg", Math.round(w * 100) / 100); drawAd(); });
+  $("kg").addEventListener("input", function(){ drawAd(); });
   $("kgU").addEventListener("click", function(){ cur.u = cur.u === "lb" ? "kg" : "lb"; lastU = cur.u; drawU(); });
-  function bump(id, d, min){ var v = num($(id).value); v = Math.max(min, (v == null ? 0 : v) + d); $(id).value = v ? fmt(v) : ""; }
+  function bump(id, d, min){ var v = num($(id).value); v = Math.max(min, (v == null ? 0 : v) + d); $(id).value = v ? fmt(v) : ""; if (id === "kg") drawAd(); }
   $("kgDn").addEventListener("click", function(){ bump("kg", cur.u === "lb" ? -5 : -2.5, 0); });
   $("kgUp").addEventListener("click", function(){ bump("kg", cur.u === "lb" ? 5 : 2.5, 0); });
   $("rpDn").addEventListener("click", function(){ bump("reps", -1, 0); });
@@ -382,14 +409,15 @@
   function drawSets(){
     var box = $("sets"); box.textContent = "";
     cur.sets.forEach(function(s, i){
-      var r = el("div"); r.appendChild(el("i", null, (i + 1) + "세트")); r.appendChild(el("b", null, setText(s.kg, s.u || cur.u, s.reps)));
+      var r = el("div"); r.appendChild(el("i", null, (i + 1) + "세트")); var sb = el("b", null, setText(s.kg, s.u || cur.u, s.reps)); if (s.add) sb.appendChild(el("small", null, "(" + adText(s) + ")")); r.appendChild(sb);
       if (s.rest > 0) r.appendChild(el("em", null, "휴식 " + mmss(s.rest)));
       var mb = el("button", "mm" + (s.memo ? " has" : ""), s.memo ? "메모 ✓" : "메모"); mb.type = "button"; mb.setAttribute("aria-label", (i + 1) + "세트 메모");
       // 드랍세트: 쉬지 않고 무게를 내려 이어 간 것. 위에 맞춰 둔 무게 · 횟수가 이 세트 아래에 붙는다 (세트 수는 늘지 않는다).
       if (i === cur.sets.length - 1){
         var db = el("button", "mm dp", "↘ 드랍"); db.type = "button"; db.setAttribute("aria-label", (i + 1) + "세트에 드랍 추가");
         db.addEventListener("click", function(){
-          var w = num($("kg").value), rp = num($("reps").value); if ((w == null || w === 0) && (rp == null || rp === 0)){ note("위에서 내린 무게와 횟수를 맞춘 뒤 눌러주세요.", true); return; } note("");
+          var w = num($("kg").value), rp = num($("reps").value); if ((w == null || w === 0) && (rp == null || rp === 0) && !adNow()){ note("위에서 내린 무게와 횟수를 맞춘 뒤 눌러주세요.", true); return; } note("");
+          var da = adNow(); if (da) w = (w || 0) + da.n * da.w;
           (s.drops = s.drops || []).push({kg:w == null || w === 0 ? "" : fmt(w), reps:rp == null || rp === 0 ? "" : fmt(rp), u:cur.u}); restStart(); drawSets(); save();
         });
         r.appendChild(db);
@@ -445,10 +473,13 @@
   $("restOn").classList.toggle("hidden", !restDisabled());
   $("addSet").addEventListener("click", function(){
     var w = num($("kg").value), rp = num($("reps").value);
-    if (w == null && rp == null){ note("무게나 횟수를 적어주세요.", true); return; }
+    var ad = adNow();
+    if (w == null && rp == null && !ad){ note("무게나 횟수를 적어주세요.", true); return; }
     note("");
     if (cur.fresh){ delete cur.fresh; log.push(cur); }
+    if (ad) w = (w || 0) + ad.n * ad.w;      // 기록되는 무게는 스택 + 보조 추 합계 (최고 기록 · 성장 그래프가 그대로 맞는다)
     var st = {kg:w == null || w === 0 ? "" : fmt(w), reps:rp == null || rp === 0 ? "" : fmt(rp), u:cur.u}, took = cur.sets.length ? restTake() : 0;
+    if (ad) st.add = ad;
     if (took) st.rest = took;      // 같은 종목의 앞 세트 뒤에 쉰 시간만 적는다 (종목을 바꾸는 시간은 빼고)
     cur.sets.push(st); restStart();
     drawSets(); save();
