@@ -147,8 +147,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="media.js?v=1"></script>
-<script src="track.js?v=12031555"></script>
-<script src="app.js?v=12031555"></script>
+<script src="track.js?v=12031602"></script>
+<script src="app.js?v=12031602"></script>
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
@@ -280,6 +280,7 @@
     var box = $("grid"); box.textContent = "";
     var qn = norm(query), items = qn ? list.filter(function(x){ return norm(x.name).indexOf(qn) >= 0; }) : list.filter(function(x){ return x.part === part; });   // 검색은 모든 부위에서 찾는다
     if (!items.length && !qn) box.appendChild(el("div", "muted", "이 부위에는 아직 종목이 없어요. 위 검색 칸에 이름을 적어 추가해 주세요."));
+    items = items.slice().sort(function(a, b){ return a.name.localeCompare(b.name, "ko"); });      // ㄱㄴㄷ 순
     items.forEach(function(x){
       var e = entry(x.name), n = e ? e.sets.length : 0, h = hist[norm(x.name)];
       var b = el("button", n ? "done" : null); b.type = "button"; b.appendChild(document.createTextNode(x.name));
