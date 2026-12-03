@@ -69,7 +69,7 @@
   <div class="tip">판을 눌러 자리를 고르고 「여기에 놓기」를 눌러요.</div>
 </div>
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=12031315"></script>
+<script src="app.js?v=12031325"></script>
 <script>
 (function(){
   "use strict";
@@ -130,19 +130,80 @@
     return total;
   }
   function near(x, y){ for (var j = -2; j <= 2; j++) for (var i = -2; i <= 2; i++) if (at(x + i, y + j) > 0) return true; return false; }
-  function aiMove(){
+  function aiEasy(){
     var cand = [], x, y;
     for (y = 0; y < N; y++) for (x = 0; x < N; x++){ if (st.b[y][x] || !near(x, y)) continue;
-      var a = shape(x, y, AI), d = shape(x, y, ME), s = a >= SC[5] ? 1e9 : d >= SC[5] ? 5e8 : a + d * (st.lv === 2 ? .95 : .8);
+      var a = shape(x, y, AI), d = shape(x, y, ME), s = a >= SC[5] ? 1e9 : d >= SC[5] ? 5e8 : a + d * .8;
       cand.push({x:x, y:y, s:s}); }
     if (!cand.length) return {x:7, y:7};
     cand.sort(function(p, q){ return q.s - p.s; });
     if (cand[0].s >= 5e8) return cand[0];                                   // 이기는 수 · 꼭 막아야 하는 수는 언제나 둔다
-    var noise = st.lv === 0 ? .55 : st.lv === 1 ? .15 : 0, top = cand.slice(0, st.lv === 0 ? 6 : 3);
-    if (st.lv === 0 && cand[0].s >= SC.o4 && Math.random() < .25) return top[Math.min(top.length - 1, 1 + Math.floor(Math.random() * 3))];      // 쉬움: 가끔 열린 넷을 놓친다
-    top.forEach(function(c){ c.r = c.s * (1 + (Math.random() - .5) * 2 * noise); }); top.sort(function(p, q){ return q.r - p.r; });
+    var top = cand.slice(0, 6);
+    if (cand[0].s >= SC.o4 && Math.random() < .25) return top[Math.min(top.length - 1, 1 + Math.floor(Math.random() * 3))];      // 가끔 열린 넷을 놓친다
+    top.forEach(function(c){ c.r = c.s * (1 + (Math.random() - .5) * 1.1); }); top.sort(function(p, q){ return q.r - p.r; });
     return top[0];
   }
+  // 보통 · 어려움: 다섯 칸 창(window)으로 판을 평가하고, 몇 수 앞을 내다본다 (떨어진 셋 · 넷, 사삼, 쌍삼도 본다)
+  var WINS = [], CW = [];      // 모든 다섯 칸 창, 칸마다 지나가는 창
+  (function(){
+    for (var i = 0; i < N * N; i++) CW.push([]);
+    for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) DIRS.forEach(function(d){
+      var ex = x + d[0] * 4, ey = y + d[1] * 4; if (ex < 0 || ey < 0 || ex >= N || ey >= N) return;
+      var w = []; for (var k = 0; k < 5; k++) w.push((y + d[1] * k) * N + x + d[0] * k); CW.forEach.call(w, function(c){ CW[c].push(WINS.length); }); WINS.push(w);
+    });
+  })();
+  var F = new Int8Array(N * N), WS = [0, 1, 14, 160, 2400, 1e6], PS = [1, 9, 70, 800, 100000];
+  function evalBoard(){      // 컴퓨터에게 좋을수록 큰 값
+    var s = 0;
+    for (var i = 0; i < WINS.length; i++){ var w = WINS[i], a = 0, m = 0; for (var k = 0; k < 5; k++){ var v = F[w[k]]; if (v === AI) a++; else if (v === ME) m++; } if (a && m) continue; if (a) s += WS[a]; else if (m) s -= WS[m] * 1.2; }
+    return s;
+  }
+  function pointScore(c, who){ var s = 0, ws = CW[c]; for (var i = 0; i < ws.length; i++){ var w = WINS[ws[i]], k = 0, bad = false; for (var j = 0; j < 5; j++){ var v = F[w[j]]; if (v === who) k++; else if (v) { bad = true; break; } } if (!bad) s += PS[k]; } return s; }
+  function five(c, who){ var ws = CW[c]; for (var i = 0; i < ws.length; i++){ var w = WINS[ws[i]], ok = true; for (var j = 0; j < 5; j++) if (F[w[j]] !== who){ ok = false; break; } if (ok) return true; } return false; }
+  function winCells(who){ var out = {}; for (var i = 0; i < WINS.length; i++){ var w = WINS[i], k = 0, e = -1, bad = false; for (var j = 0; j < 5; j++){ var v = F[w[j]]; if (v === who) k++; else if (v === 0) e = w[j]; else { bad = true; break; } } if (!bad && k === 4) out[e] = 1; } return Object.keys(out).map(Number); }
+  function cands(who, K){
+    var list = [], seen = new Uint8Array(N * N), opp = 3 - who;
+    for (var c = 0; c < N * N; c++){ if (!F[c]) continue; var cx = c % N, cy = (c / N) | 0;
+      for (var dy = -2; dy <= 2; dy++) for (var dx = -2; dx <= 2; dx++){ var x = cx + dx, y = cy + dy; if (x < 0 || y < 0 || x >= N || y >= N) continue; var q = y * N + x; if (F[q] || seen[q]) continue; seen[q] = 1; list.push({c:q, s:pointScore(q, who) + pointScore(q, opp) * .9}); } }
+    list.sort(function(a, b){ return b.s - a.s; }); return list.slice(0, K);
+  }
+  var nodes = 0, stopAt = 0, aborted = false;
+  function search(depth, who, alpha, beta, K){
+    if ((++nodes & 255) === 0 && Date.now() > stopAt) aborted = true;
+    if (aborted) return 0;
+    var opp = 3 - who, mine = winCells(who);
+    if (mine.length) return who === AI ? 1e8 + depth : -1e8 - depth;                 // 둘 차례인 쪽이 바로 다섯을 만든다
+    var theirs = winCells(opp);
+    if (theirs.length >= 2) return who === AI ? -1e8 - depth + 1 : 1e8 + depth - 1;  // 막을 곳이 두 군데면 진다
+    if (depth <= 0) return evalBoard();
+    var cs = theirs.length ? [{c:theirs[0]}] : cands(who, K), best = who === AI ? -Infinity : Infinity; if (!cs.length) return evalBoard();
+    for (var i = 0; i < cs.length; i++){
+      var c = cs[i].c; F[c] = who; var val = search(theirs.length ? depth : depth - 1, opp, alpha, beta, K); F[c] = 0;      // 막을 수밖에 없는 수는 깊이를 쓰지 않는다
+      if (aborted) return 0;
+      if (who === AI){ if (val > best) best = val; if (best > alpha) alpha = best; } else { if (val < best) best = val; if (best < beta) beta = best; }
+      if (alpha >= beta) break;
+    }
+    return best;
+  }
+  function aiSmart(maxDepth, K, ms){
+    for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) F[y * N + x] = st.b[y][x];
+    var toXY = function(c){ return {x:c % N, y:(c / N) | 0}; };
+    var mine = winCells(AI); if (mine.length) return toXY(mine[0]);            // 내가 다섯
+    var theirs = winCells(ME); if (theirs.length) return toXY(theirs[0]);      // 상대의 넷을 막는다
+    var cs = cands(AI, K + 4); if (!cs.length) return {x:7, y:7};
+    var pick = cs[0].c; stopAt = Date.now() + ms; nodes = 0;
+    for (var d = 2; d <= maxDepth; d += 2){      // 시간 안에 끝까지 본 깊이의 답만 쓴다
+      aborted = false; var best = null, bv = -Infinity, alpha = -Infinity;
+      for (var i = 0; i < cs.length; i++){
+        var c = cs[i].c; F[c] = AI; var v = search(d - 1, ME, alpha, Infinity, K) + cs[i].s * .001; F[c] = 0;
+        if (aborted) break; if (v > bv){ bv = v; best = c; } if (bv > alpha) alpha = bv - 1;
+      }
+      if (aborted) break; pick = best; cs.sort(function(a, b){ return a.c === best ? -1 : b.c === best ? 1 : 0; });
+      if (bv > 5e7) break;      // 이기는 길을 찾았다
+    }
+    return toXY(pick);
+  }
+  function aiMove(){ return st.lv === 0 ? aiEasy() : st.lv === 1 ? aiSmart(2, 8, 300) : aiSmart(8, 9, 900); }
 
   // ---------- 진행 ----------
   function hud(){
