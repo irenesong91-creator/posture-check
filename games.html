@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0e1013">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="HH 트레이너">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="HH">
+<meta property="og:title" content="Healthy Mind, Happy Workout">
+<meta property="og:description" content="식단 · 수업 · 개인운동 · 인바디를 선생님과 함께 기록해요.">
+<meta property="og:image" content="https://irenesong91-creator.github.io/posture-check/icons/og-hh.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<title>게임</title>
+<style>
+  :root{ --bg:#0e1013; --panel:#171a1f; --line:#262b33; --text:#eef1f4; --muted:#8b94a1; --accent:#c8f251; }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:560px;margin:0 auto;padding:14px 14px 60px}
+  .hidden{display:none!important}
+  nav{display:flex;gap:6px;margin-bottom:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px}
+  nav a{flex:1;text-align:center;padding:11px 4px;border-radius:10px;color:var(--accent);background:rgba(200,242,81,.10);text-decoration:none;font-weight:700;font-size:13.5px;white-space:nowrap}
+  nav a.on{background:var(--accent);color:#10130a}
+  .back{display:inline-block;color:var(--muted);text-decoration:none;font-weight:700;font-size:14px;padding:6px 2px 12px}
+  .pick{display:flex;flex-direction:column;gap:12px}
+  .pick a{display:flex;align-items:center;gap:16px;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:22px 20px;text-decoration:none;color:var(--text);min-height:120px}
+  .pick a:active{border-color:var(--accent)}
+  .pick .ic{font-size:46px;flex:none;width:64px;text-align:center}
+  .pick b{display:block;font-size:21px;letter-spacing:-.02em} .pick small{display:block;color:var(--muted);font-size:13.5px;line-height:1.5;margin-top:4px}
+  .pick .go{margin-left:auto;flex:none;color:var(--accent);font-size:22px;font-weight:800}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav id="tNav" class="hidden">
+    <a href="members.html">회원</a>
+    <a href="smalltalk.html">스몰토크</a>
+    <a href="games.html" class="on">게임</a>
+    <a href="hh.html">HH</a>
+  </nav>
+  <a class="back hidden" id="mBack" href="diet.html">← 내 기록으로</a>
+  <div class="pick">
+    <a href="game.html"><span class="ic">🪜</span><span><b>천국의 계단</b><small>운동과 식단을 인증하고 계단을 올라요</small></span><span class="go">›</span></a>
+    <a href="catch.html"><span class="ic">😋</span><span><b>받아먹기</b><small>좋은 음식만 골라 받아먹어요 · 10단계</small></span><span class="go">›</span></a>
+  </div>
+</div>
+<script src="vendor/supabase.js"></script>
+<script src="app.js?v=12031246"></script>
+<script>
+(function(){
+  function $(id){ return document.getElementById(id); }
+  if (!window.App || !App.ready) return;
+  App.session().then(function(s){
+    if (!s){ location.replace("members.html"); return; }
+    App.trainerStatus().then(function(st){ var t = st === "owner" || st === "ok"; $("tNav").classList.toggle("hidden", !t); $("mBack").classList.toggle("hidden", t); }, function(){ $("mBack").classList.remove("hidden"); });
+  }, function(){});
+})();
+</script>
+</body>
+</html>
