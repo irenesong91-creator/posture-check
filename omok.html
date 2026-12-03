@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0e1013">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="HH 트레이너">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="HH">
+<meta property="og:title" content="Healthy Mind, Happy Workout">
+<meta property="og:description" content="식단 · 수업 · 개인운동 · 인바디를 선생님과 함께 기록해요.">
+<meta property="og:image" content="https://irenesong91-creator.github.io/posture-check/icons/og-hh.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<title>원판 오목</title>
+<style>
+  :root{ --bg:#0e1013; --panel:#171a1f; --line:#262b33; --text:#eef1f4; --muted:#8b94a1; --accent:#c8f251; --bad:#f2675a; }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);overscroll-behavior:none;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:520px;margin:0 auto;padding:14px 12px 24px}
+  .hidden{display:none!important}
+  nav{display:flex;gap:6px;margin-bottom:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px}
+  nav a{flex:1;text-align:center;padding:11px 4px;border-radius:10px;color:var(--accent);background:rgba(200,242,81,.10);text-decoration:none;font-weight:700;font-size:13.5px;white-space:nowrap}
+  nav a.on{background:var(--accent);color:#10130a}
+  .back{display:inline-block;color:var(--muted);text-decoration:none;font-weight:700;font-size:14px;padding:6px 2px 10px}
+  button{font:inherit;font-weight:700;font-size:15px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--text);padding:10px 14px;min-height:48px;cursor:pointer;touch-action:manipulation}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#10130a}
+  button:disabled{opacity:.4}
+  .hud{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .hud .turn{flex:1;font-weight:800;font-size:16px} .hud .turn.me{color:var(--accent)}
+  .hud .rec{font-size:12.5px;color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums}
+  .stage{position:relative;border-radius:18px;overflow:hidden;border:1px solid #1f5a34;touch-action:none;user-select:none;-webkit-user-select:none}
+  canvas{display:block;width:100%;height:auto}
+  .over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center;background:rgba(6,20,12,.86)}
+  .over h1{font-size:24px;margin:0;letter-spacing:-.02em} .over p{margin:0;font-size:14.5px;line-height:1.6;color:#d6e6da}
+  .lvs{display:flex;gap:6px;width:100%;max-width:300px} .lvs button{flex:1;border-radius:99px;min-height:42px;color:#cfe3d5;border-color:rgba(255,255,255,.25)} .lvs button.on{background:var(--accent);border-color:var(--accent);color:#10130a}
+  .over .primary{min-width:180px;margin-top:6px}
+  .ctl{display:flex;gap:8px;margin-top:10px} .ctl button{flex:1} .ctl .primary{flex:2}
+  .tip{text-align:center;color:var(--muted);font-size:12.5px;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav id="tNav" class="hidden">
+    <a href="members.html">회원</a>
+    <a href="smalltalk.html">스몰토크</a>
+    <a href="games.html" class="on">게임</a>
+    <a href="hh.html">HH</a>
+  </nav>
+  <a class="back" href="games.html">← 게임 목록</a>
+  <div class="hud"><span class="turn" id="turn">원판 오목</span><span class="rec" id="rec"></span></div>
+  <div class="stage">
+    <canvas id="cv" width="360" height="360" aria-label="오목판"></canvas>
+    <div class="over" id="over">
+      <h1 id="oTitle">원판 오목 ⚫⚪</h1>
+      <p id="oText">원판 다섯 개를 먼저 한 줄로 놓으면 이겨요.</p>
+      <div class="lvs" id="lvs"><button type="button" data-l="0">쉬움</button><button type="button" data-l="1">보통</button><button type="button" data-l="2">어려움</button></div>
+      <button class="primary" id="go" type="button">시작</button>
+    </div>
+  </div>
+  <div class="ctl"><button type="button" id="undo" disabled>무르기</button><button type="button" class="primary" id="put" disabled>여기에 놓기</button></div>
+  <div class="tip">판을 눌러 자리를 고르고 「여기에 놓기」를 눌러요.</div>
+</div>
+<script src="vendor/supabase.js"></script>
+<script src="app.js?v=12031315"></script>
+<script>
+(function(){
+  "use strict";
+  function $(id){ return document.getElementById(id); }
+  if (window.App && App.ready) App.session().then(function(s){
+    if (!s){ location.replace("members.html"); return; }
+    App.trainerStatus().then(function(st){ $("tNav").classList.toggle("hidden", !(st === "owner" || st === "ok")); }, function(){});
+  }, function(){});
+
+  var N = 15, W = 360, M = 19, C = (W - 2 * M) / (N - 1), cv = $("cv"), g = cv.getContext("2d");
+  var dpr = Math.min(3, window.devicePixelRatio || 1); cv.width = W * dpr; cv.height = W * dpr; g.scale(dpr, dpr);
+  var ME = 1, AI = 2, DIRS = [[1,0],[0,1],[1,1],[1,-1]], REC = "hh-omok-rec", LV = "hh-omok-lv";
+  var st = {on:false, b:null, turn:ME, sel:null, hist:[], win:null, lv:1, think:false};
+  function rec(){ try { return JSON.parse(localStorage.getItem(REC) || "null") || {w:0, l:0}; } catch(e){ return {w:0, l:0}; } }
+  function drawRec(){ var r = rec(); $("rec").textContent = r.w + r.l ? r.w + "승 " + r.l + "패" : ""; }
+  function at(x, y){ return x < 0 || y < 0 || x >= N || y >= N ? -1 : st.b[y][x]; }
+
+  // ---------- 그리기 ----------
+  function X(i){ return M + i * C; }
+  function plate(x, y, who, a){
+    var r = C * .46; g.globalAlpha = a == null ? 1 : a;
+    g.fillStyle = "rgba(0,0,0,.35)"; g.beginPath(); g.arc(x + 1, y + 2, r, 0, 7); g.fill();
+    g.fillStyle = who === ME ? "#17191c" : "#f1f1ee"; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    g.strokeStyle = who === ME ? "#c8f251" : "#e5484d"; g.lineWidth = 2; g.beginPath(); g.arc(x, y, r * .7, 0, 7); g.stroke();      // 원판의 색 띠
+    g.fillStyle = who === ME ? "rgba(255,255,255,.16)" : "rgba(255,255,255,.9)"; g.beginPath(); g.ellipse(x - r * .35, y - r * .45, r * .3, r * .14, -.6, 0, 7); g.fill();
+    g.fillStyle = "#b9bec4"; g.beginPath(); g.arc(x, y, r * .3, 0, 7); g.fill(); g.fillStyle = "#3a4047"; g.beginPath(); g.arc(x, y, r * .12, 0, 7); g.fill();
+    g.globalAlpha = 1;
+  }
+  function paint(){
+    var bg = g.createLinearGradient(0, 0, 0, W); bg.addColorStop(0, "#1c7a45"); bg.addColorStop(1, "#145c34"); g.fillStyle = bg; g.fillRect(0, 0, W, W);
+    g.strokeStyle = "rgba(255,255,255,.06)"; g.lineWidth = 1; for (var k = -W; k < W; k += 9){ g.beginPath(); g.moveTo(k, 0); g.lineTo(k + W * .12, W); g.stroke(); }
+    g.strokeStyle = "rgba(255,255,255,.62)"; g.lineWidth = 1; for (var i = 0; i < N; i++){ g.beginPath(); g.moveTo(X(0), X(i)); g.lineTo(X(N - 1), X(i)); g.moveTo(X(i), X(0)); g.lineTo(X(i), X(N - 1)); g.stroke(); }
+    g.lineWidth = 2; g.strokeRect(X(0), X(0), X(N - 1) - X(0), X(N - 1) - X(0));
+    g.fillStyle = "rgba(255,255,255,.8)"; [[3,3],[11,3],[7,7],[3,11],[11,11]].forEach(function(p){ g.beginPath(); g.arc(X(p[0]), X(p[1]), 2.6, 0, 7); g.fill(); });
+    if (!st.b) return;
+    for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) if (st.b[y][x]) plate(X(x), X(y), st.b[y][x]);
+    var last = st.hist[st.hist.length - 1]; if (last){ g.strokeStyle = "#f5b84a"; g.lineWidth = 2; g.beginPath(); g.arc(X(last.x), X(last.y), C * .5, 0, 7); g.stroke(); }
+    if (st.sel && !st.b[st.sel.y][st.sel.x]){ plate(X(st.sel.x), X(st.sel.y), ME, .55); g.strokeStyle = "#c8f251"; g.lineWidth = 2; g.setLineDash([4, 3]); g.beginPath(); g.arc(X(st.sel.x), X(st.sel.y), C * .56, 0, 7); g.stroke(); g.setLineDash([]); }
+    if (st.win){ g.strokeStyle = "#f5b84a"; g.lineWidth = 5; g.lineCap = "round"; g.beginPath(); g.moveTo(X(st.win[0].x), X(st.win[0].y)); g.lineTo(X(st.win[st.win.length - 1].x), X(st.win[st.win.length - 1].y)); g.stroke(); }
+  }
+
+  // ---------- 승패 ----------
+  function winLine(x, y, who){
+    for (var d = 0; d < 4; d++){ var dx = DIRS[d][0], dy = DIRS[d][1], line = [{x:x, y:y}], k;
+      for (k = 1; at(x + dx * k, y + dy * k) === who; k++) line.push({x:x + dx * k, y:y + dy * k});
+      for (k = 1; at(x - dx * k, y - dy * k) === who; k++) line.unshift({x:x - dx * k, y:y - dy * k});
+      if (line.length >= 5) return line; }
+    return null;
+  }
+  // ---------- 컴퓨터: 빈 칸마다 "내가 두면 / 상대가 두면" 만들어지는 모양에 점수를 매긴다 ----------
+  var SC = {5:1e6, o4:1e5, c4:12000, o3:6000, c3:600, o2:220, c2:25, o1:6, c1:1};
+  function shape(x, y, who){
+    var total = 0;
+    for (var d = 0; d < 4; d++){ var dx = DIRS[d][0], dy = DIRS[d][1], n = 1, open = 0, k;
+      for (k = 1; at(x + dx * k, y + dy * k) === who; k++) n++; if (at(x + dx * k, y + dy * k) === 0) open++;
+      for (k = 1; at(x - dx * k, y - dy * k) === who; k++) n++; if (at(x - dx * k, y - dy * k) === 0) open++;
+      if (n >= 5) total += SC[5]; else if (open) total += SC[(open === 2 ? "o" : "c") + n] || 0; }
+    return total;
+  }
+  function near(x, y){ for (var j = -2; j <= 2; j++) for (var i = -2; i <= 2; i++) if (at(x + i, y + j) > 0) return true; return false; }
+  function aiMove(){
+    var cand = [], x, y;
+    for (y = 0; y < N; y++) for (x = 0; x < N; x++){ if (st.b[y][x] || !near(x, y)) continue;
+      var a = shape(x, y, AI), d = shape(x, y, ME), s = a >= SC[5] ? 1e9 : d >= SC[5] ? 5e8 : a + d * (st.lv === 2 ? .95 : .8);
+      cand.push({x:x, y:y, s:s}); }
+    if (!cand.length) return {x:7, y:7};
+    cand.sort(function(p, q){ return q.s - p.s; });
+    if (cand[0].s >= 5e8) return cand[0];                                   // 이기는 수 · 꼭 막아야 하는 수는 언제나 둔다
+    var noise = st.lv === 0 ? .55 : st.lv === 1 ? .15 : 0, top = cand.slice(0, st.lv === 0 ? 6 : 3);
+    if (st.lv === 0 && cand[0].s >= SC.o4 && Math.random() < .25) return top[Math.min(top.length - 1, 1 + Math.floor(Math.random() * 3))];      // 쉬움: 가끔 열린 넷을 놓친다
+    top.forEach(function(c){ c.r = c.s * (1 + (Math.random() - .5) * 2 * noise); }); top.sort(function(p, q){ return q.r - p.r; });
+    return top[0];
+  }
+
+  // ---------- 진행 ----------
+  function hud(){
+    var t = $("turn"); t.className = "turn" + (st.on && st.turn === ME ? " me" : ""); t.textContent = !st.on ? "원판 오목" : st.turn === ME ? "내 차례 (검은 원판)" : "컴퓨터가 생각 중…";
+    $("put").disabled = !(st.on && st.turn === ME && st.sel && !st.b[st.sel.y][st.sel.x]); $("undo").disabled = !(st.on && st.turn === ME && st.hist.length >= 2);
+  }
+  function finish(who, line){
+    st.on = false; st.win = line; paint(); hud();
+    var r = rec(); if (who === ME) r.w++; else if (who === AI) r.l++; try { localStorage.setItem(REC, JSON.stringify(r)); } catch(e){} drawRec();
+    setTimeout(function(){ $("oTitle").textContent = who === ME ? "이겼어요! 🎉" : who === AI ? "아쉽게 졌어요" : "비겼어요"; $("oText").textContent = who === ME ? "원판 다섯 개를 먼저 놓았어요." : who === AI ? "한 판 더 해볼까요?" : "판이 꽉 찼어요."; $("go").textContent = "다시 하기"; $("over").classList.remove("hidden"); }, 900);
+  }
+  function put(x, y, who){
+    st.b[y][x] = who; st.hist.push({x:x, y:y, who:who}); st.sel = null;
+    var line = winLine(x, y, who); if (line){ finish(who, line); return true; }
+    if (st.hist.length >= N * N){ finish(0, null); return true; }
+    return false;
+  }
+  function aiTurn(){
+    st.turn = AI; hud(); paint();
+    setTimeout(function(){ if (!st.on) return; var m = aiMove(); if (put(m.x, m.y, AI)) return; st.turn = ME; hud(); paint(); }, 380);
+  }
+  $("put").addEventListener("click", function(){ if (!st.on || st.turn !== ME || !st.sel || st.b[st.sel.y][st.sel.x]) return; if (put(st.sel.x, st.sel.y, ME)) return; aiTurn(); });
+  $("undo").addEventListener("click", function(){ if (!st.on || st.turn !== ME || st.hist.length < 2) return; for (var i = 0; i < 2; i++){ var h = st.hist.pop(); st.b[h.y][h.x] = 0; } st.sel = null; hud(); paint(); });
+  function pick(e){
+    if (!st.on || st.turn !== ME) return; var r = cv.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * W, py = (e.clientY - r.top) / r.height * W;
+    var x = Math.max(0, Math.min(N - 1, Math.round((px - M) / C))), y = Math.max(0, Math.min(N - 1, Math.round((py - M) / C)));
+    if (st.b[y][x]) return; st.sel = {x:x, y:y}; hud(); paint();
+  }
+  var down = false;
+  cv.addEventListener("pointerdown", function(e){ down = true; pick(e); try { cv.setPointerCapture(e.pointerId); } catch(z){} });
+  cv.addEventListener("pointermove", function(e){ if (down) pick(e); });      // 누른 채로 움직여 자리를 고칠 수 있다
+  ["pointerup", "pointercancel"].forEach(function(n){ cv.addEventListener(n, function(){ down = false; }); });
+  function setLv(l){ st.lv = l; [].forEach.call($("lvs").children, function(b){ b.classList.toggle("on", +b.dataset.l === l); }); try { localStorage.setItem(LV, String(l)); } catch(e){} }
+  [].forEach.call($("lvs").children, function(b){ b.addEventListener("click", function(){ setLv(+b.dataset.l); }); });
+  $("go").addEventListener("click", function(){
+    st.b = Array.from({length:N}, function(){ return new Array(N).fill(0); }); st.hist = []; st.win = null; st.sel = {x:7, y:7}; st.turn = ME; st.on = true; $("over").classList.add("hidden"); hud(); paint();
+  });
+  var saved = 1; try { var v = localStorage.getItem(LV); if (v != null) saved = Math.max(0, Math.min(2, +v)); } catch(e){}
+  setLv(saved); drawRec(); hud(); paint();
+  window.__omok = {state:function(){ return st; }, aiMove:aiMove, winLine:winLine};      // 점검용
+})();
+</script>
+</body>
+</html>
