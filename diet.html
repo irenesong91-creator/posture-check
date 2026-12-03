@@ -30,7 +30,7 @@
   nav{display:flex;gap:6px;margin-bottom:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px}
   nav a{flex:1;text-align:center;padding:11px 4px;border-radius:10px;color:var(--accent);background:rgba(200,242,81,.10);text-decoration:none;font-weight:700;font-size:13.5px;white-space:nowrap}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
-  .mpnav{display:flex;align-items:center;gap:6px;margin:8px 0 10px}
+  .mpnav{display:flex;align-items:center;gap:6px;margin:0 0 10px}
   .mpnav b{flex:1;text-align:center;font-size:14px} .mpnav button{flex:none;width:40px;min-height:36px;padding:0}
   .mpgoal{border:1px solid rgba(200,242,81,.45);background:rgba(200,242,81,.07);border-radius:12px;padding:11px 13px;margin-bottom:4px}
   .mpgoal small{display:block;font-size:11.5px;font-weight:800;color:var(--accent);margin-bottom:3px}
@@ -371,7 +371,7 @@
       </div>
     </div>
 
-    <div class="card hidden" id="wkCard"><h2 style="margin:0">이달의 목표</h2>
+    <div class="card hidden" id="wkCard">
       <div class="mpnav"><button class="ghost sm" id="mpPrev" type="button" aria-label="이전 달">‹</button><b id="mpMonth"></b><button class="ghost sm" id="mpNext" type="button" aria-label="다음 달">›</button></div>
       <div id="wkView"></div></div>
     <a id="gameLink" class="btn ghost hidden" href="game.html" style="display:flex;width:100%;margin-bottom:10px;border-color:#3a4a26;color:var(--accent)">🎮 게임 하러 가기 (천국의 계단 · 받아먹기)</a>
@@ -1859,7 +1859,7 @@
   function mpHas(m){ return !!m && (!!m.goal.trim() || m.weeks.some(function(w){ return w.title.trim() || w.text.trim(); })); }
   function mpDraw(box, m, key, all){
     box.textContent = ""; m = m || {goal:"", weeks:[]};
-    var g = el("div", "mpgoal" + (m.goal.trim() ? "" : " none")); g.appendChild(el("small", null, (+key.split("-")[1]) + "월의 목표")); g.appendChild(el("b", null, m.goal.trim() || "아직 정하지 않았어요"));
+    var g = el("div", "mpgoal" + (m.goal.trim() ? "" : " none")); g.appendChild(el("b", null, m.goal.trim() || "아직 정하지 않았어요"));
     if (all || m.goal.trim()) box.appendChild(g);
     m.weeks.forEach(function(w){                    // 주차 구분 없이, 적은 순서대로
       if (!w.title.trim() && !w.text.trim()) return;
@@ -1867,7 +1867,7 @@
     });
   }
   var mpAll = {months:{}}, mpKeys = [], mpAt = 0;      // 회원 화면: 내용이 있는 달만 넘겨 본다
-  function mpPaint(){ var k = mpKeys[mpAt]; $("mpMonth").textContent = mpLabel(k) + (k === mpKey(new Date()) ? " · 이번 달" : ""); $("mpPrev").disabled = mpAt <= 0; $("mpNext").disabled = mpAt >= mpKeys.length - 1; $("wkCard").querySelector(".mpnav").classList.toggle("hidden", mpKeys.length < 2 && k === mpKey(new Date())); mpDraw($("wkView"), mpAll.months[k], k, false); }
+  function mpPaint(){ var k = mpKeys[mpAt]; $("mpMonth").textContent = mpLabel(k) + "의 목표"; $("mpPrev").disabled = mpAt <= 0; $("mpNext").disabled = mpAt >= mpKeys.length - 1; $("mpPrev").classList.toggle("hidden", mpKeys.length < 2); $("mpNext").classList.toggle("hidden", mpKeys.length < 2); mpDraw($("wkView"), mpAll.months[k], k, false); }
   $("mpPrev").addEventListener("click", function(){ if (mpAt > 0){ mpAt--; mpPaint(); } });
   $("mpNext").addEventListener("click", function(){ if (mpAt < mpKeys.length - 1){ mpAt++; mpPaint(); } });
   function start(m, asTrainer){

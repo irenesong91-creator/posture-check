@@ -738,7 +738,7 @@
   function mpHas(m){ return !!m && (!!m.goal.trim() || m.weeks.some(function(w){ return w.title.trim() || w.text.trim(); })); }
   function mpDraw(box, m, key, all){
     box.textContent = ""; m = m || {goal:"", weeks:[]};
-    var g = el("div", "mpgoal" + (m.goal.trim() ? "" : " none")); g.appendChild(el("small", null, (+key.split("-")[1]) + "월의 목표")); g.appendChild(el("b", null, m.goal.trim() || "아직 정하지 않았어요"));
+    var g = el("div", "mpgoal" + (m.goal.trim() ? "" : " none")); g.appendChild(el("b", null, m.goal.trim() || "아직 정하지 않았어요"));
     if (all || m.goal.trim()) box.appendChild(g);
     m.weeks.forEach(function(w){                    // 주차 구분 없이, 적은 순서대로
       if (!w.title.trim() && !w.text.trim()) return;
@@ -749,7 +749,7 @@
   var wk = {months:{}}, mpCur = "", WK_MIN = 1, WK_MAX = 12;
   function mpMonthOf(){ var m = wk.months[mpCur] || {goal:"", weeks:[]}; return {goal:m.goal, weeks:m.weeks.slice()}; }
   function wkShow(editing){ $("wkForm").classList.toggle("hidden", !editing); $("wkView").classList.toggle("hidden", editing); $("wkEdit").classList.toggle("hidden", editing); $("mpPrev").disabled = $("mpNext").disabled = editing; }
-  function mpPaint(){ $("mpMonth").textContent = mpLabel(mpCur) + (mpCur === mpKey(new Date()) ? " · 이번 달" : ""); mpDraw($("wkView"), wk.months[mpCur], mpCur, true); }
+  function mpPaint(){ $("mpMonth").textContent = mpLabel(mpCur) + "의 목표"; mpDraw($("wkView"), wk.months[mpCur], mpCur, true); }
   function loadWeeks(){
     $("wkCard").classList.add("hidden"); if (role !== "owner") return;
     var m = cur; wk = {months:{}}; mpCur = mpKey(new Date()); say($("wkMsg"), ""); wkShow(false);
