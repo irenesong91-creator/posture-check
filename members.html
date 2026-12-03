@@ -356,8 +356,9 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12031602"></script>
-<script src="change.js?v=12031602"></script>
+<script src="app.js?v=12031612"></script>
+<script src="keep.js?v=12031612"></script>
+<script src="change.js?v=12031612"></script>
 <script>
 (function(){
   "use strict";
@@ -736,7 +737,7 @@
       $("dName").textContent = m.name; $("liveBtn").href = "live.html?m=" + encodeURIComponent(m.id); $("liveBtn").classList.toggle("hidden", !!m.ended_at);
       fillProf(); editProf(false);
       say($("pmsg"), ""); armDelete(false); syncLink(); syncEnd();
-      $("ptNudge").classList.add("hidden"); chgShow(false); loadPosture(); loadPrograms(); loadWeeks();
+      $("ptNudge").classList.add("hidden"); chgShow(false); $("chgNote").value = ""; if (window.HHKeep) HHKeep.start("chg", "chg|" + cur.id, ["chgNote"]); loadPosture(); loadPrograms(); loadWeeks();
     }, function(err){ openList(); });
   }
   // 달별 계획: {months:{"2026-12":{goal, weeks:[{title, text}]}}}. 예전 모양({start, weeks:[{ex, goal}]})은 그 달로 옮겨 읽는다.
@@ -908,7 +909,7 @@
     if (tOn && !tb){ say($("chgMsg"), "넣을 궤적 사진이 없어요. 「운동 궤적 넣기」를 끄고 보내주세요.", "err"); return; }
     if (tb){ if (ta && ta.p === tb.p) ta = null; data.track = {a:ta, b:tb}; }
     var b = this; b.disabled = true; say($("chgMsg"), "보내는 중…");
-    App.addChangeCard(m.id, data).then(function(){ b.disabled = false; if (cur !== m) return; $("chgNote").value = ""; say($("chgMsg"), "편지로 보냈어요. 회원이 앱을 켜면 편지가 열려요.", "ok"); chgSent(); },
+    App.addChangeCard(m.id, data).then(function(){ b.disabled = false; if (cur !== m) return; $("chgNote").value = ""; if (window.HHKeep) HHKeep.clear("chg"); say($("chgMsg"), "편지로 보냈어요. 회원이 앱을 켜면 편지가 열려요.", "ok"); chgSent(); },
       function(e){ b.disabled = false; say($("chgMsg"), korErr(e), "err"); });
   });
   // 찍을 때가 되면 알려 준다: 첫 측정이 없거나, 마지막 측정에서 4주가 지났을 때 (✕를 누르면 일주일 동안 숨김)

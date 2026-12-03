@@ -589,9 +589,10 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12031602"></script>
-<script src="change.js?v=12031602"></script>
-<script src="foods.js?v=12031602"></script>
+<script src="app.js?v=12031612"></script>
+<script src="keep.js?v=12031612"></script>
+<script src="change.js?v=12031612"></script>
+<script src="foods.js?v=12031612"></script>
 <script>
 (function(){
   "use strict";
@@ -715,6 +716,7 @@
       if (mode === "trainer"){ $("fbText").value = has ? fb.body : ""; say("fmsg", fb && fb.skipped ? "이 날은 피드백을 건너뛰었어요. 글을 적어 저장하면 피드백으로 바뀝니다." : ""); }
       else { $("fbRead").textContent = has ? fb.body : ""; $("fbCard").classList.toggle("hidden", !has); }       // 회원: 피드백이 없으면 카드를 숨긴다
       if (!(mode === "trainer" && fb && fb.skipped)) say("fmsg", "");
+      if (mode === "trainer" && window.HHKeep && HHKeep.start("fb", "fb|" + member.id + "|" + day, ["fbText"])) say("fmsg", "적던 피드백을 다시 불러왔어요. 아직 저장 전이에요.", "var(--carb)");
       renderSummary(); renderMeals({});
       var paths = meals.map(function(m){ return m.photo_path; }).filter(Boolean);
       return App.signPhotos(paths).then(function(urls){ if (seq === loadSeq) renderMeals(urls); }, function(){});
@@ -755,6 +757,22 @@
     $("editor").classList.remove("hidden"); $("editor").scrollIntoView({behavior:"smooth", block:"start"});
   }
   function closeEditor(){ draft = null; photoBlob = null; $("editor").classList.add("hidden"); }
+  // 새로 적던 식사는 기기에 임시로 남긴다 (사진은 남기지 못한다). 저장하거나 닫으면 지운다.
+  var mealKeepReady = false;
+  function mealKey(){ return member ? "hh-meal-draft-" + member.id + "-" + mode : null; }
+  function mealKeep(){
+    var k = mealKey(); if (!k || !mealKeepReady) return;
+    try { if (draft && !draft.editId && (draft.items.length || $("memo").value.trim())) localStorage.setItem(k, JSON.stringify({day:$("day").value || today(), type:draft.type, items:draft.items, memo:$("memo").value, at:Date.now()})); else localStorage.removeItem(k); } catch(e){}
+  }
+  function mealRestore(){
+    var k = mealKey(); if (!k){ return; }
+    try { var d = JSON.parse(localStorage.getItem(k) || "null");
+      if (d && Date.now() - d.at < 12 * 3600 * 1000 && d.day === ($("day").value || today()) && !draft && Array.isArray(d.items)){
+        openEditor(TYPES.indexOf(d.type) >= 0 ? d.type : TYPES[0]); draft.items = d.items; $("memo").value = d.memo || ""; renderItems(); say("emsg", "적던 식사를 다시 불러왔어요. 사진은 다시 골라주세요.", "var(--muted)");
+      } } catch(e){}
+    mealKeepReady = true;
+  }
+  setInterval(mealKeep, 1500); window.addEventListener("pagehide", mealKeep);
   $("edClose").addEventListener("click", closeEditor);
   // "1공기(210g)", "100g", "1컵(200ml)" 같은 기준량에서 무게를 읽는다. 못 읽으면 개수로만 고른다.
   function parseBase(unit){
@@ -1536,7 +1554,7 @@
       App.notify(member.id, "inbody");
       $("ibRead").classList.add("hidden"); say("rmsg", "");
       ibBusy = false; ibBlob = null; $("ibPhoto").value = ""; $("ibPrev").classList.add("hidden");
-      ["ibWeight","ibSmm","ibFat","ibPct","ibBmi","ibBmr","ibScore"].forEach(function(k){ $(k).value = ""; });
+      ["ibWeight","ibSmm","ibFat","ibPct","ibBmi","ibBmr","ibScore"].forEach(function(k){ $(k).value = ""; }); if (window.HHKeep) HHKeep.clear("ib");
       say("imsg", "기록을 저장했어요.", "var(--good)"); ibOpen = r && r.id; loadInbody().then(function(){ $("inbodyPane").scrollIntoView({behavior:"smooth", block:"start"}); });
     }, function(e){ ibBusy = false; say("imsg", "저장하지 못했어요. " + errText(e), "var(--bad)"); });
   });
@@ -1943,13 +1961,13 @@
     var day = $("day").value || today(), body = $("fbText").value.trim();
     say("fmsg", "저장하는 중…");
     (body ? App.saveFeedback(member.id, day, body) : App.deleteFeedback(member.id, day))
-      .then(function(){ if (body) App.notify(member.id, "feedback", day); say("fmsg", body ? "피드백을 저장했어요." : "피드백을 지웠어요.", "var(--good)"); },
+      .then(function(){ if (window.HHKeep) HHKeep.clear("fb"); if (body) App.notify(member.id, "feedback", day); say("fmsg", body ? "피드백을 저장했어요." : "피드백을 지웠어요.", "var(--good)"); },
             function(e){ say("fmsg", "저장하지 못했어요. " + errText(e), "var(--bad)"); });
   });
 
   $("fbSkip").addEventListener("click", function(){
     var day = $("day").value || today(), b = this; b.disabled = true; say("fmsg", "저장하는 중…");
-    App.skipFeedback(member.id, day).then(function(){ $("fbText").value = ""; say("fmsg", "이 날 피드백을 건너뛰었어요. 회원 폴더의 피드백 표시가 사라집니다.", "var(--good)"); },
+    App.skipFeedback(member.id, day).then(function(){ $("fbText").value = ""; if (window.HHKeep) HHKeep.clear("fb"); say("fmsg", "이 날 피드백을 건너뛰었어요. 회원 폴더의 피드백 표시가 사라집니다.", "var(--good)"); },
       function(e){ say("fmsg", "저장하지 못했어요. " + errText(e), "var(--bad)"); }).then(function(){ b.disabled = false; });
   });
 
@@ -2009,7 +2027,8 @@
   function start(m, asTrainer){
     member = m; mode = asTrainer ? "trainer" : "member";
     $("wkCard").classList.add("hidden");
-    $("chgCard").classList.add("hidden"); selfRestore();
+    $("chgCard").classList.add("hidden"); selfRestore(); mealKeepReady = false; setTimeout(mealRestore, 1500);
+    if (window.HHKeep && HHKeep.start("ib", "ib|" + m.id, ["ibWeight","ibSmm","ibFat","ibPct","ibBmi","ibBmr","ibScore"])) say("imsg", "적던 수치를 다시 불러왔어요. 결과지 사진은 다시 골라주세요.", "var(--muted)");
     if (!asTrainer && window.HHChange) App.listChangeCards(m.id).then(function(rows){ if (member !== m || !rows.length) return; chgRows = rows; chgAt = 0; chgPaint(); $("chgCard").classList.remove("hidden");
       // 아직 열어 보지 않은 「이달의 변화」가 있으면 편지가 날아온다 (가장 최근 것 하나)
       var seen = function(id){ try { return !!localStorage.getItem("hh-letter-" + id); } catch(e){ return true; } }, mark = function(id){ try { localStorage.setItem("hh-letter-" + id, "1"); } catch(e){} };
