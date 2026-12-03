@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0e1013">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="HH 트레이너">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="HH">
+<meta property="og:title" content="Healthy Mind, Happy Workout">
+<meta property="og:description" content="식단 · 수업 · 개인운동 · 인바디를 선생님과 함께 기록해요.">
+<meta property="og:image" content="https://irenesong91-creator.github.io/posture-check/icons/og-hh.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<title>덤벨 블록</title>
+<style>
+  :root{ --bg:#0e1013; --panel:#171a1f; --line:#262b33; --text:#eef1f4; --muted:#8b94a1; --accent:#c8f251; --bad:#f2675a; }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);overscroll-behavior:none;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:520px;margin:0 auto;padding:14px 12px 24px}
+  .hidden{display:none!important}
+  nav{display:flex;gap:6px;margin-bottom:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px}
+  nav a{flex:1;text-align:center;padding:11px 4px;border-radius:10px;color:var(--accent);background:rgba(200,242,81,.10);text-decoration:none;font-weight:700;font-size:13.5px;white-space:nowrap}
+  nav a.on{background:var(--accent);color:#10130a}
+  .back{display:inline-block;color:var(--muted);text-decoration:none;font-weight:700;font-size:14px;padding:6px 2px 10px}
+  button{font:inherit;font-weight:700;font-size:15px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--text);padding:10px 14px;min-height:46px;cursor:pointer;touch-action:manipulation}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#10130a}
+  .hud{display:flex;align-items:flex-end;gap:10px;margin-bottom:8px;font-variant-numeric:tabular-nums}
+  .hud .sc{flex:1} .hud small{display:block;color:var(--muted);font-size:11.5px;font-weight:700} .hud b{font-size:26px;letter-spacing:-.02em} .hud .bs b{font-size:17px;color:var(--accent)} .hud .bs{text-align:right}
+  .stage{position:relative;border-radius:18px;overflow:hidden;border:1px solid #1f5a34;touch-action:none;user-select:none;-webkit-user-select:none}
+  canvas{display:block;width:100%;height:auto}
+  .over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center;background:rgba(6,20,12,.84)}
+  .over h1{font-size:24px;margin:0;letter-spacing:-.02em} .over p{margin:0;font-size:14.5px;line-height:1.6;color:#d6e6da} .over button{min-width:180px;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav id="tNav" class="hidden">
+    <a href="members.html">회원</a>
+    <a href="smalltalk.html">스몰토크</a>
+    <a href="games.html" class="on">게임</a>
+    <a href="hh.html">HH</a>
+  </nav>
+  <a class="back" href="games.html">← 게임 목록</a>
+  <div class="hud"><div class="sc"><small>점수</small><b id="sc">0</b></div><div class="bs"><small>최고 기록</small><b id="bs">0</b></div></div>
+  <div class="stage">
+    <canvas id="cv" width="360" height="560" aria-label="덤벨 블록 게임 화면"></canvas>
+    <div class="over" id="over">
+      <h1 id="oTitle">덤벨 블록 🏋️</h1>
+      <p id="oText">블록을 끌어다 놓아 한 줄을 채우면 사라져요.</p>
+      <button class="primary" id="go" type="button">시작</button>
+    </div>
+  </div>
+</div>
+<script src="vendor/supabase.js"></script>
+<script src="app.js?v=12031312"></script>
+<script>
+(function(){
+  "use strict";
+  function $(id){ return document.getElementById(id); }
+  if (window.App && App.ready) App.session().then(function(s){
+    if (!s){ location.replace("members.html"); return; }
+    App.trainerStatus().then(function(st){ $("tNav").classList.toggle("hidden", !(st === "owner" || st === "ok")); }, function(){});
+  }, function(){});
+
+  var W = 360, H = 560, N = 8, C = 40, BX = 20, BY = 22, TY = 372, TS = 22, cv = $("cv"), g = cv.getContext("2d");
+  var dpr = Math.min(3, window.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; g.scale(dpr, dpr);
+  // 원판 색 (무게별 색을 닮게)
+  var COL = ["#e5484d", "#3b82f6", "#f5c542", "#34c38f", "#f2f2f2", "#9b6bff"];
+  var SH = [
+    [[0,0]], [[0,0],[1,0]], [[0,0],[0,1]], [[0,0],[1,0],[2,0]], [[0,0],[0,1],[0,2]], [[0,0],[1,0],[2,0],[3,0]], [[0,0],[0,1],[0,2],[0,3]],
+    [[0,0],[1,0],[2,0],[3,0],[4,0]], [[0,0],[0,1],[0,2],[0,3],[0,4]], [[0,0],[1,0],[0,1],[1,1]],
+    [[0,0],[1,0],[2,0],[0,1],[1,1],[2,1],[0,2],[1,2],[2,2]],
+    [[0,0],[0,1],[1,1]], [[1,0],[0,1],[1,1]], [[0,0],[1,0],[0,1]], [[0,0],[1,0],[1,1]],
+    [[0,0],[0,1],[0,2],[1,2]], [[1,0],[1,1],[1,2],[0,2]], [[0,0],[1,0],[2,0],[0,1]], [[0,0],[1,0],[2,0],[2,1]],
+    [[0,0],[1,0],[2,0],[1,1]], [[1,0],[0,1],[1,1],[2,1]], [[0,0],[1,0],[1,1],[2,1]], [[1,0],[2,0],[0,1],[1,1]],
+    [[0,0],[1,0],[2,0],[0,1],[0,2]], [[0,0],[1,0],[2,0],[2,1],[2,2]]
+  ];
+  var BEST = "hh-block-best";
+  function best(){ try { return +localStorage.getItem(BEST) || 0; } catch(e){ return 0; } }
+
+  var st = null, drag = null, raf = 0, last = 0;
+  function fresh(){ return {on:false, grid:Array.from({length:N}, function(){ return new Array(N).fill(-1); }), tray:[null, null, null], score:0, streak:0, pops:[], flash:[], t:0}; }
+  function mk(){ var s = SH[Math.floor(Math.random() * SH.length)], w = 0, h = 0; s.forEach(function(c){ w = Math.max(w, c[0] + 1); h = Math.max(h, c[1] + 1); }); return {cells:s, w:w, h:h, col:Math.floor(Math.random() * COL.length)}; }
+  function fits(p, gx, gy){ return p.cells.every(function(c){ var x = gx + c[0], y = gy + c[1]; return x >= 0 && y >= 0 && x < N && y < N && st.grid[y][x] < 0; }); }
+  function anyFit(p){ for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) if (fits(p, x, y)) return true; return false; }
+  function refill(){      // 세 조각 중 적어도 하나는 놓을 수 있게 뽑는다
+    for (var k = 0; k < 30; k++){ var t = [mk(), mk(), mk()]; if (t.some(anyFit) || k === 29){ st.tray = t; return; } }
+  }
+  function hud(){ $("sc").textContent = st.score.toLocaleString(); $("bs").textContent = Math.max(best(), st.score).toLocaleString(); }
+
+  // ---------- 그리기 ----------
+  function rr(x, y, w, h, r){ g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+  // 한 칸 = 고무 타일 위에 놓인 원판 하나
+  function plate(x, y, s, col, a){
+    g.globalAlpha = a == null ? 1 : a;
+    g.fillStyle = "#20262b"; rr(x + 1, y + 1, s - 2, s - 2, s * .2); g.fill();
+    var cx = x + s / 2, cy = y + s / 2, r = s * .41;
+    g.fillStyle = COL[col]; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+    g.strokeStyle = "rgba(0,0,0,.28)"; g.lineWidth = Math.max(1, s * .05); g.beginPath(); g.arc(cx, cy, r * .68, 0, 7); g.stroke();
+    g.fillStyle = "rgba(255,255,255,.28)"; g.beginPath(); g.ellipse(cx - r * .35, cy - r * .45, r * .32, r * .16, -.6, 0, 7); g.fill();
+    g.fillStyle = "#c9ced4"; g.beginPath(); g.arc(cx, cy, r * .3, 0, 7); g.fill();
+    g.fillStyle = "#3a4047"; g.beginPath(); g.arc(cx, cy, r * .13, 0, 7); g.fill();
+    g.globalAlpha = 1;
+  }
+  function piece(p, x, y, s, a){ p.cells.forEach(function(c){ plate(x + c[0] * s, y + c[1] * s, s, p.col, a); }); }
+  function slot(i){ var p = st.tray[i]; if (!p) return null; var cx = 60 + i * 120, cy = TY + 90; return {x:cx - p.w * TS / 2, y:cy - p.h * TS / 2, w:p.w * TS, h:p.h * TS, cx:cx, cy:cy}; }
+  function paint(){
+    // 헬스장 바닥: 초록 인조잔디 + 흰 선
+    var bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#1c7a45"); bg.addColorStop(1, "#135a32"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.strokeStyle = "rgba(255,255,255,.07)"; g.lineWidth = 1; for (var i = -H; i < W; i += 9){ g.beginPath(); g.moveTo(i, 0); g.lineTo(i + H * .12, H); g.stroke(); }
+    g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 3; g.beginPath(); g.moveTo(0, TY - 12); g.lineTo(W, TY - 12); g.stroke();
+    g.font = "800 11px sans-serif"; g.fillStyle = "rgba(255,255,255,.5)"; g.textAlign = "left"; g.textBaseline = "top"; g.fillText("WEIGHT ZONE", 14, TY - 4);
+    // 판: 검은 고무 매트
+    g.fillStyle = "#0f1417"; rr(BX - 8, BY - 8, N * C + 16, N * C + 16, 14); g.fill();
+    for (var y = 0; y < N; y++) for (var x = 0; x < N; x++){
+      g.fillStyle = (x + y) % 2 ? "#171d21" : "#1b2227"; rr(BX + x * C + 1, BY + y * C + 1, C - 2, C - 2, 7); g.fill();
+      if (st.grid[y][x] >= 0) plate(BX + x * C, BY + y * C, C, st.grid[y][x]);
+    }
+    st.flash.forEach(function(f){ g.globalAlpha = Math.max(0, f.life / .35) * .8; g.fillStyle = "#fff"; if (f.row != null) g.fillRect(BX, BY + f.row * C, N * C, C); else g.fillRect(BX + f.col * C, BY, C, N * C); g.globalAlpha = 1; });
+    // 끌고 있는 조각의 자리 미리보기
+    if (drag && drag.gx != null && fits(drag.p, drag.gx, drag.gy)) piece(drag.p, BX + drag.gx * C, BY + drag.gy * C, C, .38);
+    for (var k = 0; k < 3; k++){ var p = st.tray[k], s = slot(k); if (!p || (drag && drag.i === k)) continue; piece(p, s.x, s.y, TS, st.on && !anyFit(p) ? .35 : 1); }
+    if (drag) piece(drag.p, drag.x, drag.y, C, .95);
+    st.pops.forEach(function(p){ g.globalAlpha = Math.max(0, Math.min(1, p.life / .5)); g.font = "800 " + p.size + "px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.lineWidth = 5; g.strokeStyle = "rgba(0,0,0,.55)"; g.strokeText(p.t, p.x, p.y); g.fillStyle = p.c; g.fillText(p.t, p.x, p.y); g.globalAlpha = 1; });
+  }
+  function pop(t, x, y, c, size){ st.pops.push({t:t, x:Math.max(70, Math.min(W - 70, x)), y:y, c:c || "#fff", size:size || 18, life:1.1}); }
+
+  // ---------- 진행 ----------
+  var CHEER = ["", "1세트 완료!", "슈퍼세트! 💪", "트리플 세트! 🔥", "자이언트 세트! 👑"];
+  function place(p, gx, gy){
+    p.cells.forEach(function(c){ st.grid[gy + c[1]][gx + c[0]] = p.col; }); st.score += p.cells.length;
+    var rows = [], cols = [], i, j;
+    for (i = 0; i < N; i++){ if (st.grid[i].every(function(v){ return v >= 0; })) rows.push(i); var full = true; for (j = 0; j < N; j++) if (st.grid[j][i] < 0){ full = false; break; } if (full) cols.push(i); }
+    var n = rows.length + cols.length;
+    if (n){
+      rows.forEach(function(r){ for (j = 0; j < N; j++) st.grid[r][j] = -1; st.flash.push({row:r, life:.35}); });
+      cols.forEach(function(c){ for (j = 0; j < N; j++) st.grid[j][c] = -1; st.flash.push({col:c, life:.35}); });
+      st.streak++; var gain = 10 * n * n * (st.streak > 1 ? st.streak : 1); st.score += gain;
+      pop(CHEER[Math.min(n, 4)], W / 2, BY + N * C / 2 - 16, "#c8f251", 26); pop("+" + gain + (st.streak > 1 ? "  " + st.streak + "연속" : ""), W / 2, BY + N * C / 2 + 16, "#fff", 18);
+      if (navigator.vibrate) try { navigator.vibrate(n > 1 ? [30, 40, 30] : 25); } catch(e){}
+    } else st.streak = 0;
+    hud();
+  }
+  function over(){
+    st.on = false; var b = best(), rec = st.score > b; if (rec){ try { localStorage.setItem(BEST, String(st.score)); } catch(e){} }
+    $("oTitle").textContent = rec ? "새 기록! 🎉" : "더 놓을 자리가 없어요"; $("oText").textContent = st.score.toLocaleString() + "점" + (rec ? "" : " · 최고 " + b.toLocaleString() + "점"); $("go").textContent = "다시 하기"; $("over").classList.remove("hidden"); hud();
+  }
+  function afterDrop(){
+    if (st.tray.every(function(p){ return !p; })) refill();
+    if (!st.tray.some(function(p){ return p && anyFit(p); })) setTimeout(over, 500);
+  }
+  function loop(ts){
+    var dt = Math.min(.05, (ts - last) / 1000 || 0); last = ts; st.t += dt;
+    st.pops.forEach(function(p){ p.life -= dt; p.y -= 26 * dt; }); st.pops = st.pops.filter(function(p){ return p.life > 0; });
+    st.flash.forEach(function(f){ f.life -= dt; }); st.flash = st.flash.filter(function(f){ return f.life > 0; });
+    paint(); raf = requestAnimationFrame(loop);
+  }
+  function start(){ st = fresh(); st.on = true; drag = null; refill(); $("over").classList.add("hidden"); hud(); }
+  $("go").addEventListener("click", start);
+
+  // ---------- 끌어다 놓기 ----------
+  var LIFT = 62;      // 손가락에 가려지지 않게 조각을 위로 띄운다
+  function pt(e){ var r = cv.getBoundingClientRect(); return {x:(e.clientX - r.left) / r.width * W, y:(e.clientY - r.top) / r.height * H}; }
+  function move(q){
+    var p = drag.p; drag.x = q.x - p.w * C / 2; drag.y = q.y - LIFT - p.h * C / 2;
+    var gx = Math.round((drag.x - BX) / C), gy = Math.round((drag.y - BY) / C);
+    if (gx > -2 && gy > -2 && gx < N + 1 && gy < N + 1 && fits(p, gx, gy)){ drag.gx = gx; drag.gy = gy; } else { drag.gx = drag.gy = null; }
+  }
+  cv.addEventListener("pointerdown", function(e){
+    if (!st.on || drag) return; var q = pt(e); if (q.y < TY - 10) return;
+    var i = Math.max(0, Math.min(2, Math.floor(q.x / 120))), p = st.tray[i]; if (!p) return;
+    drag = {i:i, p:p, id:e.pointerId}; move(q); try { cv.setPointerCapture(e.pointerId); } catch(z){} e.preventDefault();
+  });
+  cv.addEventListener("pointermove", function(e){ if (drag && e.pointerId === drag.id) move(pt(e)); });
+  function drop(e){
+    if (!drag || e.pointerId !== drag.id) return; var d = drag; drag = null;
+    if (d.gx != null && fits(d.p, d.gx, d.gy)){ st.tray[d.i] = null; place(d.p, d.gx, d.gy); afterDrop(); }
+  }
+  cv.addEventListener("pointerup", drop); cv.addEventListener("pointercancel", function(e){ if (drag && e.pointerId === drag.id) drag = null; });
+
+  st = fresh(); hud(); raf = requestAnimationFrame(loop);
+  window.__blk = {state:function(){ return st; }, fits:fits, shapes:SH};      // 점검용
+})();
+</script>
+</body>
+</html>
