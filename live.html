@@ -80,6 +80,8 @@
   .cam input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
   .cam.busy,.pcam.busy{opacity:.5;pointer-events:none}
   .pcam{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);border-radius:12px;min-height:48px;font-weight:700;font-size:15px;margin-bottom:10px;background:#0f1216}
+  .pcam2{display:flex;gap:8px} .pcam2 .pcam{flex:1}
+  .tpick span{text-decoration:none;display:inline-block;margin-right:8px;color:var(--accent)} .tpick span:empty{display:none}
   .tpick{position:relative;overflow:hidden;text-align:right;color:var(--muted);font-size:12.5px;font-weight:700;text-decoration:underline;margin:-4px 2px 10px;padding:4px 0} .tpick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
   .pcam small{font-weight:600;font-size:12.5px;color:var(--muted)} .pcam input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
   #pMsg:empty{display:none}
@@ -130,7 +132,11 @@
   <div id="panel" class="hidden">
     <div class="card">
       <div class="ename"><h2 id="eName"></h2><button id="toList" type="button">← 종목 목록</button></div>
-      <div class="pcam" id="pCam" role="button">📷 사진 · 영상 찍기<small id="pCnt"></small><input type="file" id="mIn2" accept="image/*,video/*" multiple aria-label="동작 사진과 영상 추가"></div>
+      <div class="pcam2" id="pCam">
+        <div class="pcam" role="button">📷 사진 찍기<input type="file" id="mIn2" accept="image/*" capture="environment" aria-label="동작 사진 바로 찍기"></div>
+        <div class="pcam" role="button">🎥 영상 찍기<input type="file" id="mIn4" accept="video/*" capture="environment" aria-label="동작 영상 바로 찍기"></div>
+      </div>
+      <div class="tpick" id="pPick"><span id="pCnt"></span>갤러리에서 고르기<input type="file" id="mIn3" accept="image/*,video/*" multiple aria-label="찍어 둔 사진과 영상 고르기"></div>
       <div class="pcam hidden" id="pTrk" role="button">📈 궤적 측정<small>바로 촬영</small><input type="file" id="tIn" accept="video/*" capture="environment" aria-label="궤적을 측정할 영상 촬영하기"></div>
       <div class="tpick hidden" id="pTrk2">찍어 둔 영상으로 측정하기<input type="file" id="tIn2" accept="video/*" aria-label="궤적을 측정할 영상을 갤러리에서 고르기"></div>
       <div id="pMsg" class="muted" style="margin:-4px 0 10px;min-height:0"></div>
@@ -150,13 +156,13 @@
   </div>
 </div>
 <div class="foot hidden" id="foot"><div class="in">
-  <div class="cam" id="camBtn" role="button" aria-label="동작 사진 · 영상 찍기">📷<input type="file" id="mIn" accept="image/*,video/*" multiple aria-label="동작 사진과 영상 추가"></div>
+  <div class="cam" id="camBtn" role="button" aria-label="동작 사진 찍기">📷<input type="file" id="mIn" accept="image/*" capture="environment" aria-label="동작 사진 바로 찍기"></div>
   <div class="sum" id="sum"></div><button class="primary" id="endBtn" type="button">수업 끝</button></div></div>
 
 <script src="vendor/supabase.js"></script>
 <script src="media.js?v=1"></script>
-<script src="track.js?v=12031729"></script>
-<script src="app.js?v=12031729"></script>
+<script src="track.js?v=12032059"></script>
+<script src="app.js?v=12032059"></script>
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
@@ -453,7 +459,7 @@
   var M = window.HHMedia, mSeq = 0, mBusy = false;
   function mNote(t, c){ ["mMsg", "pMsg"].forEach(function(id){ $(id).textContent = t || ""; $(id).style.color = c || ""; }); }
   function mBusyShow(on){ $("camBtn").classList.toggle("busy", on); $("pCam").classList.toggle("busy", on); }
-  function mCount(){ $("pCnt").textContent = media.length ? "· 오늘 " + media.length + "개" : ""; }
+  function mCount(){ $("pCnt").textContent = media.length ? "오늘 " + media.length + "개" : ""; }
   function drawMedia(){
     var box = $("mGrid"), seq = ++mSeq; box.textContent = ""; mCount();
     if (!media.length) return;
@@ -507,7 +513,7 @@
     };
     next(0);
   }
-  $("mIn").addEventListener("change", onPick); $("mIn2").addEventListener("change", onPick);
+  ["mIn", "mIn2", "mIn3", "mIn4"].forEach(function(id){ $(id).addEventListener("change", onPick); });
 
   // 「수업 끝」: 마무리 화면(추가 운동 · 피드백)으로 넘어간다. 아무것도 기록하지 않았으면 회원 화면으로.
   $("endBtn").addEventListener("click", function(){

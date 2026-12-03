@@ -462,7 +462,7 @@
     </div>
 
     <div id="inbodyPane" class="hidden">
-      <button class="primary" id="ibTop" type="button" style="width:100%;min-height:54px;font-size:16px;margin-bottom:12px">📷 인바디 결과지 찍기 · 선택</button>
+      <button class="primary" id="ibTop" type="button" style="width:100%;min-height:54px;font-size:16px;margin-bottom:12px">📷 인바디 결과지 찍기</button>
       <div class="card">
         <h2>변화 그래프</h2>
         <div id="ibCharts" style="margin-top:10px"></div>
@@ -478,7 +478,8 @@
         <label class="f" for="ibDate">측정일</label>
         <input id="ibDate" type="date">
         <label class="f">결과지 사진</label>
-        <div class="btn ghost pick" style="width:100%">사진 찍기 · 선택<input type="file" id="ibPhoto" accept="image/*" aria-label="인바디 결과지 사진"></div>
+        <div class="btn ghost pick" style="width:100%">갤러리에서 고르기<input type="file" id="ibPhoto" accept="image/*" aria-label="인바디 결과지 사진 고르기"></div>
+        <input type="file" id="ibShot" accept="image/*" capture="environment" class="hidden" aria-label="인바디 결과지 바로 찍기">
         <img id="ibPrev" class="hidden" alt="선택한 인바디 결과지" style="width:100%;border-radius:10px;margin-top:8px">
         <button class="hidden" id="ibRead" type="button" style="width:100%;margin-top:8px;background:rgba(229,72,77,.16);border:1px solid #e5484d;color:#ff8f93;font-weight:700">사진에서 수치 자동으로 읽기</button>
         <div id="rmsg" class="muted" style="min-height:18px;margin-top:6px"></div>
@@ -589,10 +590,10 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12031729"></script>
-<script src="keep.js?v=12031729"></script>
-<script src="change.js?v=12031729"></script>
-<script src="foods.js?v=12031729"></script>
+<script src="app.js?v=12032059"></script>
+<script src="keep.js?v=12032059"></script>
+<script src="change.js?v=12032059"></script>
+<script src="foods.js?v=12032059"></script>
 <script>
 (function(){
   "use strict";
@@ -1497,7 +1498,9 @@
       return new Promise(function(res, rej){ c.toBlob(function(b){ if (b) res(b); else rej(new Error("encode")); }, "image/jpeg", q); });
     });
   }
-  $("ibPhoto").addEventListener("change", function(e){
+  $("ibShot").addEventListener("change", ibPicked);
+  $("ibPhoto").addEventListener("change", ibPicked);
+  function ibPicked(e){
     var f = e.target.files && e.target.files[0]; if (!f) return;
     say("rmsg", "사진을 불러오는 중…"); say("imsg", "");
     shrinkPic(f, 1800, 0.85).then(function(b){                                  // 용지의 작은 글씨가 읽히도록 크게 남긴다
@@ -1510,7 +1513,7 @@
       ibBlob = null; $("ibPrev").classList.add("hidden"); $("ibRead").classList.add("hidden"); e.target.value = "";
       say("rmsg", (err && err.message === "encode" ? "사진을 처리하지 못했어요." : "사진을 열 수 없어요.") + " 휴대폰 카메라로 찍어 둔 사진을 갤러리에서 골라 다시 시도해 주세요. (" + (f.type || "형식 모름") + ", " + Math.round(f.size / 1024 / 102.4) / 10 + "MB)", "var(--bad)");
     });
-  });
+  }
   // 안드로이드는 카메라를 여는 동안 이 화면을 닫았다가 다시 열 때가 있다. 그러면 찍은 사진이 사라지므로, 돌아왔을 때 같은 탭으로 데려와 알려준다.
   var PAGE_ID = String(Date.now()) + Math.random().toString(36).slice(2);
   Array.prototype.forEach.call(document.querySelectorAll('#mainView input[type="file"]'), function(inp){
@@ -1555,7 +1558,7 @@
     up.then(function(){ return App.addInbody(row); }).then(function(r){
       App.notify(member.id, "inbody");
       $("ibRead").classList.add("hidden"); say("rmsg", "");
-      ibBusy = false; ibBlob = null; $("ibPhoto").value = ""; $("ibPrev").classList.add("hidden");
+      ibBusy = false; ibBlob = null; $("ibPhoto").value = ""; $("ibShot").value = ""; $("ibPrev").classList.add("hidden");
       ["ibWeight","ibSmm","ibFat","ibPct","ibBmi","ibBmr","ibScore"].forEach(function(k){ $(k).value = ""; }); if (window.HHKeep) HHKeep.clear("ib");
       say("imsg", "기록을 저장했어요.", "var(--good)"); ibOpen = r && r.id; loadInbody().then(function(){ $("inbodyPane").scrollIntoView({behavior:"smooth", block:"start"}); });
     }, function(e){ ibBusy = false; say("imsg", "저장하지 못했어요. " + errText(e), "var(--bad)"); });
@@ -2017,7 +2020,7 @@
     $("chgPrev").classList.toggle("hidden", one); $("chgNext").classList.toggle("hidden", one); $("chgPrev").disabled = chgAt >= chgRows.length - 1; $("chgNext").disabled = chgAt <= 0;
     HHChange.draw($("chgView"), r.data); $("chgLetter").classList.toggle("hidden", !(r.data && r.data.type === "month"));
   }
-  $("ibTop").addEventListener("click", function(){ var f = $("ibPhoto"); f.closest(".card").scrollIntoView({behavior:"smooth", block:"start"}); f.click(); });
+  $("ibTop").addEventListener("click", function(){ $("ibPhoto").closest(".card").scrollIntoView({behavior:"smooth", block:"start"}); $("ibShot").click(); });      // 맨 위 버튼은 바로 카메라
   $("rpInbody").addEventListener("click", function(){ var tb = document.querySelector('#paneTabs button[data-p="inbody"]'); if (tb) tb.click(); });
   $("chgLetter").addEventListener("click", function(){ var r = chgRows[chgAt]; if (r) HHChange.letter(r.data); });
   $("chgPrev").addEventListener("click", function(){ if (chgAt < chgRows.length - 1){ chgAt++; chgPaint(); } });
