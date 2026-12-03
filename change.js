@@ -19,6 +19,8 @@
     ".chg .mh small{display:block;color:var(--accent);font-weight:800;font-size:12.5px} .chg .mh b{display:block;font-size:20px;line-height:1.35;margin-top:4px;white-space:pre-wrap;overflow-wrap:anywhere}" +
     ".chg .mg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px} .chg .mg div{background:rgba(0,0,0,.28);border-radius:12px;padding:9px 10px;min-width:0}" +
     ".chg .mg small{color:var(--muted);font-size:10.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .chg .mg b{font-size:17px;margin-top:1px;white-space:nowrap}" +
+    ".chg .gb{margin-bottom:9px} .chg .gb .tp{display:flex;align-items:baseline;gap:8px;font-size:13.5px;font-variant-numeric:tabular-nums} .chg .gb .tp span{flex:1} .chg .gb .tp i{font-style:normal;color:var(--muted);font-size:12px} .chg .gb .tp b{font-size:17px;min-width:48px;text-align:right}" +
+    ".chg .gb .tr{height:7px;border-radius:99px;background:#20252c;overflow:hidden;margin-top:4px} .chg .gb .tr u{display:block;height:100%;border-radius:99px;background:var(--accent)}" +
     ".chg .ft{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:11px;font-weight:700;margin-top:14px}" +
     ".ltr{position:fixed;inset:0;z-index:70;background:rgba(6,7,9,.9);display:flex;align-items:center;justify-content:center;padding:18px;overflow:hidden}" +
     ".ltr .env{position:relative;width:min(300px,78vw);aspect-ratio:3/2;animation:ltrFly 1.25s cubic-bezier(.2,.8,.25,1) both}" +
@@ -77,9 +79,22 @@
       if (d.type === "month"){                       // 이달의 변화: 목표 · 횟수 · 중량 · 인바디
         var mh = el("div", "mh"), mo = String(d.month || "").split("-"), st = d.stats || {};
         mh.appendChild(el("small", null, mo[0] + "년 " + (+mo[1]) + "월" + (d.mname ? " · " + d.mname + " 님" : ""))); if ((d.goal || "").trim()) mh.appendChild(el("b", null, d.goal.trim()));
-        var mg = el("div", "mg"), cell = function(k, v){ var c = el("div"); c.appendChild(el("small", null, k)); c.appendChild(el("b", null, v)); mg.appendChild(c); };
-        cell("수업", (st.lessons || 0) + "회"); cell("개인운동", (st.self || 0) + "회"); if (st.lift && st.lift.n) cell(st.lift.n, "+" + st.lift.kg + "kg");
-        mh.appendChild(mg); box.appendChild(mh);
+        box.appendChild(mh);
+        // 꾸준함: 수업 출석 · 개인운동 · 식단 칼로리
+        box.appendChild(el("h4", null, "꾸준함"));
+        var bar = function(name, done, goal, unit){
+          var b = el("div", "gb"), tp = el("div", "tp"); tp.appendChild(el("span", null, name));
+          if (goal){ var pct = Math.min(100, Math.round(done / goal * 100)); tp.appendChild(el("i", null, done + " / " + goal + unit)); tp.appendChild(el("b", null, pct + "%")); var tr = el("div", "tr"), u = el("u"); u.style.width = pct + "%"; if (pct < 50) u.style.background = "#f2675a"; else if (pct < 80) u.style.background = "#f5b84a"; tr.appendChild(u); b.appendChild(tp); b.appendChild(tr); }
+          else { tp.appendChild(el("b", null, (done || 0) + unit)); b.appendChild(tp); }
+          box.appendChild(b);
+        };
+        bar("수업 출석", st.lessons || 0, st.lessonGoal, "회"); bar("개인운동", st.self || 0, st.selfGoal, "회"); if (st.kcalHit != null && st.kcalDays) bar("식단 칼로리 맞춘 날", st.kcalHit, st.kcalDays, "일");
+        // 중량: 처음 → 최근
+        var lf = Array.isArray(d.lifts) && d.lifts.length ? d.lifts : (st.lift && st.lift.n ? [{n:st.lift.n, gain:st.lift.kg}] : []);
+        if (lf.length){ box.appendChild(el("h4", null, "중량")); var rl = el("div", "rws");
+          lf.forEach(function(x){ var r = el("div", "rw"), g = x.gain != null ? x.gain : Math.round((x.b - x.a) * 10) / 10; r.appendChild(el("span", null, x.n)); if (x.a != null){ r.appendChild(el("i", null, x.a + "kg")); r.appendChild(document.createTextNode("→")); r.appendChild(el("b", null, x.b + "kg")); }
+            var e = el("b", null, g > 0 ? "+" + g : g < 0 ? String(g) : "유지"); e.style.color = g > 0 ? "#5ad28c" : g < 0 ? "#f2675a" : "var(--muted)"; e.style.minWidth = "44px"; e.style.textAlign = "right"; r.appendChild(e); rl.appendChild(r); });
+          box.appendChild(rl); }
         var ib = d.inbody;
         if (ib && ib.b){
           box.appendChild(el("h4", null, "인바디" + (ib.a ? " · " + md(ib.a.d) + " → " + md(ib.b.d) : " · " + md(ib.b.d)))); var ri = el("div", "rws"), ia = ib.a || {};

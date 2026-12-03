@@ -588,9 +588,9 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12031228"></script>
-<script src="change.js?v=12031228"></script>
-<script src="foods.js?v=12031228"></script>
+<script src="app.js?v=12031233"></script>
+<script src="change.js?v=12031233"></script>
+<script src="foods.js?v=12031233"></script>
 <script>
 (function(){
   "use strict";
@@ -1969,7 +1969,7 @@
   // 내 몸의 변화: 선생님이 보낸 카드 (가장 최근 것부터)
   var chgRows = [], chgAt = 0;
   function chgPaint(){
-    var r = chgRows[chgAt], one = chgRows.length < 2; $("chgTitle").textContent = "내 몸의 변화 · " + HHChange.md(r.created_at.slice(0, 10)) + " 받음";
+    var r = chgRows[chgAt], one = chgRows.length < 2; $("chgTitle").textContent = "선생님이 보낸 변화 · " + HHChange.md(r.created_at.slice(0, 10));
     $("chgPrev").classList.toggle("hidden", one); $("chgNext").classList.toggle("hidden", one); $("chgPrev").disabled = chgAt >= chgRows.length - 1; $("chgNext").disabled = chgAt <= 0;
     HHChange.draw($("chgView"), r.data); $("chgLetter").classList.toggle("hidden", !(r.data && r.data.type === "month"));
   }

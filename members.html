@@ -317,16 +317,11 @@
 
     <div class="card hidden" id="chgCard">
       <h2>회원에게 변화 보내기</h2>
-      <div class="cseg" id="chgMode" role="group" aria-label="보낼 종류" style="margin-top:8px"><button type="button" data-m="photo">사진 비교</button><button type="button" data-m="month">💌 이달의 변화 (편지)</button></div>
-      <div class="muted" id="chgHelp" style="margin:8px 0 10px"></div>
-      <div id="chgM" class="hidden">
-        <div class="two"><div><label class="f" for="chgMonth" style="margin-top:0">어느 달</label><select id="chgMonth"></select></div><div><label class="f" for="chgTrainer" style="margin-top:0">선생님 이름</label><input id="chgTrainer" type="text" maxlength="20" placeholder="예: 송이라"></div></div>
-        <div id="chgStats" class="mstat"></div>
-        <label class="f">함께 보낼 사진</label>
-      </div>
-      <div class="cseg" id="chgKind" role="group" aria-label="보낼 내용"><button type="button" data-k="posture">자세</button><button type="button" data-k="track">운동 궤적</button><button type="button" data-k="both">둘 다</button><button type="button" data-k="none" id="chgNone">사진 없이</button></div>
+      <div class="muted" style="margin:6px 0 10px">회원이 앱을 켜면 편지가 날아와 펼쳐지고, 「내용 보기」를 누르면 아래 내용이 한 번에 보여요.</div>
+      <div class="two"><div><label class="f" for="chgMonth" style="margin-top:0">어느 달</label><select id="chgMonth"></select></div><div><label class="f" for="chgTrainer" style="margin-top:0">선생님 이름</label><input id="chgTrainer" type="text" maxlength="20" placeholder="예: 송이라"></div></div>
+      <div id="chgStats" class="mstat"></div>
       <div id="chgP">
-        <label class="f">자세 사진</label>
+        <label class="f">자세 사진 (기록이 있으면 자동으로 골라요)</label>
         <div class="two"><div><select id="chgView" aria-label="방향"></select></div><div></div></div>
         <div class="two" style="margin-top:8px"><div><select id="chgPA" aria-label="비교할 이전 측정"></select></div><div><select id="chgPB" aria-label="보여줄 최근 측정"></select></div></div>
         <div id="chgPMsg" class="muted" style="margin-top:6px"></div>
@@ -338,7 +333,7 @@
       </div>
       <label class="f" for="chgNote">선생님 한마디</label>
       <textarea id="chgNote" maxlength="500" placeholder="예: 어깨 높이가 많이 맞춰졌어요. 다음 달엔 골반을 더 잡아볼게요."></textarea>
-      <button class="primary" id="chgSend" type="button" style="width:100%;margin-top:12px">회원에게 보내기</button>
+      <button class="primary" id="chgSend" type="button" style="width:100%;margin-top:12px">💌 편지로 보내기</button>
       <div id="chgMsg" style="font-size:12.5px;margin-top:8px"></div>
       <div id="chgSent" style="margin-top:6px"></div>
     </div>
@@ -361,8 +356,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12031228"></script>
-<script src="change.js?v=12031228"></script>
+<script src="app.js?v=12031233"></script>
+<script src="change.js?v=12031233"></script>
 <script>
 (function(){
   "use strict";
@@ -810,25 +805,13 @@
   var chg = {kind:"posture", posture:[], tracks:[]};
   function chgShow(on){ $("chgCard").classList.toggle("hidden", !on); $("chgBtn").setAttribute("aria-expanded", on ? "true" : "false"); }
   function opt(sel, value, text){ var o = el("option", null, text); o.value = value; sel.appendChild(o); }
-  function chgKind(k){
-    chg.kind = k; [].forEach.call($("chgKind").children, function(b){ b.classList.toggle("on", b.dataset.k === k); });
-    $("chgP").classList.toggle("hidden", k === "track" || k === "none"); $("chgT").classList.toggle("hidden", k === "posture" || k === "none");
-  }
-  // 이달의 변화: 그 달의 목표 · 수업/개인운동 횟수 · 가장 많이 는 중량 · 인바디(체중 제외)를 기록에서 모은다
   var TNAME = "hh-trainer-name";
-  function chgMode(m){
-    chg.mode = m; [].forEach.call($("chgMode").children, function(b){ b.classList.toggle("on", b.dataset.m === m); });
-    $("chgM").classList.toggle("hidden", m !== "month"); $("chgNone").classList.toggle("hidden", m !== "month");
-    $("chgHelp").textContent = m === "month" ? "회원이 앱을 켜면 편지가 날아와 펼쳐지고, 「내용 보기」를 누르면 아래 내용이 보여요." : "고른 사진과 한마디가 회원 화면의 「내 몸의 변화」에 보여요.";
-    $("chgSend").textContent = m === "month" ? "💌 편지로 보내기" : "회원에게 보내기";
-    if (m !== "month" && chg.kind === "none") chgKind("posture");
-    if (m === "month") chgStats();
-  }
   function kgOf(r){ var v = parseFloat(r.kg); return isFinite(v) && v > 0 ? (r.u === "lb" ? v * 0.45359237 : v) : 0; }
   function chgStats(){
     var m = cur, K = $("chgMonth").value, box = $("chgStats"); chg.month = null; box.textContent = "모으는 중…";
     var p = K.split("-"), from = new Date(+p[0], +p[1] - 1, 1), to = new Date(+p[0], +p[1], 1), endDay = K + "-31";
-    Promise.all([App.listWorkoutTimes(m.id, from.toISOString(), to.toISOString()).then(null, function(){ return []; }), App.listInbody(m.id).then(null, function(){ return []; }), App.getWeekPlan(m.id).then(null, function(){ return null; })]).then(function(r){
+    Promise.all([App.listWorkoutTimes(m.id, from.toISOString(), to.toISOString()).then(null, function(){ return []; }), App.listInbody(m.id).then(null, function(){ return []; }), App.getWeekPlan(m.id).then(null, function(){ return null; }),
+                 App.mealItemsRange(m.id, K + "-01", endDay).then(null, function(){ return []; })]).then(function(r){
       if (cur !== m || $("chgMonth").value !== K) return;
       var lessons = chg.programs.filter(function(q){ return String(q.workout_date).slice(0, 7) === K; }).length, days = {}; r[0].forEach(function(w){ var d = new Date(w.done_at); days[d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate()] = 1; });
       // 중량: 그 달 최고 기록 − (그 전까지의 최고 기록, 없으면 그 달 첫 기록)
@@ -842,10 +825,20 @@
       var ibs = r[1].filter(function(x){ return x.measured_on <= endDay; }), ib = null, pick = function(x){ var o = {d:x.measured_on}; ["smm", "fat_pct", "fat_mass"].forEach(function(k){ if (typeof x[k] === "number") o[k] = x[k]; }); return o; };
       if (ibs.length){ var b = ibs[ibs.length - 1], prev = ibs.filter(function(x){ return x.measured_on < K + "-01"; }), a = prev.length ? prev[prev.length - 1] : (ibs[0] !== b ? ibs[0] : null); ib = {a:a ? pick(a) : null, b:pick(b)}; }
       var plan = r[2] && r[2].months && r[2].months[K], goal = plan ? String(plan.goal || "") : "";
-      chg.month = {month:K, goal:goal, stats:{lessons:lessons, self:Object.keys(days).length, lift:lift}, inbody:ib};
+      // 리포트 · 성장의 「한눈에 보기」와 같은 기준: 출석률(이번 달은 오늘까지) · 식단 칼로리(권장의 90~110%) · 종목별 처음 → 최근 중량
+      var now = new Date(), isCur = K === mpKey(now), dcount = isCur ? now.getDate() : new Date(+p[0], +p[1], 0).getDate(), wk = dcount / 7;
+      var lg = m.lesson_per_week ? Math.max(1, Math.round(m.lesson_per_week * wk)) : null, sg = m.self_per_week ? Math.max(1, Math.round(m.self_per_week * wk)) : null;
+      var kc = {}; r[3].forEach(function(x){ var t = 0; (x.items || []).forEach(function(i){ t += (+i.kcal || 0) * (+i.qty || 1); }); kc[x.eaten_on] = (kc[x.eaten_on] || 0) + t; });
+      var kd = Object.keys(kc).filter(function(d){ return kc[d] > 0; }), kg = +m.daily_kcal || 0, kh = kg ? kd.filter(function(d){ return kc[d] >= kg * .9 && kc[d] <= kg * 1.1; }).length : null;
+      var by = {}; chg.programs.slice().sort(function(a, b){ return a.workout_date < b.workout_date ? -1 : 1; }).forEach(function(q){ if (String(q.workout_date).slice(0, 7) > K) return; var ex = (q.data || {}).ex || {};
+        Object.keys(ex).forEach(function(k){ (ex[k] || []).forEach(function(row){ var n = (row.name || "").trim(), v = Math.round(kgOf(row) * 10) / 10; if (!n || !v) return; var o = by[n] || (by[n] = {n:n, d:{}}); o.d[q.workout_date] = Math.max(o.d[q.workout_date] || 0, v); }); }); });
+      var lifts = Object.keys(by).map(function(n){ var ds = Object.keys(by[n].d).sort(); return {n:n, c:ds.length, a:by[n].d[ds[0]], b:by[n].d[ds[ds.length - 1]]}; }).filter(function(x){ return x.c > 1; }).sort(function(a, b){ return b.c - a.c; }).slice(0, 5).map(function(x){ return {n:x.n, a:x.a, b:x.b}; });
+      chg.month = {month:K, goal:goal, stats:{lessons:lessons, self:Object.keys(days).length, lessonGoal:lg, selfGoal:sg, kcalHit:kh, kcalDays:kd.length, lift:lift}, lifts:lifts, inbody:ib};
       box.textContent = ""; var line = function(k, v, dim){ var d = el("div"); d.appendChild(el("i", null, k + "  ")); d.appendChild(el(dim ? "span" : "b", null, v)); box.appendChild(d); };
-      line("이달의 목표", goal.trim() || "적지 않았어요", !goal.trim()); line("수업", lessons + "회"); line("개인운동", Object.keys(days).length + "회");
-      line("늘어난 중량", lift ? lift.n + " +" + lift.kg + "kg" : "없음 (카드에 안 나와요)", !lift);
+      line("이달의 목표", goal.trim() || "적지 않았어요", !goal.trim());
+      line("수업 출석", lessons + (lg ? " / " + lg + "회 · " + Math.min(100, Math.round(lessons / lg * 100)) + "%" : "회")); line("개인운동", Object.keys(days).length + (sg ? " / " + sg + "회 · " + Math.min(100, Math.round(Object.keys(days).length / sg * 100)) + "%" : "회"));
+      line("식단 칼로리 맞춘 날", kh == null ? "권장 칼로리 미설정 (카드에 안 나와요)" : kd.length ? kh + " / " + kd.length + "일 · " + Math.round(kh / kd.length * 100) + "%" : "식단 기록 없음", kh == null || !kd.length);
+      line("중량", lifts.length ? lifts.map(function(x){ return x.n + " " + x.a + "→" + x.b + "kg"; }).join(", ") : "두 번 이상 기록한 종목이 없어요 (카드에 안 나와요)", !lifts.length);
       line("인바디", ib ? (ib.a ? HHChange.md(ib.a.d) + " → " : "") + HHChange.md(ib.b.d) + " · 골격근량 · 체지방 (체중은 빼요)" : "기록 없음 (카드에 안 나와요)", !ib);
     });
   }
@@ -853,15 +846,15 @@
   function chgFillP(){
     var view = $("chgView").value, list = chg.posture.filter(function(r){ return r.photos && r.photos[view]; }), A = $("chgPA"), B = $("chgPB"); A.textContent = ""; B.textContent = "";
     opt(A, "", "비교 없이 한 장만");
-    list.forEach(function(r){ var t = App.fmtDate(r.measured_at); opt(A, r.id, t); opt(B, r.id, t); });
+    opt(B, "", "자세는 보내지 않음"); list.forEach(function(r){ var t = App.fmtDate(r.measured_at); opt(A, r.id, t); opt(B, r.id, t); });
     if (list.length){ B.value = list[0].id; A.value = list.length > 1 ? list[list.length - 1].id : ""; }      // 기본: 가장 처음 ↔ 가장 최근
-    say($("chgPMsg"), !list.length ? "이 방향으로 찍은 자세 사진이 아직 없어요." : list.length < 2 ? "측정이 한 번뿐이라 한 장만 보낼 수 있어요." : "왼쪽은 비교할 이전 측정, 오른쪽은 최근 측정이에요.");
+    say($("chgPMsg"), !list.length ? "자세 사진이 아직 없어서 자세는 빼고 보내요." : list.length < 2 ? "측정이 한 번뿐이라 한 장만 들어가요." : "왼쪽은 비교할 이전 측정, 오른쪽은 최근 측정이에요.");
   }
   function chgFillT(){
     var A = $("chgTA"), B = $("chgTB"); A.textContent = ""; B.textContent = ""; opt(A, "", "비교 없이 한 장만");
-    chg.tracks.forEach(function(t, i){ var s = HHChange.md(t.d) + (t.n ? " · " + t.n : "") + (typeof t.sway === "number" ? " (좌우 " + t.sway.toFixed(1) + "cm)" : ""); opt(A, i, s); opt(B, i, s); });
+    opt(B, "", "운동 궤적은 보내지 않음"); chg.tracks.forEach(function(t, i){ var s = HHChange.md(t.d) + (t.n ? " · " + t.n : "") + (typeof t.sway === "number" ? " (좌우 " + t.sway.toFixed(1) + "cm)" : ""); opt(A, i, s); opt(B, i, s); });
     if (chg.tracks.length){ B.value = "0"; var same = -1; chg.tracks.forEach(function(t, i){ if (i && t.n === chg.tracks[0].n) same = i; }); A.value = same > 0 ? String(same) : ""; }      // 기본: 같은 종목의 가장 처음 ↔ 가장 최근
-    say($("chgTMsg"), chg.tracks.length ? "수업 모드의 「궤적 측정」으로 저장한 사진이에요." : "아직 저장한 궤적 사진이 없어요. 수업 모드에서 「궤적 측정」으로 먼저 찍어주세요.");
+    say($("chgTMsg"), chg.tracks.length ? "수업 모드의 「궤적 측정」으로 저장한 사진이에요." : "저장한 궤적 사진이 없어서 궤적은 빼고 보내요.");
   }
   function chgSent(){
     var m = cur, box = $("chgSent"); box.textContent = "";
@@ -889,39 +882,26 @@
       try { if (!$("chgTrainer").value) $("chgTrainer").value = localStorage.getItem(TNAME) || ""; } catch(e){}
       r[1].forEach(function(p){ ((p.data || {}).media || []).forEach(function(x){ if (x && x.k === "track" && x.p) chg.tracks.push({p:x.p, d:p.workout_date, n:x.n || "", sway:typeof x.sway === "number" ? x.sway : null, lift:typeof x.lift === "number" ? x.lift : null}); }); });
       var V = $("chgView"); V.textContent = ""; ["front", "left", "right"].forEach(function(v){ if (chg.posture.some(function(q){ return q.photos && q.photos[v]; })) opt(V, v, VN[v]); }); if (!V.options.length) opt(V, "front", VN.front);
-      chgFillP(); chgFillT(); chgKind(chg.tracks.length && !chg.posture.length ? "track" : "posture"); chgMode(chg.mode || "photo"); say($("chgMsg"), ""); $("chgSend").disabled = false; chgSent();
+      chgFillP(); chgFillT(); chgStats(); say($("chgMsg"), ""); $("chgSend").disabled = false; chgSent();
       $("chgCard").scrollIntoView({behavior:"smooth", block:"start"});
     }, function(e){ say($("chgMsg"), korErr(e), "err"); });
   });
-  [].forEach.call($("chgKind").children, function(b){ b.addEventListener("click", function(){ chgKind(b.dataset.k); }); });
   $("chgView").addEventListener("change", chgFillP);
-  [].forEach.call($("chgMode").children, function(b){ b.addEventListener("click", function(){ chgMode(b.dataset.m); }); });
   $("chgMonth").addEventListener("change", chgStats);
   $("chgSend").addEventListener("click", function(){
-    var m = cur, data = {note:$("chgNote").value.trim()}, k = chg.kind;
-    if (chg.mode === "month"){
-      if (!chg.month){ say($("chgMsg"), "이 달의 기록을 아직 모으는 중이에요. 잠깐 뒤에 다시 눌러주세요.", "err"); return; }
-      var tn = $("chgTrainer").value.trim(); if (!tn){ say($("chgMsg"), "선생님 이름을 적어주세요. 편지 끝에 들어가요.", "err"); $("chgTrainer").focus(); return; }
-      try { localStorage.setItem(TNAME, tn); } catch(e){}
-      data.type = "month"; data.month = chg.month.month; data.goal = chg.month.goal; data.stats = chg.month.stats; data.inbody = chg.month.inbody; data.trainer = tn; data.mname = m.name;
-    }
-    if (k !== "track" && k !== "none"){
-      var view = $("chgView").value, by = {}; chg.posture.forEach(function(r){ by[r.id] = r; });
-      var pick = function(id){ var r = by[id]; if (!r || !r.photos || !r.photos[view]) return null; var mm = r.metrics || {}, o = {d:String(r.measured_at).slice(0, 10), p:r.photos[view], m:{}};
-        if (view === "front"){ if (typeof mm.shoulder === "number") o.m.shoulder = mm.shoulder; if (typeof mm.pelvis === "number") o.m.pelvis = mm.pelvis; } else { var h = chgHead(mm, view); if (h != null) o.m.head = h; } return o; };
-      var pb = pick($("chgPB").value), pa = pick($("chgPA").value);
-      if (!pb){ say($("chgMsg"), "보낼 자세 사진이 없어요. 「운동 궤적」만 보내거나 자세를 먼저 측정해 주세요.", "err"); return; }
-      if (pa && pa.p === pb.p) pa = null;
-      data.posture = {view:view, a:pa, b:pb};
-    }
-    if (k !== "posture" && k !== "none"){
-      var tb = chg.tracks[+$("chgTB").value], ta = $("chgTA").value === "" ? null : chg.tracks[+$("chgTA").value];
-      if (!tb){ say($("chgMsg"), "보낼 궤적 사진이 없어요. 「자세」만 보내거나 수업 모드에서 궤적을 먼저 찍어주세요.", "err"); return; }
-      if (ta && ta.p === tb.p) ta = null;
-      data.track = {a:ta, b:tb};
-    }
+    var m = cur, data = {note:$("chgNote").value.trim()};
+    if (!chg.month){ say($("chgMsg"), "이 달의 기록을 아직 모으는 중이에요. 잠깐 뒤에 다시 눌러주세요.", "err"); return; }
+    var tn = $("chgTrainer").value.trim(); if (!tn){ say($("chgMsg"), "선생님 이름을 적어주세요. 편지 끝에 들어가요.", "err"); $("chgTrainer").focus(); return; }
+    try { localStorage.setItem(TNAME, tn); } catch(e){}
+    data.type = "month"; data.month = chg.month.month; data.goal = chg.month.goal; data.stats = chg.month.stats; data.lifts = chg.month.lifts; data.inbody = chg.month.inbody; data.trainer = tn; data.mname = m.name;
+    var view = $("chgView").value, by = {}; chg.posture.forEach(function(r){ by[r.id] = r; });
+    var pick = function(id){ var r = by[id]; if (!r || !r.photos || !r.photos[view]) return null; var mm = r.metrics || {}, o = {d:String(r.measured_at).slice(0, 10), p:r.photos[view], m:{}};
+      if (view === "front"){ if (typeof mm.shoulder === "number") o.m.shoulder = mm.shoulder; if (typeof mm.pelvis === "number") o.m.pelvis = mm.pelvis; } else { var h = chgHead(mm, view); if (h != null) o.m.head = h; } return o; };
+    var pb = pick($("chgPB").value), pa = pick($("chgPA").value); if (pb){ if (pa && pa.p === pb.p) pa = null; data.posture = {view:view, a:pa, b:pb}; }
+    var tb = $("chgTB").value === "" ? null : chg.tracks[+$("chgTB").value], ta = $("chgTA").value === "" ? null : chg.tracks[+$("chgTA").value];
+    if (tb){ if (ta && ta.p === tb.p) ta = null; data.track = {a:ta, b:tb}; }
     var b = this; b.disabled = true; say($("chgMsg"), "보내는 중…");
-    App.addChangeCard(m.id, data).then(function(){ b.disabled = false; if (cur !== m) return; $("chgNote").value = ""; say($("chgMsg"), data.type === "month" ? "편지로 보냈어요. 회원이 앱을 켜면 편지가 열려요." : "보냈어요. 회원 화면의 「내 몸의 변화」에 보여요.", "ok"); chgSent(); },
+    App.addChangeCard(m.id, data).then(function(){ b.disabled = false; if (cur !== m) return; $("chgNote").value = ""; say($("chgMsg"), "편지로 보냈어요. 회원이 앱을 켜면 편지가 열려요.", "ok"); chgSent(); },
       function(e){ b.disabled = false; say($("chgMsg"), korErr(e), "err"); });
   });
   // 찍을 때가 되면 알려 준다: 첫 측정이 없거나, 마지막 측정에서 4주가 지났을 때 (✕를 누르면 일주일 동안 숨김)
