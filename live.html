@@ -68,6 +68,9 @@
   .sets div{display:flex;align-items:center;gap:8px;padding:8px 2px;border-top:1px solid var(--line);font-size:16px;font-variant-numeric:tabular-nums}
   .sets div i{font-style:normal;color:var(--muted);font-size:13px;width:44px;flex:none} .sets div b{flex:1}
   .sets div button{min-height:36px;width:36px;padding:0;color:var(--muted);font-size:17px;flex:none}
+  .sets div button.mm{width:auto;padding:0 10px;font-size:12.5px;border-radius:99px} .sets div button.mm.has{color:var(--accent);border-color:rgba(200,242,81,.45)}
+  .sets div.mrow{border-top:0;padding:0 2px 8px 46px;gap:6px} .sets div.mrow input{flex:1;min-width:0;min-height:40px;font-size:14.5px} .sets div.mrow button{width:auto;padding:0 12px;font-size:13.5px;color:var(--text)}
+  .sets div.mtxt{border-top:0;padding:0 2px 8px 46px;font-size:13.5px;color:#cfd5dc;line-height:1.45;display:block;cursor:pointer}
   .foot{position:fixed;left:0;right:0;bottom:0;background:rgba(14,16,19,.96);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
   .foot .in{max-width:692px;margin:0 auto;display:flex;align-items:center;gap:10px} .foot .sum{flex:1;font-size:13.5px;color:var(--muted);min-width:0} .foot .sum b{color:var(--text)}
   .foot button{flex:none;min-height:48px;padding:10px 20px}
@@ -144,8 +147,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="media.js?v=1"></script>
-<script src="track.js?v=12031527"></script>
-<script src="app.js?v=12031527"></script>
+<script src="track.js?v=12031544"></script>
+<script src="app.js?v=12031544"></script>
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
@@ -225,7 +228,9 @@
         var n = Math.max(1, Math.min(20, parseInt(r.sets, 10) || 1)), u = r.u === "lb" ? "lb" : "kg";
         for (var i = 0; i < n; i++) e.sets.push({kg:String(r.kg || ""), reps:String(r.reps || ""), u:u});
         if (!r.sub && Array.isArray(r.rests)) e._rests = r.rests;
+        if (!r.sub && Array.isArray(r.memos)) e._memos = r.memos;
       });
+      out.forEach(function(x){ if (x._memos){ x.sets.forEach(function(st, i){ var v = String(x._memos[i] || "").trim(); if (v) st.memo = v; }); delete x._memos; } });
       out.forEach(function(x){ if (x._rests){ x.sets.forEach(function(st, i){ var v = +x._rests[i]; if (v > 0) st.rest = v; }); delete x._rests; } });
     });
     return out;
@@ -242,6 +247,7 @@
         else rows.push({name:e.name, kg:s.kg, reps:s.reps, sets:"1", u:s.u || e.u, eq:e.eq, note:rows.length ? "" : (e.note || ""), also:(e.also || []).slice(), sub:rows.length > 0});
       });
       if (e.sets.some(function(s){ return s.rest > 0; })) rows[0].rests = e.sets.map(function(s){ return s.rest > 0 ? s.rest : 0; });      // 세트 앞에 쉰 시간(초)
+      if (e.sets.some(function(s){ return s.memo; })) rows[0].memos = e.sets.map(function(s){ return s.memo || ""; });      // 세트별 메모 (회원에게도 보인다)
       ex[e.m] = ex[e.m].concat(rows);
     });
     d.sel = sel; d.ex = ex; d.media = media.slice(); if (d.feedback == null) d.feedback = "";
@@ -360,9 +366,19 @@
     cur.sets.forEach(function(s, i){
       var r = el("div"); r.appendChild(el("i", null, (i + 1) + "세트")); r.appendChild(el("b", null, setText(s.kg, s.u || cur.u, s.reps)));
       if (s.rest > 0) r.appendChild(el("em", null, "휴식 " + mmss(s.rest)));
+      var mb = el("button", "mm" + (s.memo ? " has" : ""), s.memo ? "메모 ✓" : "메모"); mb.type = "button"; mb.setAttribute("aria-label", (i + 1) + "세트 메모");
       var x = el("button", null, "×"); x.type = "button"; x.setAttribute("aria-label", (i + 1) + "세트 지우기");
       x.addEventListener("click", function(){ cur.sets.splice(i, 1); drawSets(); save(); });
-      r.appendChild(x); box.appendChild(r);
+      r.appendChild(mb); r.appendChild(x); box.appendChild(r);
+      // 세트 메모: 누르면 바로 아래에 적는 칸이 열린다. 적은 내용은 회원의 수업 기록에도 보인다.
+      var open = function(focus){
+        var w = el("div", "mrow"), inp = el("input"), ok = el("button", null, "확인"); inp.type = "text"; inp.maxLength = 80; inp.value = s.memo || ""; inp.placeholder = (i + 1) + "세트 메모 (예: 마지막 2개 무릎이 모임)"; inp.setAttribute("aria-label", (i + 1) + "세트 메모 내용"); ok.type = "button";
+        var done = function(){ var v = inp.value.trim(); if (v) s.memo = v; else delete s.memo; save(); drawSets(); };
+        ok.addEventListener("click", done); inp.addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); done(); } });
+        w.appendChild(inp); w.appendChild(ok); box.insertBefore(w, r.nextSibling); if (focus) inp.focus();
+      };
+      mb.addEventListener("click", function(){ var nx = r.nextSibling; if (nx && nx.classList && nx.classList.contains("mrow")){ nx.remove(); return; } if (nx && nx.classList && nx.classList.contains("mtxt")) nx.remove(); open(true); });
+      if (s.memo){ var t = el("div", "mtxt", "💬 " + s.memo); t.addEventListener("click", function(){ t.remove(); open(true); }); box.appendChild(t); }
     });
     var rs = cur.sets.map(function(s){ return s.rest; }).filter(function(v){ return v > 0; });
     $("ravg").textContent = rs.length ? "세트 사이 휴식 평균 " + mmss(Math.round(rs.reduce(function(a, b){ return a + b; }, 0) / rs.length)) + " · 가장 길게 " + mmss(Math.max.apply(null, rs)) : "";

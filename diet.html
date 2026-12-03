@@ -589,9 +589,9 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12031527"></script>
-<script src="change.js?v=12031527"></script>
-<script src="foods.js?v=12031527"></script>
+<script src="app.js?v=12031544"></script>
+<script src="change.js?v=12031544"></script>
+<script src="foods.js?v=12031544"></script>
 <script>
 (function(){
   "use strict";
@@ -1232,6 +1232,7 @@
               else if (alsoText(x)) row.firstChild.appendChild(el("small", "co", alsoText(x)));
               m.appendChild(row);
               if (noteOf(x)) m.appendChild(el("div", "exnote", noteOf(x)));
+              if (!x.sub && Array.isArray(x.memos)) x.memos.forEach(function(t, i){ t = String(t || "").trim(); if (t) m.appendChild(el("div", "exnote", (i + 1) + "세트 · " + t)); });      // 수업 모드에서 적은 세트 메모
             });
           } else m.appendChild(el("div", "none", "기록된 운동 없음"));
           card.appendChild(m);
