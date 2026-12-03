@@ -73,7 +73,6 @@
     <span class="life" id="life" aria-label="남은 기회"></span>
     <span class="sc" id="sc">0점</span>
   </div>
-  <div class="sugar hidden" id="sugar"><span id="sugarT">혈당</span><span class="bar"><i id="sugarBar"></i></span></div>
   <div class="stage" id="stage">
     <canvas id="cv" width="360" height="520" aria-label="받아먹기 게임 화면"></canvas>
     <div class="over" id="over">
@@ -124,8 +123,6 @@
   function hud(){
     $("lv").textContent = st.lv + "단계"; $("bar").style.width = Math.min(100, st.got / NEED * 100) + "%"; $("sc").textContent = st.score + "점";
     $("life").textContent = "❤️".repeat(LIVES - st.bad) + "🖤".repeat(st.bad);
-    $("sugar").classList.toggle("hidden", st.lv < SUGAR_LV); $("sugarBar").style.width = Math.min(100, st.sugar) + "%"; $("sugar").classList.toggle("hi", st.sugar >= SUGAR_HIGH);
-    $("sugarT").textContent = st.sugar >= SUGAR_HIGH ? "혈당 높음 · 과일은 그만!" : "혈당";
   }
 
   // ---------- 그리기 ----------
@@ -180,7 +177,7 @@
     g.fillStyle = "rgba(255,255,255,.07)"; [[60, 70, 44], [250, 120, 56], [150, 210, 38]].forEach(function(c){ var cx = (c[0] + st.t * 6) % (W + 120) - 60; g.beginPath(); g.ellipse(cx, c[1], c[2], c[2] * .36, 0, 0, 7); g.fill(); });
     g.fillStyle = "#1d2b1a"; g.fillRect(0, GROUND, W, H - GROUND); g.fillStyle = "#3d5a2a"; g.fillRect(0, GROUND, W, 5);
     st.items.forEach(function(it){ food(it.f, it.x, it.y, it.rot); });
-    hero(st.x, st.chomp > 0 ? Math.abs(Math.cos(st.chomp * 26)) * .9 : 1, st.sick > 0, st.t, mouthW(st.lv), st.lv >= SUGAR_LV && st.sugar >= SUGAR_HIGH);
+    hero(st.x, st.chomp > 0 ? Math.abs(Math.cos(st.chomp * 26)) * .9 : 1, st.sick > 0, st.t, mouthW(st.lv), false);
     st.pops.forEach(function(p){ g.globalAlpha = Math.max(0, p.life / .8); g.font = "800 17px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = p.c; g.fillText(p.t, p.x, p.y); g.globalAlpha = 1; });
     if (st.banner > 0){ g.globalAlpha = Math.min(1, st.banner * 2); g.font = "800 38px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#c8f251"; g.fillText(st.lv + "단계!", W / 2, 190); g.font = "700 14px sans-serif"; g.fillStyle = "#fff"; g.fillText(st.note || "더 빨라져요", W / 2, 224); g.globalAlpha = 1; }
   }
@@ -196,7 +193,6 @@
   function step(dt){
     st.t += dt;
     var mv = 300;      // 움직이는 속도는 그대로라서, 단계가 오를수록 더 바쁘다
-    if (st.sugar > 0) st.sugar = Math.max(0, st.sugar - 7 * dt);
     if (dragX != null){ var d = dragX - st.x, m = mv * 2.2 * dt; st.x += Math.abs(d) < m ? d : (d > 0 ? m : -m); }
     else st.x += ((keys.r ? 1 : 0) - (keys.l ? 1 : 0)) * mv * dt;
     st.x = Math.max(34, Math.min(W - 34, st.x));
@@ -218,10 +214,6 @@
     st.chomp = .28; var f = it.f;
     if (!f.good){ if (lose("웩! " + f.n)) return; hud(); return; }
     if (f.fruit && st.lv >= SUGAR_LV && f.k !== "apple" && f.k !== "banana"){ if (lose("앗! 과일은 사과 · 바나나만")) return; hud(); return; }      // 4단계부터 포도 · 딸기는 안 돼요
-    if (f.fruit && st.lv >= SUGAR_LV){
-      if (st.sugar >= SUGAR_HIGH){ st.sugar = 45; if (lose("혈당 스파이크! 과일은 그만")) return; hud(); return; }      // 얼굴이 빨개졌는데 또 과일을 먹으면 기회를 잃는다
-      st.sugar += 36; if (st.sugar >= SUGAR_HIGH) pop("과일은 그만! 🙅", "#ff9a86", st.x);
-    }
     st.combo++; var gain = 10 * st.lv + (st.combo >= 5 ? 5 * st.lv : 0);
     st.score += gain; st.got++; pop((st.combo >= 5 ? st.combo + "연속! " : "냠! ") + "+" + gain, "#c8f251", st.x);
     if (st.got >= NEED){
