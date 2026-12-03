@@ -90,6 +90,8 @@
   .rest small{color:var(--warm);font-weight:700;font-size:12.5px;flex:none} .rest b{flex:1;font-size:24px;color:var(--warm);font-variant-numeric:tabular-nums;letter-spacing:.01em}
   .rest button{flex:none;min-height:36px;padding:4px 12px;font-size:12.5px;color:var(--muted)}
   .rest.long b{color:var(--bad)}
+  .rask{margin-top:10px;padding:12px;border:1px solid #5a4516;border-radius:12px;background:rgba(245,184,74,.08)} .rask b{display:block;font-size:14.5px;margin-bottom:10px} .rask div{display:flex;gap:8px} .rask button{flex:1;min-height:44px}
+  .reston{display:block;margin:10px 0 0 auto;min-height:36px;padding:4px 12px;font-size:12.5px;color:var(--muted);border-radius:99px}
   .ravg{color:var(--muted);font-size:12.5px;margin-top:8px} .ravg:empty{display:none}
   .sets div em{font-style:normal;color:var(--warm);font-size:12.5px;font-weight:600;flex:none}
   .sum .rt{display:block;color:var(--warm);font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -138,8 +140,10 @@
       </div>
       <button class="primary" id="addSet" type="button">세트 추가</button>
       <div class="rest hidden" id="rest" aria-live="off"><small>휴식 중</small><b id="restT">0:00</b><button type="button" id="restOff">끄기</button></div>
+      <div class="rask hidden" id="restAsk" role="dialog" aria-live="polite"><b>휴식 시간을 기록하지 않으시겠습니까?</b><div><button type="button" id="restNo">아니요</button><button type="button" class="primary" id="restYes">네</button></div></div>
       <div class="sets" id="sets"></div>
       <div class="ravg" id="ravg"></div>
+      <button type="button" class="reston hidden" id="restOn">⏱ 휴식 시간 다시 기록하기</button>
     </div>
   </div>
 </div>
@@ -149,8 +153,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="media.js?v=1"></script>
-<script src="track.js?v=12031621"></script>
-<script src="app.js?v=12031621"></script>
+<script src="track.js?v=12031643"></script>
+<script src="app.js?v=12031643"></script>
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
@@ -390,7 +394,10 @@
   // ---------- 세트 사이 휴식: 세트를 넣으면 시계가 돌고, 다음 세트를 넣을 때 그 시간이 기록된다 ----------
   var REST_KEY = "hh-rest", REST_MAX = 900, restAt = 0;
   function mmss(sec){ sec = Math.max(0, Math.round(sec)); return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0"); }
-  function restStart(){ restAt = Date.now(); try { localStorage.setItem(REST_KEY, JSON.stringify({m:member.id, d:today, t:restAt})); } catch(e){} restTick(); }
+  var REST_OFF = "hh-rest-off", REST_CNT = "hh-rest-offs";      // 휴식 시계를 쓰지 않기로 했는지 · 오늘 「끄기」를 누른 횟수
+  function restDisabled(){ try { return localStorage.getItem(REST_OFF) === "1"; } catch(e){ return false; } }
+  function restSetDisabled(on){ try { if (on) localStorage.setItem(REST_OFF, "1"); else localStorage.removeItem(REST_OFF); } catch(e){} $("restOn").classList.toggle("hidden", !on); if (on) restStop(); }
+  function restStart(){ if (restDisabled()) return; restAt = Date.now(); try { localStorage.setItem(REST_KEY, JSON.stringify({m:member.id, d:today, t:restAt})); } catch(e){} restTick(); }
   function restStop(){ restAt = 0; try { localStorage.removeItem(REST_KEY); } catch(e){} restTick(); }
   function restTake(){ if (!restAt) return 0; var sec = Math.round((Date.now() - restAt) / 1000); return sec >= 5 && sec <= REST_MAX ? sec : 0; }      // 15분이 넘으면 휴식으로 치지 않는다
   function restLoad(){ try { var r = JSON.parse(localStorage.getItem(REST_KEY) || "null"); if (r && r.m === member.id && r.d === today && Date.now() - r.t < REST_MAX * 1000) restAt = r.t; } catch(e){} }
@@ -402,7 +409,15 @@
     var rt = $("sum").querySelector(".rt"); if (rt) rt.textContent = on ? "휴식 " + mmss(sec) : "";
   }
   setInterval(restTick, 1000);
-  $("restOff").addEventListener("click", restStop);
+  $("restOff").addEventListener("click", function(){
+    restStop(); var n = 1;
+    try { var c = JSON.parse(localStorage.getItem(REST_CNT) || "null"); if (c && c.d === today) n = c.n + 1; localStorage.setItem(REST_CNT, JSON.stringify({d:today, n:n})); } catch(e){}
+    if (n >= 2) $("restAsk").classList.remove("hidden");      // 두 번 이상 껐으면 계속 쓸지 물어본다
+  });
+  $("restYes").addEventListener("click", function(){ $("restAsk").classList.add("hidden"); restSetDisabled(true); });
+  $("restNo").addEventListener("click", function(){ $("restAsk").classList.add("hidden"); try { localStorage.setItem(REST_CNT, JSON.stringify({d:today, n:0})); } catch(e){} });
+  $("restOn").addEventListener("click", function(){ restSetDisabled(false); });
+  $("restOn").classList.toggle("hidden", !restDisabled());
   $("addSet").addEventListener("click", function(){
     var w = num($("kg").value), rp = num($("reps").value);
     if (w == null && rp == null){ note("무게나 횟수를 적어주세요.", true); return; }
