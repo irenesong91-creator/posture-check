@@ -101,7 +101,7 @@
         if (typeof T.b.sway === "number"){ var rs2 = el("div", "rws"); row(rs2, "좌우로 벗어난 폭", T.a && typeof T.a.sway === "number" ? T.a.sway : null, T.b.sway, function(v){ return v.toFixed(1) + "cm"; }, true); box.appendChild(rs2); }
       }
       if ((d.note || "").trim()){ var s = el("div", "say"); s.appendChild(el("small", null, "선생님 한마디")); s.appendChild(document.createTextNode(d.note.trim())); box.appendChild(s); }
-      if (d.type === "month"){ var ft = el("div", "ft"); ft.appendChild(el("span", null, "HH · Healthy Mind, Happy Workout")); if ((d.trainer || "").trim()) ft.appendChild(el("span", null, d.trainer.trim() + " 트레이너")); box.appendChild(ft); }
+      if (d.type === "month"){ var ft = el("div", "ft"); ft.appendChild(el("span", null, "HH · Healthy Mind, Happy Workout")); box.appendChild(ft); }
     });
   }
   // 편지: 봉투가 날아와 열리고, 편지지가 펴진 뒤 「내용 보기」를 누르면 카드가 나온다
