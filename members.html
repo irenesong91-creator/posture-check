@@ -759,13 +759,13 @@
     var box = $("wkRows"); box.textContent = "";
     ws.forEach(function(w, i){
       box.appendChild(el("div", "wkh", "진행 내용 " + (i + 1)));
-      var a = el("label", null, "주제 (안 적어도 돼요)"), g = el("input"); g.type = "text"; g.maxLength = 60; g.value = w.title; g.placeholder = "예: 고관절 굴곡이 중요한 이유";
-      var b = el("label", null, "진행 운동 · 설명"), t = el("textarea"); t.maxLength = 1000; t.value = w.text; t.placeholder = "예: 힙힌지, 싱글레그 데드리프트\n한 발로 밸런스를 잡으며 힙힌지 하는 걸 잡았어요.";
-      box.appendChild(a); box.appendChild(g); box.appendChild(b); box.appendChild(t);
+      var t = el("textarea"); t.maxLength = 1000; t.value = (w.title ? w.title + "\n" : "") + w.text; t.setAttribute("aria-label", "진행 내용 " + (i + 1)); t.style.marginTop = "12px";      // 예전에 따로 적은 주제는 첫 줄로 합친다
+      t.placeholder = "예: 힙힌지, 싱글레그 데드리프트\n한 발로 밸런스를 잡으며 힙힌지 하는 걸 잡았어요.";
+      box.appendChild(t);
     });
     $("wkAdd").disabled = ws.length >= WK_MAX; $("wkDel").disabled = ws.length <= 1;
   }
-  function wkRead(){ var out = [], f = $("wkRows").querySelectorAll("input,textarea"); for (var i = 0; i < f.length; i += 2) out.push({title:f[i].value.trim(), text:f[i + 1].value.trim()}); return out; }
+  function wkRead(){ return [].map.call($("wkRows").querySelectorAll("textarea"), function(t){ return {title:"", text:t.value.trim()}; }); }
   $("mpPrev").addEventListener("click", function(){ mpCur = mpShift(mpCur, -1); say($("wkMsg"), ""); mpPaint(); });
   $("mpNext").addEventListener("click", function(){ mpCur = mpShift(mpCur, 1); say($("wkMsg"), ""); mpPaint(); });
   $("wkEdit").addEventListener("click", function(){ var m = mpMonthOf(); while (m.weeks.length < WK_MIN) m.weeks.push({title:"", text:""}); $("mpGoal").value = m.goal; wkRows(m.weeks); say($("wkMsg"), ""); wkShow(true); });
