@@ -21,6 +21,9 @@
     ".chg .mg small{color:var(--muted);font-size:10.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .chg .mg b{font-size:17px;margin-top:1px;white-space:nowrap}" +
     ".chg .gb{margin-bottom:9px} .chg .gb .tp{display:flex;align-items:baseline;gap:8px;font-size:13.5px;font-variant-numeric:tabular-nums} .chg .gb .tp span{flex:1} .chg .gb .tp i{font-style:normal;color:var(--muted);font-size:12px} .chg .gb .tp b{font-size:17px;min-width:48px;text-align:right}" +
     ".chg .gb .tr{height:7px;border-radius:99px;background:#20252c;overflow:hidden;margin-top:4px} .chg .gb .tr u{display:block;height:100%;border-radius:99px;background:var(--accent)}" +
+    ".chg.mo .mh{padding:11px 13px} .chg.mo .mh b{font-size:18px;margin-top:2px} .chg.mo h4{margin:11px 0 5px} .chg.mo .gb{margin-bottom:6px} .chg.mo .gb .tp{font-size:13px} .chg.mo .gb .tp b{font-size:15px} .chg.mo .gb .tr{height:5px;margin-top:3px}" +
+    ".chg.mo .rw{padding:5px 0;font-size:13.5px} .chg.mo .rw em{font-size:10.5px;padding:1px 7px} .chg.mo .rws{margin-top:0} .chg.mo .say{margin-top:11px;font-size:13.5px;line-height:1.5} .chg.mo .ft{margin-top:10px}" +
+    ".chg.mo .pairs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px} .chg.mo .pairs.one{grid-template-columns:minmax(0,220px);justify-content:center} .chg.mo .pairs h4{margin:0 0 4px} .chg.mo .pairs .tg{font-size:10px;padding:2px 6px;top:4px;left:4px}" +
     ".chg .ft{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:11px;font-weight:700;margin-top:14px}" +
     ".ltr{position:fixed;inset:0;z-index:70;background:rgba(6,7,9,.9);display:flex;align-items:center;justify-content:center;padding:18px;overflow:hidden}" +
     ".ltr .env{position:relative;width:min(300px,78vw);aspect-ratio:3/2;animation:ltrFly 1.25s cubic-bezier(.2,.8,.25,1) both}" +
@@ -70,7 +73,7 @@
   }
   // card.data = {posture:{view, a, b}, track:{a, b}, note}  (a는 없을 수 있다 = 한 장만)
   function draw(box, d){
-    css(); box.textContent = ""; box.classList.add("chg"); d = d || {};
+    css(); box.textContent = ""; box.classList.add("chg"); d = d || {}; box.classList.toggle("mo", d.type === "month");
     var P = d.posture && d.posture.b ? d.posture : null, T = d.track && d.track.b ? d.track : null;
     var pp = [], tp = []; if (P){ if (P.a) pp.push(P.a.p); pp.push(P.b.p); } if (T){ if (T.a) tp.push(T.a.p); tp.push(T.b.p); }
     var A = window.App;
@@ -103,17 +106,24 @@
           if (ri.children.length) box.appendChild(ri);
         }
       }
+      var host = box;      // 월 카드에서는 자세 · 궤적 사진을 작게 한 줄에 놓는다
+      if (d.type === "month" && (P || T)){ host = el("div", "pairs" + (P && T ? "" : " one")); box.appendChild(host); }
+      var slot = function(){ if (host === box) return box; var c = el("div"); host.appendChild(c); return c; };
       if (P){
+        var box0 = box; box = slot();
         box.appendChild(el("h4", null, "자세 · " + (VN[P.view] || "")));
         var duo = el("div", "duo" + (P.a ? "" : " one")); if (P.a) duo.appendChild(shot(P.a, md(P.a.d), u[0])); duo.appendChild(shot(P.b, md(P.b.d), u[0])); box.appendChild(duo);
         var rs = el("div", "rws"), ma = (P.a && P.a.m) || {}, mb = P.b.m || {};
         [["shoulder", "어깨 기울기"], ["pelvis", "골반 기울기"], ["head", "거북목"]].forEach(function(k){ if (typeof mb[k[0]] === "number") row(rs, k[1], typeof ma[k[0]] === "number" ? ma[k[0]] : null, mb[k[0]], deg, true); });
         if (rs.children.length) box.appendChild(rs);
+        box = box0;
       }
       if (T){
+        var box1 = box; box = slot();
         box.appendChild(el("h4", null, "운동 궤적" + (T.b.n ? " · " + T.b.n : "")));
         var duo2 = el("div", "duo" + (T.a ? "" : " one")); if (T.a) duo2.appendChild(shot(T.a, md(T.a.d) + (T.a.n && T.a.n !== T.b.n ? " " + T.a.n : ""), u[1])); duo2.appendChild(shot(T.b, md(T.b.d), u[1])); box.appendChild(duo2);
-        if (typeof T.b.sway === "number"){ var rs2 = el("div", "rws"); row(rs2, "좌우로 벗어난 폭", T.a && typeof T.a.sway === "number" ? T.a.sway : null, T.b.sway, function(v){ return v.toFixed(1) + "cm"; }, true); box.appendChild(rs2); }
+        if (typeof T.b.sway === "number"){ var rs2 = el("div", "rws"); row(rs2, host === box1 ? "좌우로 벗어난 폭" : "좌우 폭", T.a && typeof T.a.sway === "number" ? T.a.sway : null, T.b.sway, function(v){ return v.toFixed(1) + "cm"; }, true); box.appendChild(rs2); }
+        box = box1;
       }
       if ((d.note || "").trim()){ var s = el("div", "say"); s.appendChild(el("small", null, "선생님 한마디")); s.appendChild(document.createTextNode(d.note.trim())); box.appendChild(s); }
       if (d.type === "month"){ var ft = el("div", "ft"); ft.appendChild(el("span", null, "HH · Healthy Mind, Happy Workout")); box.appendChild(ft); }
