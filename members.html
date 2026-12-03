@@ -44,6 +44,16 @@
   .ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
   .danger{background:transparent;color:var(--bad);border:1px solid var(--line)}
   .sm{min-height:36px;padding:5px 12px;font-size:13px}
+  .wk{border-top:1px solid var(--line);padding:11px 0 10px;display:flex;gap:12px}
+  .wk:first-child{border-top:0}
+  .wk .no{flex:none;width:52px;font-weight:800;font-size:14px;color:var(--muted);padding-top:1px}
+  .wk.now .no{color:var(--accent)} .wk .no small{display:block;font-size:10.5px;font-weight:700;color:var(--accent);margin-top:2px}
+  .wk .bd{flex:1;min-width:0;font-size:14.5px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+  .wk .bd .gl{display:block;margin-top:5px;color:var(--accent);font-weight:600}
+  .wk .bd .gl i{font-style:normal;font-size:11px;font-weight:800;border:1px solid rgba(200,242,81,.45);border-radius:6px;padding:1px 6px;margin-right:6px;vertical-align:1px}
+  .wk .bd .none{color:var(--muted)}
+  .wkf label{display:block;font-size:12px;color:var(--muted);font-weight:700;margin:8px 0 4px}
+  .wkf textarea{min-height:64px} .wkf input[type=text]{min-height:44px}
   .row{display:flex;gap:8px}
   .row>*{flex:1;min-width:0}
   dl.prof{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:12px 0 0;font-size:14px}
@@ -212,6 +222,28 @@
     </div>
     <a class="btn primary" id="liveBtn" href="live.html" style="display:flex;width:100%;margin-bottom:12px;min-height:54px;font-size:16.5px">▶ 수업 시작</a>
 
+    <div class="card hidden" id="wkCard">
+      <div class="row" style="align-items:center">
+        <h2 class="grow">주차별 진행 운동 · 목표</h2>
+        <button class="ghost sm" id="wkEdit" type="button" style="flex:none">수정</button>
+      </div>
+      <div id="wkView" style="margin-top:6px"></div>
+      <form id="wkForm" class="wkf hidden" style="margin-top:8px">
+        <label for="wkStart">1주차 시작일 (적으면 「이번 주」가 표시돼요)</label>
+        <input id="wkStart" type="date">
+        <div id="wkRows"></div>
+        <div class="row" style="margin-top:10px">
+          <button class="ghost sm" type="button" id="wkAdd" style="flex:1">+ 주차 추가</button>
+          <button class="ghost sm" type="button" id="wkDel" style="flex:1">− 마지막 주차 빼기</button>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button class="primary" type="submit">저장</button>
+          <button class="ghost" type="button" id="wkCancel">취소</button>
+        </div>
+      </form>
+      <div id="wkMsg" style="font-size:12.5px;min-height:0;margin-top:6px"></div>
+    </div>
+
     <div class="card">
       <div class="row">
         <h2 class="grow">기본 정보</h2>
@@ -297,7 +329,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12021851"></script>
+<script src="app.js?v=12031001"></script>
 <script>
 (function(){
   "use strict";
@@ -676,9 +708,55 @@
       $("dName").textContent = m.name; $("liveBtn").href = "live.html?m=" + encodeURIComponent(m.id); $("liveBtn").classList.toggle("hidden", !!m.ended_at);
       fillProf(); editProf(false);
       say($("pmsg"), ""); armDelete(false); syncLink(); syncEnd();
-      loadPosture(); loadPrograms();
+      loadPosture(); loadPrograms(); loadWeeks();
     }, function(err){ openList(); });
   }
+  function wkNow(d){ if (!d || !d.start) return 0; var t0 = new Date(d.start + "T00:00:00"), n = new Date(); n.setHours(0,0,0,0); var k = Math.floor((n - t0) / 6048e5) + 1; return k >= 1 ? k : 0; }
+  function wkDraw(box, d){
+    box.textContent = ""; var now = wkNow(d), any = false;
+    (d && d.weeks || []).forEach(function(w, i){
+      var ex = (w.ex || "").trim(), goal = (w.goal || "").trim(); if (ex || goal) any = true;
+      var r = el("div", "wk" + (now === i + 1 ? " now" : "")), no = el("div", "no", (i + 1) + "주차"); if (now === i + 1) no.appendChild(el("small", null, "이번 주"));
+      var bd = el("div", "bd"); if (ex) bd.appendChild(document.createTextNode(ex)); else if (!goal) bd.appendChild(el("span", "none", "아직 비어 있어요"));
+      if (goal){ var g = el("span", "gl"); g.appendChild(el("i", null, "목표")); g.appendChild(document.createTextNode(goal)); bd.appendChild(g); }
+      r.appendChild(no); r.appendChild(bd); box.appendChild(r);
+    });
+    return any;
+  }
+  // 주차별 계획: 관리자 계정에서만 보인다 (링크로 들어온 다른 선생님에게는 카드가 없다)
+  var wk = null, WK_MIN = 4, WK_MAX = 12;
+  function wkBlank(){ var w = []; for (var i = 0; i < WK_MIN; i++) w.push({ex:"", goal:""}); return {start:"", weeks:w}; }
+  function wkShow(editing){ $("wkForm").classList.toggle("hidden", !editing); $("wkView").classList.toggle("hidden", editing); $("wkEdit").classList.toggle("hidden", editing); }
+  function loadWeeks(){
+    $("wkCard").classList.add("hidden"); if (role !== "owner") return;
+    var m = cur; wk = wkBlank(); say($("wkMsg"), ""); wkShow(false);
+    App.getWeekPlan(m.id).then(function(d){
+      if (cur !== m) return;
+      if (d && Array.isArray(d.weeks) && d.weeks.length) wk = {start:d.start || "", weeks:d.weeks.slice(0, WK_MAX).map(function(w){ return {ex:String(w.ex || ""), goal:String(w.goal || "")}; })};
+      while (wk.weeks.length < WK_MIN) wk.weeks.push({ex:"", goal:""});
+      wkDraw($("wkView"), wk); $("wkCard").classList.remove("hidden");
+    }, function(){});
+  }
+  function wkRows(ws){
+    var box = $("wkRows"); box.textContent = "";
+    ws.forEach(function(w, i){
+      var a = el("label", null, (i + 1) + "주차 · 진행 운동"), t = el("textarea"); t.maxLength = 500; t.value = w.ex; t.placeholder = "예: 스쿼트 자세 잡기, 힙힌지, 랫풀다운"; t.dataset.k = "ex";
+      var b = el("label", null, (i + 1) + "주차 · 목표"), g = el("input"); g.type = "text"; g.maxLength = 200; g.value = w.goal; g.placeholder = "예: 맨몸 스쿼트 15회 3세트"; g.dataset.k = "goal";
+      box.appendChild(a); box.appendChild(t); box.appendChild(b); box.appendChild(g);
+    });
+    $("wkAdd").disabled = ws.length >= WK_MAX; $("wkDel").disabled = ws.length <= 1;
+  }
+  function wkRead(){ var out = [], f = $("wkRows").querySelectorAll("textarea,input"); for (var i = 0; i < f.length; i += 2) out.push({ex:f[i].value.trim(), goal:f[i + 1].value.trim()}); return out; }
+  $("wkEdit").addEventListener("click", function(){ $("wkStart").value = wk.start || ""; wkRows(wk.weeks); say($("wkMsg"), ""); wkShow(true); });
+  $("wkCancel").addEventListener("click", function(){ wkShow(false); });
+  $("wkAdd").addEventListener("click", function(){ var w = wkRead(); if (w.length < WK_MAX) w.push({ex:"", goal:""}); wkRows(w); });
+  $("wkDel").addEventListener("click", function(){ var w = wkRead(); if (w.length > 1) w.pop(); wkRows(w); });
+  $("wkForm").addEventListener("submit", function(e){
+    e.preventDefault(); var m = cur, next = {start:$("wkStart").value || "", weeks:wkRead()};
+    say($("wkMsg"), "저장하는 중…");
+    App.saveWeekPlan(m.id, next).then(function(){ if (cur !== m) return; wk = next; wkDraw($("wkView"), wk); wkShow(false); say($("wkMsg"), "저장했어요. 회원 화면에도 보여요.", "ok"); },
+      function(err){ say($("wkMsg"), korErr(err), "err"); });
+  });
   // 만료 회원: 수업은 끝났지만 앱은 계속 쓰는 회원. 트레이너 목록에서만 따로 모이고, 회원 화면은 그대로다.
   function syncEnd(){
     var on = !!cur.ended_at; say($("endMsg"), "");

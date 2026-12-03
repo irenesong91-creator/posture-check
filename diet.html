@@ -30,6 +30,16 @@
   nav{display:flex;gap:6px;margin-bottom:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px}
   nav a{flex:1;text-align:center;padding:11px 4px;border-radius:10px;color:var(--accent);background:rgba(200,242,81,.10);text-decoration:none;font-weight:700;font-size:13.5px;white-space:nowrap}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+  .wk{border-top:1px solid var(--line);padding:11px 0 10px;display:flex;gap:12px}
+  .wk:first-child{border-top:0}
+  .wk .no{flex:none;width:52px;font-weight:800;font-size:14px;color:var(--muted);padding-top:1px}
+  .wk.now .no{color:var(--accent)} .wk .no small{display:block;font-size:10.5px;font-weight:700;color:var(--accent);margin-top:2px}
+  .wk .bd{flex:1;min-width:0;font-size:14.5px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+  .wk .bd .gl{display:block;margin-top:5px;color:var(--accent);font-weight:600}
+  .wk .bd .gl i{font-style:normal;font-size:11px;font-weight:800;border:1px solid rgba(200,242,81,.45);border-radius:6px;padding:1px 6px;margin-right:6px;vertical-align:1px}
+  .wk .bd .none{color:var(--muted)}
+  .wkf label{display:block;font-size:12px;color:var(--muted);font-weight:700;margin:8px 0 4px}
+  .wkf textarea{min-height:64px} .wkf input[type=text]{min-height:44px}
   h1{font-size:20px;margin:0;letter-spacing:-.02em}
   h2{font-size:15px;margin:0}
   .muted{color:var(--muted);font-size:13px;line-height:1.55}
@@ -356,7 +366,8 @@
       </div>
     </div>
 
-    <a id="gameLink" class="btn ghost hidden" href="game.html" style="display:flex;width:100%;margin-bottom:10px;border-color:#3a4a26;color:var(--accent)">🪜 천국의 계단 게임 하러 가기</a>
+    <div class="card hidden" id="wkCard"><h2 style="margin:0 0 4px">주차별 진행 운동 · 목표</h2><div id="wkView"></div></div>
+    <a id="gameLink" class="btn ghost hidden" href="game.html" style="display:flex;width:100%;margin-bottom:10px;border-color:#3a4a26;color:var(--accent)">🎮 게임 하러 가기 (천국의 계단 · 받아먹기)</a>
     <div class="seg" id="paneTabs" style="margin-bottom:12px">
       <button type="button" data-p="diet" class="on">식단</button>
       <button type="button" data-p="class">수업</button>
@@ -542,8 +553,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12021851"></script>
-<script src="foods.js?v=12021851"></script>
+<script src="app.js?v=12031001"></script>
+<script src="foods.js?v=12031001"></script>
 <script>
 (function(){
   "use strict";
@@ -1820,8 +1831,22 @@
   function out(){ App.signOut().then(function(){ location.href = here(); }, function(){ location.href = here(); }); }
   $("outBtn1").addEventListener("click", out); $("outBtn2").addEventListener("click", out);
 
+  function wkNow(d){ if (!d || !d.start) return 0; var t0 = new Date(d.start + "T00:00:00"), n = new Date(); n.setHours(0,0,0,0); var k = Math.floor((n - t0) / 6048e5) + 1; return k >= 1 ? k : 0; }
+  function wkDraw(box, d){
+    box.textContent = ""; var now = wkNow(d), any = false;
+    (d && d.weeks || []).forEach(function(w, i){
+      var ex = (w.ex || "").trim(), goal = (w.goal || "").trim(); if (ex || goal) any = true;
+      var r = el("div", "wk" + (now === i + 1 ? " now" : "")), no = el("div", "no", (i + 1) + "주차"); if (now === i + 1) no.appendChild(el("small", null, "이번 주"));
+      var bd = el("div", "bd"); if (ex) bd.appendChild(document.createTextNode(ex)); else if (!goal) bd.appendChild(el("span", "none", "아직 비어 있어요"));
+      if (goal){ var g = el("span", "gl"); g.appendChild(el("i", null, "목표")); g.appendChild(document.createTextNode(goal)); bd.appendChild(g); }
+      r.appendChild(no); r.appendChild(bd); box.appendChild(r);
+    });
+    return any;
+  }
   function start(m, asTrainer){
     member = m; mode = asTrainer ? "trainer" : "member";
+    $("wkCard").classList.add("hidden");
+    if (!asTrainer) App.getWeekPlan(m.id).then(function(d){ if (member === m && d && wkDraw($("wkView"), d)) $("wkCard").classList.remove("hidden"); }, function(){});
     $("trainerNav").classList.toggle("hidden", !asTrainer); $("gameLink").classList.toggle("hidden", !!asTrainer || !!(member && member.ended_at));
     $("backLink").classList.toggle("hidden", !asTrainer); $("backLink").href = "members.html?m=" + encodeURIComponent(m.id);
     $("outBtn2").classList.toggle("hidden", asTrainer);

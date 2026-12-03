@@ -82,6 +82,13 @@
   .mcell img,.mcell video{width:100%;height:100%;object-fit:cover;display:block}
   .mcell button{position:absolute;top:4px;right:4px;width:28px;height:28px;min-height:0;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:13px;padding:0}
   .grid .addnew{border-style:dashed;color:var(--accent);background:transparent}
+  .rest{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border:1px solid #5a4516;border-radius:12px;background:rgba(245,184,74,.08)}
+  .rest small{color:var(--warm);font-weight:700;font-size:12.5px;flex:none} .rest b{flex:1;font-size:24px;color:var(--warm);font-variant-numeric:tabular-nums;letter-spacing:.01em}
+  .rest button{flex:none;min-height:36px;padding:4px 12px;font-size:12.5px;color:var(--muted)}
+  .rest.long b{color:var(--bad)}
+  .ravg{color:var(--muted);font-size:12.5px;margin-top:8px} .ravg:empty{display:none}
+  .sets div em{font-style:normal;color:var(--warm);font-size:12.5px;font-weight:600;flex:none}
+  .sum .rt{display:block;color:var(--warm);font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums}
   .today{margin-top:14px} .today h3{font-size:13px;color:var(--muted);margin:0 0 6px;font-weight:700}
   .today button{display:flex;width:100%;text-align:left;justify-content:space-between;gap:10px;margin-bottom:6px;background:var(--panel);font-weight:600;font-size:14.5px;align-items:center}
   .today button span{color:var(--muted);font-size:13px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
@@ -124,7 +131,9 @@
         <div><label for="reps">횟수</label><div class="step"><button type="button" id="rpDn" aria-label="횟수 줄이기">−</button><input id="reps" type="text" inputmode="numeric" maxlength="4" placeholder="-"><button type="button" id="rpUp" aria-label="횟수 늘리기">+</button></div></div>
       </div>
       <button class="primary" id="addSet" type="button">세트 추가</button>
+      <div class="rest hidden" id="rest" aria-live="off"><small>휴식 중</small><b id="restT">0:00</b><button type="button" id="restOff">끄기</button></div>
       <div class="sets" id="sets"></div>
+      <div class="ravg" id="ravg"></div>
     </div>
   </div>
 </div>
@@ -134,7 +143,7 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="media.js?v=1"></script>
-<script src="app.js?v=12021851"></script>
+<script src="app.js?v=12031001"></script>
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
@@ -213,7 +222,9 @@
         if (!(r.sub && e)){ e = {name:r.name, m:k, eq:EQ[r.eq] ? r.eq : "plate", u:r.u === "lb" ? "lb" : "kg", note:r.note || "", also:r.also || [], sets:[]}; out.push(e); }
         var n = Math.max(1, Math.min(20, parseInt(r.sets, 10) || 1)), u = r.u === "lb" ? "lb" : "kg";
         for (var i = 0; i < n; i++) e.sets.push({kg:String(r.kg || ""), reps:String(r.reps || ""), u:u});
+        if (!r.sub && Array.isArray(r.rests)) e._rests = r.rests;
       });
+      out.forEach(function(x){ if (x._rests){ x.sets.forEach(function(st, i){ var v = +x._rests[i]; if (v > 0) st.rest = v; }); delete x._rests; } });
     });
     return out;
   }
@@ -228,6 +239,7 @@
         if (last && last.kg === s.kg && last.reps === s.reps && last.u === (s.u || e.u)) last.sets = String((+last.sets) + 1);
         else rows.push({name:e.name, kg:s.kg, reps:s.reps, sets:"1", u:s.u || e.u, eq:e.eq, note:rows.length ? "" : (e.note || ""), also:(e.also || []).slice(), sub:rows.length > 0});
       });
+      if (e.sets.some(function(s){ return s.rest > 0; })) rows[0].rests = e.sets.map(function(s){ return s.rest > 0 ? s.rest : 0; });      // 세트 앞에 쉰 시간(초)
       ex[e.m] = ex[e.m].concat(rows);
     });
     d.sel = sel; d.ex = ex; d.media = media.slice(); if (d.feedback == null) d.feedback = "";
@@ -292,7 +304,7 @@
   }
   function drawSum(){
     var done = log.filter(function(e){ return e.sets.length; }), sets = done.reduce(function(a, e){ return a + e.sets.length; }, 0);
-    $("sum").textContent = ""; $("sum").appendChild(document.createTextNode("오늘 ")); $("sum").appendChild(el("b", null, done.length + "종목 " + sets + "세트"));
+    $("sum").textContent = ""; $("sum").appendChild(document.createTextNode("오늘 ")); $("sum").appendChild(el("b", null, done.length + "종목 " + sets + "세트")); $("sum").appendChild(el("span", "rt")); restTick();
     $("foot").classList.remove("hidden");
   }
   var listTimer = null;
@@ -345,18 +357,39 @@
     var box = $("sets"); box.textContent = "";
     cur.sets.forEach(function(s, i){
       var r = el("div"); r.appendChild(el("i", null, (i + 1) + "세트")); r.appendChild(el("b", null, setText(s.kg, s.u || cur.u, s.reps)));
+      if (s.rest > 0) r.appendChild(el("em", null, "휴식 " + mmss(s.rest)));
       var x = el("button", null, "×"); x.type = "button"; x.setAttribute("aria-label", (i + 1) + "세트 지우기");
       x.addEventListener("click", function(){ cur.sets.splice(i, 1); drawSets(); save(); });
       r.appendChild(x); box.appendChild(r);
     });
+    var rs = cur.sets.map(function(s){ return s.rest; }).filter(function(v){ return v > 0; });
+    $("ravg").textContent = rs.length ? "세트 사이 휴식 평균 " + mmss(Math.round(rs.reduce(function(a, b){ return a + b; }, 0) / rs.length)) + " · 가장 길게 " + mmss(Math.max.apply(null, rs)) : "";
     $("addSet").textContent = cur.sets.length ? (cur.sets.length + 1) + "세트 추가" : "세트 추가"; drawSum();
   }
+  // ---------- 세트 사이 휴식: 세트를 넣으면 시계가 돌고, 다음 세트를 넣을 때 그 시간이 기록된다 ----------
+  var REST_KEY = "hh-rest", REST_MAX = 900, restAt = 0;
+  function mmss(sec){ sec = Math.max(0, Math.round(sec)); return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0"); }
+  function restStart(){ restAt = Date.now(); try { localStorage.setItem(REST_KEY, JSON.stringify({m:member.id, d:today, t:restAt})); } catch(e){} restTick(); }
+  function restStop(){ restAt = 0; try { localStorage.removeItem(REST_KEY); } catch(e){} restTick(); }
+  function restTake(){ if (!restAt) return 0; var sec = Math.round((Date.now() - restAt) / 1000); return sec >= 5 && sec <= REST_MAX ? sec : 0; }      // 15분이 넘으면 휴식으로 치지 않는다
+  function restLoad(){ try { var r = JSON.parse(localStorage.getItem(REST_KEY) || "null"); if (r && r.m === member.id && r.d === today && Date.now() - r.t < REST_MAX * 1000) restAt = r.t; } catch(e){} }
+  function restTick(){
+    var sec = restAt ? (Date.now() - restAt) / 1000 : 0, on = restAt && sec <= REST_MAX;
+    if (restAt && !on){ restAt = 0; }
+    $("rest").classList.toggle("hidden", !on); $("rest").classList.toggle("long", on && sec >= 180);
+    if (on) $("restT").textContent = mmss(sec);
+    var rt = $("sum").querySelector(".rt"); if (rt) rt.textContent = on ? "휴식 " + mmss(sec) : "";
+  }
+  setInterval(restTick, 1000);
+  $("restOff").addEventListener("click", restStop);
   $("addSet").addEventListener("click", function(){
     var w = num($("kg").value), rp = num($("reps").value);
     if (w == null && rp == null){ note("무게나 횟수를 적어주세요.", true); return; }
     note("");
     if (cur.fresh){ delete cur.fresh; log.push(cur); }
-    cur.sets.push({kg:w == null || w === 0 ? "" : fmt(w), reps:rp == null || rp === 0 ? "" : fmt(rp), u:cur.u});
+    var st = {kg:w == null || w === 0 ? "" : fmt(w), reps:rp == null || rp === 0 ? "" : fmt(rp), u:cur.u}, took = cur.sets.length ? restTake() : 0;
+    if (took) st.rest = took;      // 같은 종목의 앞 세트 뒤에 쉰 시간만 적는다 (종목을 바꾸는 시간은 빼고)
+    cur.sets.push(st); restStart();
     drawSets(); save();
   });
   $("toList").addEventListener("click", function(){ $("panel").classList.add("hidden"); $("pick").classList.remove("hidden"); cur = null; drawParts(); drawGrid(); });
@@ -431,7 +464,7 @@
     return App.myFolder().then(function(mine){
       if (mine){ location.replace("diet.html"); return; }
       return Promise.all([App.getMember(want), App.listPrograms(want), App.getExerciseList().then(null, function(){ return null; })]).then(function(r){
-        member = r[0]; App.setCurrent(member);
+        member = r[0]; App.setCurrent(member); restLoad();
         $("mName").textContent = member.name; $("mDate").textContent = md(today) + " 수업"; $("back").href = "diet.html?m=" + encodeURIComponent(member.id) + "&tab=class";
         document.title = member.name + " · 수업 모드";
         list = (r[2] && r[2].length ? r[2] : defaultList()).filter(function(x){ return x && x.name && PARTS.indexOf(x.part) >= 0; });

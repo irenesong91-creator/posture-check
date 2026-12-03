@@ -86,6 +86,9 @@
     saveExerciseList: function(items){
       return App.session().then(function(s){ return need().from("exercise_lists").upsert({user_id:s.user.id, items:items, updated_at:new Date().toISOString()}, {onConflict:"user_id"}).then(ok); });
     },
+    // 주차별 계획 {start, weeks:[{ex, goal}]} — 관리자와 관리자의 회원만 (그 밖에는 서버가 내주지 않는다)
+    getWeekPlan: function(memberId){ return need().from("week_plans").select("data").eq("member_id", memberId).limit(1).then(ok).then(function(r){ return r[0] ? r[0].data || {} : null; }); },
+    saveWeekPlan: function(memberId, data){ return need().from("week_plans").upsert({member_id:memberId, data:data, updated_at:new Date().toISOString()}, {onConflict:"member_id"}).then(ok); },
     // 수업 후 추가 운동 체크: {programId:{itemId:1}}
     listExtraChecks: function(memberId){
       return need().from("extra_checks").select("program_id,item").eq("member_id", memberId).limit(2000).then(ok).then(function(rows){

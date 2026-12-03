@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0e1013">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="HH 트레이너">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="HH">
+<meta property="og:title" content="Healthy Mind, Happy Workout">
+<meta property="og:description" content="식단 · 수업 · 개인운동 · 인바디를 선생님과 함께 기록해요.">
+<meta property="og:image" content="https://irenesong91-creator.github.io/posture-check/icons/og-hh.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<title>받아먹기 게임</title>
+<style>
+  :root{ --bg:#0e1013; --panel:#171a1f; --line:#262b33; --text:#eef1f4; --muted:#8b94a1; --accent:#c8f251; --bad:#f2675a; --good:#5ad28c; --warm:#f5b84a; }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);overscroll-behavior:none;
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:560px;margin:0 auto;padding:14px 14px 40px}
+  .hidden{display:none!important}
+  nav{display:flex;gap:6px;margin-bottom:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px}
+  nav a{flex:1;text-align:center;padding:11px 4px;border-radius:10px;color:var(--accent);background:rgba(200,242,81,.10);text-decoration:none;font-weight:700;font-size:13.5px;white-space:nowrap}
+  nav a.on{background:var(--accent);color:#10130a}
+  .back{display:inline-block;color:var(--muted);text-decoration:none;font-weight:700;font-size:14px;padding:6px 2px 10px}
+  .games{display:flex;gap:6px;margin-bottom:10px}
+  .games a{flex:1;text-align:center;padding:9px 4px;border-radius:99px;border:1px solid var(--line);color:var(--muted);text-decoration:none;font-weight:700;font-size:13.5px}
+  .games a.on{border-color:var(--accent);color:var(--accent);background:rgba(200,242,81,.08)}
+  button{font:inherit;font-weight:700;font-size:15px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--text);padding:10px 14px;min-height:46px;cursor:pointer;touch-action:manipulation}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#10130a}
+  .muted{color:var(--muted);font-size:13px;line-height:1.55}
+  .hud{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-variant-numeric:tabular-nums}
+  .hud .lv{font-weight:800;font-size:17px;color:var(--accent);flex:none}
+  .hud .bar{flex:1;height:8px;border-radius:99px;background:#20252c;overflow:hidden} .hud .bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .15s}
+  .hud .sc{font-weight:700;font-size:14px;flex:none;min-width:56px;text-align:right}
+  .hud .life{flex:none;font-size:15px;letter-spacing:1px}
+  .stage{position:relative;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:#101c2c;touch-action:none;user-select:none;-webkit-user-select:none}
+  canvas{display:block;width:100%;height:auto}
+  .over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center;background:rgba(10,12,16,.78)}
+  .over h1{font-size:24px;margin:0;letter-spacing:-.02em} .over p{margin:0;font-size:14px;line-height:1.6;color:#cfd5dc}
+  .over .eat{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;font-size:13px;font-weight:700}
+  .over .eat span{border-radius:99px;padding:5px 11px;border:1px solid}
+  .over .ok{color:var(--good);border-color:#2f6b47} .over .no{color:var(--bad);border-color:#7a3a34}
+  .over button{min-width:180px;margin-top:6px}
+  .pad{display:flex;gap:10px;margin-top:10px} .pad button{flex:1;min-height:64px;font-size:26px;background:var(--panel);user-select:none;-webkit-user-select:none}
+  .pad button:active{background:#232830}
+  .best{text-align:center;margin-top:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav id="tNav" class="hidden">
+    <a href="members.html">회원</a>
+    <a href="smalltalk.html">스몰토크</a>
+    <a href="game.html" class="on">게임</a>
+    <a href="hh.html">HH</a>
+  </nav>
+  <a class="back hidden" id="mBack" href="diet.html">← 내 기록으로</a>
+  <div class="games"><a href="game.html">🪜 천국의 계단</a><a href="catch.html" class="on">😋 받아먹기</a></div>
+
+  <div class="hud">
+    <span class="lv" id="lv">1단계</span>
+    <span class="bar" aria-hidden="true"><i id="bar"></i></span>
+    <span class="life" id="life" aria-label="남은 기회"></span>
+    <span class="sc" id="sc">0점</span>
+  </div>
+  <div class="stage" id="stage">
+    <canvas id="cv" width="360" height="520" aria-label="받아먹기 게임 화면"></canvas>
+    <div class="over" id="over">
+      <h1 id="oTitle">받아먹기 😋</h1>
+      <p id="oText">좌우로 움직여서 좋은 음식만 받아먹어요.<br>나쁜 음식을 3번 먹으면 끝! 10단계까지 있어요.</p>
+      <div class="eat" id="oEat">
+        <span class="ok">먹기 · 밥 · 닭가슴살 · 프로틴과자</span>
+        <span class="no">피하기 · 과자 · 빵 · 음료수</span>
+      </div>
+      <button class="primary" id="go" type="button">시작</button>
+    </div>
+  </div>
+  <div class="pad"><button type="button" id="L" aria-label="왼쪽으로">◀</button><button type="button" id="R" aria-label="오른쪽으로">▶</button></div>
+  <div class="muted best" id="best"></div>
+  <div class="muted" style="text-align:center;margin-top:4px">화면을 손가락으로 끌어도 움직여요.</div>
+</div>
+
+<script src="vendor/supabase.js"></script>
+<script src="app.js?v=12031001"></script>
+<script>
+(function(){
+  "use strict";
+  function $(id){ return document.getElementById(id); }
+  // 메뉴: 선생님이면 위 탭, 회원이면 내 기록으로 돌아가기 (게임 자체는 서버에 아무것도 남기지 않는다)
+  if (window.App && App.ready) App.session().then(function(s){
+    if (!s){ location.replace("members.html"); return; }
+    App.trainerStatus().then(function(st){ var t = st === "owner" || st === "ok"; $("tNav").classList.toggle("hidden", !t); $("mBack").classList.toggle("hidden", t); }, function(){ $("mBack").classList.remove("hidden"); });
+  }, function(){});
+
+  var W = 360, H = 520, GROUND = 468, cv = $("cv"), g = cv.getContext("2d");
+  var dpr = Math.min(3, window.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; g.scale(dpr, dpr);
+
+  var FOODS = [
+    {k:"rice", n:"밥", good:true, e:"🍚"}, {k:"chicken", n:"닭가슴살", good:true}, {k:"pbar", n:"프로틴과자", good:true},
+    {k:"cookie", n:"과자", good:false, e:"🍪"}, {k:"bread", n:"빵", good:false, e:"🍞"}, {k:"soda", n:"음료수", good:false, e:"🥤"}, {k:"snack", n:"일반과자", good:false, e:"🍩"}
+  ];
+  var GOOD = FOODS.filter(function(f){ return f.good; }), BAD = FOODS.filter(function(f){ return !f.good; });
+  var MAXLV = 10, NEED = 8, LIVES = 3, BEST = "hh-catch-best";
+  function speed(lv){ return 135 + lv * 34; }               // 떨어지는 속도 (px/초): 1단계 169 → 10단계 475
+  function gap(lv){ return Math.max(.42, 1.05 - lv * .065); } // 다음 음식까지 (초)
+  function badRate(lv){ return .42 + lv * .012; }
+
+  var st = null, keys = {l:false, r:false}, dragX = null, raf = 0, last = 0;
+  function fresh(){ return {on:false, lv:1, got:0, score:0, bad:0, x:W / 2, items:[], pops:[], next:.5, chomp:0, sick:0, banner:0, t:0}; }
+  function best(){ try { return JSON.parse(localStorage.getItem(BEST) || "null") || {lv:0, score:0}; } catch(e){ return {lv:0, score:0}; } }
+  function drawBest(){ var b = best(); $("best").textContent = b.score ? "내 최고 기록 · " + (b.clear ? "10단계 클리어" : b.lv + "단계") + " · " + b.score + "점" : ""; }
+  function hud(){
+    $("lv").textContent = st.lv + "단계"; $("bar").style.width = Math.min(100, st.got / NEED * 100) + "%"; $("sc").textContent = st.score + "점";
+    $("life").textContent = "❤️".repeat(LIVES - st.bad) + "🖤".repeat(st.bad);
+  }
+
+  // ---------- 그리기 ----------
+  function rr(x, y, w, h, r){ g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+  function food(f, x, y, rot){
+    g.save(); g.translate(x, y); g.rotate(rot);
+    if (f.k === "chicken"){                       // 구운 닭가슴살
+      g.fillStyle = "#e9b987"; g.beginPath(); g.moveTo(-17, -4); g.bezierCurveTo(-16, -17, 6, -17, 16, -8); g.bezierCurveTo(22, -1, 14, 13, 0, 13); g.bezierCurveTo(-11, 13, -18, 6, -17, -4); g.fill();
+      g.strokeStyle = "#a9713c"; g.lineWidth = 2.4; g.lineCap = "round"; [-8, 0, 8].forEach(function(dx){ g.beginPath(); g.moveTo(dx - 4, -8); g.lineTo(dx + 3, 7); g.stroke(); });
+      g.fillStyle = "rgba(255,255,255,.35)"; g.beginPath(); g.ellipse(-6, -8, 6, 2.5, -.3, 0, 7); g.fill();
+    } else if (f.k === "pbar"){                   // 프로틴바
+      g.fillStyle = "#3b6fe0"; rr(-21, -11, 42, 22, 5); g.fill(); g.fillStyle = "#274fa8"; g.fillRect(-21, -11, 6, 22); g.fillRect(15, -11, 6, 22);
+      g.fillStyle = "#fff"; g.font = "800 9px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("PROTEIN", 0, .5);
+    } else { g.font = "30px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(f.e, 0, 2); }
+    g.restore();
+    g.font = "700 10.5px sans-serif"; g.textAlign = "center"; g.textBaseline = "top"; g.fillStyle = "rgba(255,255,255,.82)"; g.fillText(f.n, x, y + 19);
+  }
+  // 캐릭터: 고개를 뒤로 젖히고 입을 하늘로 크게 벌린다
+  function hero(x, open, sick, t){
+    var bob = Math.sin(t * 7) * 1.5, y = GROUND;
+    g.save(); g.translate(x, y);
+    g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(0, 2, 30, 6, 0, 0, 7); g.fill();
+    // 다리 · 몸
+    g.strokeStyle = "#2c3340"; g.lineWidth = 8; g.lineCap = "round"; g.beginPath(); g.moveTo(-9, -22); g.lineTo(-11, -3); g.moveTo(9, -22); g.lineTo(11, -3); g.stroke();
+    g.fillStyle = "#c8f251"; rr(-19, -52 + bob, 38, 34, 12); g.fill();
+    // 팔 (위로 번쩍)
+    g.strokeStyle = "#ffd9b8"; g.lineWidth = 7; g.beginPath(); g.moveTo(-17, -44 + bob); g.lineTo(-37, -66 + bob); g.moveTo(17, -44 + bob); g.lineTo(37, -66 + bob); g.stroke();
+    // 머리 (뒤로 젖힘)
+    var hy = -82 + bob;
+    g.fillStyle = "#5a3d2b"; g.beginPath(); g.ellipse(-33, hy + 20, 11, 13, .5, 0, 7); g.ellipse(33, hy + 20, 11, 13, -.5, 0, 7); g.fill();        // 뒤로 넘어간 머리카락
+    g.fillStyle = sick ? "#b9d99a" : "#ffd9b8"; g.beginPath(); g.ellipse(0, hy, 38, 32, 0, 0, 7); g.fill();
+    // 눈 (입 아래, 살짝 눌린 모양) · 볼
+    g.strokeStyle = "#3a2a22"; g.lineWidth = 3; g.lineCap = "round";
+    if (sick){ [-17, 17].forEach(function(ex){ g.beginPath(); g.moveTo(ex - 5, hy + 11); g.lineTo(ex + 5, hy + 19); g.moveTo(ex + 5, hy + 11); g.lineTo(ex - 5, hy + 19); g.stroke(); }); }
+    else { [-17, 17].forEach(function(ex){ g.beginPath(); g.arc(ex, hy + 19, 6, Math.PI * 1.12, Math.PI * 1.88); g.stroke(); }); }
+    g.fillStyle = "rgba(255,120,120,.5)"; g.beginPath(); g.ellipse(-27, hy + 20, 6, 3.5, 0, 0, 7); g.ellipse(27, hy + 20, 6, 3.5, 0, 0, 7); g.fill();
+    // 아주 큰 입 (하늘 쪽)
+    var mw = 36, mh = 5 + 21 * open, my = hy - 17;
+    g.fillStyle = "#7a1f2b"; g.beginPath(); g.ellipse(0, my, mw, mh, 0, 0, 7); g.fill();
+    if (open > .35){
+      g.save(); g.beginPath(); g.ellipse(0, my, mw, mh, 0, 0, 7); g.clip();
+      g.fillStyle = "#ff8f9c"; g.beginPath(); g.ellipse(0, my + mh * .75, mw * .62, mh * .7, 0, 0, 7); g.fill();       // 혀
+      g.fillStyle = "#fff"; rr(-17, my - mh - 2, 34, 9, 3); g.fill();                                                    // 윗니
+      g.restore();
+    }
+    g.strokeStyle = "#e8a98a"; g.lineWidth = 3; g.beginPath(); g.ellipse(0, my, mw, mh, 0, 0, 7); g.stroke();
+    g.restore();
+  }
+  function paint(){
+    var sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, "#152742"); sky.addColorStop(1, "#27496b"); g.fillStyle = sky; g.fillRect(0, 0, W, H);
+    g.fillStyle = "rgba(255,255,255,.07)"; [[60, 70, 44], [250, 120, 56], [150, 210, 38]].forEach(function(c){ var cx = (c[0] + st.t * 6) % (W + 120) - 60; g.beginPath(); g.ellipse(cx, c[1], c[2], c[2] * .36, 0, 0, 7); g.fill(); });
+    g.fillStyle = "#1d2b1a"; g.fillRect(0, GROUND, W, H - GROUND); g.fillStyle = "#3d5a2a"; g.fillRect(0, GROUND, W, 5);
+    st.items.forEach(function(it){ food(it.f, it.x, it.y, it.rot); });
+    hero(st.x, st.chomp > 0 ? Math.abs(Math.cos(st.chomp * 26)) * .9 : 1, st.sick > 0, st.t);
+    st.pops.forEach(function(p){ g.globalAlpha = Math.max(0, p.life / .8); g.font = "800 17px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = p.c; g.fillText(p.t, p.x, p.y); g.globalAlpha = 1; });
+    if (st.banner > 0){ g.globalAlpha = Math.min(1, st.banner * 2); g.font = "800 38px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#c8f251"; g.fillText(st.lv + "단계!", W / 2, 190); g.font = "700 14px sans-serif"; g.fillStyle = "#fff"; g.fillText("더 빨라져요", W / 2, 224); g.globalAlpha = 1; }
+  }
+
+  // ---------- 진행 ----------
+  function spawn(){
+    var pool = Math.random() < badRate(st.lv) ? BAD : GOOD, f = pool[Math.floor(Math.random() * pool.length)];
+    st.items.push({f:f, x:26 + Math.random() * (W - 52), y:-24, v:speed(st.lv) * (.9 + Math.random() * .22), rot:(Math.random() - .5) * .5, vr:(Math.random() - .5) * 1.6});
+  }
+  function pop(t, c, x){ st.pops.push({t:t, c:c, x:Math.max(46, Math.min(W - 46, x)), y:GROUND - 150 - st.pops.length * 20, life:.8}); }
+  function step(dt){
+    st.t += dt;
+    var mv = 300 + st.lv * 12;
+    if (dragX != null){ var d = dragX - st.x, m = mv * 2.2 * dt; st.x += Math.abs(d) < m ? d : (d > 0 ? m : -m); }
+    else st.x += ((keys.r ? 1 : 0) - (keys.l ? 1 : 0)) * mv * dt;
+    st.x = Math.max(34, Math.min(W - 34, st.x));
+    if (st.chomp > 0) st.chomp -= dt; if (st.sick > 0) st.sick -= dt;
+    st.pops.forEach(function(p){ p.life -= dt; p.y -= 40 * dt; }); st.pops = st.pops.filter(function(p){ return p.life > 0; });
+    if (st.banner > 0){ st.banner -= dt; return; }                    // 단계가 오를 때 잠깐 숨 고르기
+    st.next -= dt; if (st.next <= 0){ spawn(); st.next = gap(st.lv) * (.8 + Math.random() * .4); }
+    var mouthY = GROUND - 99, keep = [];
+    st.items.forEach(function(it){
+      var py = it.y; it.y += it.v * dt; it.rot += it.vr * dt;
+      if (py < mouthY + 8 && it.y >= mouthY - 8 && Math.abs(it.x - st.x) < 38){ eat(it); return; }       // 입 높이를 지날 때 입 너비 안이면 먹는다
+      if (it.y < GROUND + 6) keep.push(it);
+    });
+    st.items = keep;
+  }
+  function eat(it){
+    st.chomp = .28;
+    if (it.f.good){
+      st.score += 10 * st.lv; st.got++; pop("냠! +" + 10 * st.lv, "#c8f251", st.x);
+      if (st.got >= NEED){
+        if (st.lv >= MAXLV){ hud(); end(true); return; }
+        st.lv++; st.got = 0; st.items = []; st.banner = 1.1; st.next = .3;
+      }
+    } else {
+      st.bad++; st.sick = .7; pop("웩! " + it.f.n, "#f2675a", st.x); if (navigator.vibrate) try { navigator.vibrate(80); } catch(e){}
+      if (st.bad >= LIVES){ hud(); end(false); return; }
+    }
+    hud();
+  }
+  function end(clear){
+    st.on = false; var b = best(), mine = {lv:st.lv, score:st.score, clear:clear};
+    if (st.score > (b.score || 0)){ try { localStorage.setItem(BEST, JSON.stringify(mine)); } catch(e){} }
+    $("oTitle").textContent = clear ? "10단계 클리어! 🎉" : "앗, 배탈났어요 🤢";
+    $("oText").textContent = (clear ? "끝까지 좋은 음식만 골라 먹었어요. " : st.lv + "단계에서 끝났어요. ") + st.score + "점";
+    $("oEat").classList.add("hidden"); $("go").textContent = "다시 하기"; $("over").classList.remove("hidden"); drawBest();
+  }
+  function loop(ts){
+    var dt = Math.min(.05, (ts - last) / 1000 || 0); last = ts;
+    if (st.on) step(dt); else st.t += dt;
+    paint(); raf = requestAnimationFrame(loop);
+  }
+  function startGame(){ st = fresh(); st.on = true; dragX = null; $("over").classList.add("hidden"); hud(); }
+  $("go").addEventListener("click", startGame);
+
+  // ---------- 조작: 버튼 누르고 있기 · 화면 끌기 · 방향키 ----------
+  function hold(id, k){
+    var b = $(id), on = function(e){ e.preventDefault(); dragX = null; keys[k] = true; }, off = function(){ keys[k] = false; };
+    b.addEventListener("pointerdown", on); ["pointerup", "pointerleave", "pointercancel"].forEach(function(n){ b.addEventListener(n, off); }); b.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+  }
+  hold("L", "l"); hold("R", "r");
+  function toX(e){ var r = cv.getBoundingClientRect(); return (e.clientX - r.left) / r.width * W; }
+  cv.addEventListener("pointerdown", function(e){ if (!st.on) return; dragX = toX(e); try { cv.setPointerCapture(e.pointerId); } catch(x){} });
+  cv.addEventListener("pointermove", function(e){ if (st.on && dragX != null) dragX = toX(e); });
+  ["pointerup", "pointercancel"].forEach(function(n){ cv.addEventListener(n, function(){ dragX = null; }); });
+  document.addEventListener("keydown", function(e){ if (e.key === "ArrowLeft") keys.l = true; else if (e.key === "ArrowRight") keys.r = true; else if ((e.key === " " || e.key === "Enter") && !st.on) startGame(); });
+  document.addEventListener("keyup", function(e){ if (e.key === "ArrowLeft") keys.l = false; else if (e.key === "ArrowRight") keys.r = false; });
+  document.addEventListener("visibilitychange", function(){ last = 0; keys.l = keys.r = false; });
+
+  st = fresh(); hud(); drawBest(); raf = requestAnimationFrame(loop);
+  window.__catch = {state:function(){ return st; }, foods:FOODS};      // 점검용
+})();
+</script>
+</body>
+</html>

@@ -30,6 +30,9 @@
   nav{display:flex;gap:6px;margin-bottom:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px}
   nav a{flex:1;text-align:center;padding:11px 4px;border-radius:10px;color:var(--accent);background:rgba(200,242,81,.10);text-decoration:none;font-weight:700;font-size:13.5px;white-space:nowrap}
   nav a.on{background:var(--accent);color:#10130a}
+  .games{display:flex;gap:6px;margin-bottom:10px}
+  .games a{flex:1;text-align:center;padding:9px 4px;border-radius:99px;border:1px solid var(--line);color:var(--muted);text-decoration:none;font-weight:700;font-size:13.5px}
+  .games a.on{border-color:var(--accent);color:var(--accent);background:rgba(200,242,81,.08)}
   .back{display:inline-block;color:var(--muted);text-decoration:none;font-weight:700;font-size:14px;padding:6px 2px 10px}
   button,.btn{font:inherit;font-weight:700;font-size:15px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--text);padding:10px 14px;min-height:46px;cursor:pointer;touch-action:manipulation}
   button.primary,.btn.primary{background:var(--accent);border-color:var(--accent);color:#10130a}
@@ -93,6 +96,7 @@
     <a href="hh.html">HH</a>
   </nav>
   <a class="back hidden" id="mBack" href="diet.html">← 내 기록으로</a>
+  <div class="games"><a href="game.html" class="on">🪜 천국의 계단</a><a href="catch.html">😋 받아먹기</a></div>
   <div id="msg" class="muted" style="margin-bottom:8px"></div>
 
   <!-- 참가하기 -->
@@ -142,7 +146,7 @@
 <script src="vendor/supabase.js"></script>
 <script src="media.js?v=1"></script>
 <script src="game-char.js?v=1"></script>
-<script src="app.js?v=12021851"></script>
+<script src="app.js?v=12031001"></script>
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
