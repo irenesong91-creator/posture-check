@@ -78,6 +78,7 @@
   .cam input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
   .cam.busy,.pcam.busy{opacity:.5;pointer-events:none}
   .pcam{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);border-radius:12px;min-height:48px;font-weight:700;font-size:15px;margin-bottom:10px;background:#0f1216}
+  .tpick{position:relative;overflow:hidden;text-align:right;color:var(--muted);font-size:12.5px;font-weight:700;text-decoration:underline;margin:-4px 2px 10px;padding:4px 0} .tpick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
   .pcam small{font-weight:600;font-size:12.5px;color:var(--muted)} .pcam input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
   #pMsg:empty{display:none}
   .mbox{margin-top:12px} .mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px} .mgrid:empty{display:none}
@@ -126,7 +127,8 @@
     <div class="card">
       <div class="ename"><h2 id="eName"></h2><button id="toList" type="button">← 종목 목록</button></div>
       <div class="pcam" id="pCam" role="button">📷 사진 · 영상 찍기<small id="pCnt"></small><input type="file" id="mIn2" accept="image/*,video/*" multiple aria-label="동작 사진과 영상 추가"></div>
-      <div class="pcam hidden" id="pTrk" role="button">📈 궤적 측정<small>바벨이 지나간 길</small><input type="file" id="tIn" accept="video/*" aria-label="궤적을 측정할 영상 고르기"></div>
+      <div class="pcam hidden" id="pTrk" role="button">📈 궤적 측정<small>바로 촬영</small><input type="file" id="tIn" accept="video/*" capture="environment" aria-label="궤적을 측정할 영상 촬영하기"></div>
+      <div class="tpick hidden" id="pTrk2">찍어 둔 영상으로 측정하기<input type="file" id="tIn2" accept="video/*" aria-label="궤적을 측정할 영상을 갤러리에서 고르기"></div>
       <div id="pMsg" class="muted" style="margin:-4px 0 10px;min-height:0"></div>
       <div id="eRec"></div>
       <div class="seg" id="eEq" role="group" aria-label="무게 종류"></div>
@@ -147,8 +149,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="media.js?v=1"></script>
-<script src="track.js?v=12031612"></script>
-<script src="app.js?v=12031612"></script>
+<script src="track.js?v=12031621"></script>
+<script src="app.js?v=12031621"></script>
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
@@ -434,12 +436,14 @@
     });
   }
   // 궤적 측정: 영상은 올리지 않고, 선이 그려진 사진만 오늘 수업 기록에 붙인다 (지금은 관리자 계정에서만)
-  App.trainerStatus().then(function(st){ if (st === "owner" && window.HHTrack) $("pTrk").classList.remove("hidden"); }, function(){});
-  $("tIn").addEventListener("change", function(e){
+  App.trainerStatus().then(function(st){ if (st === "owner" && window.HHTrack){ $("pTrk").classList.remove("hidden"); $("pTrk2").classList.remove("hidden"); } }, function(){});
+  $("tIn2").addEventListener("change", trkPick);
+  $("tIn").addEventListener("change", trkPick);
+  function trkPick(e){
     var f = (e.target.files || [])[0]; e.target.value = ""; if (!f || !member) return;
     if (media.length >= M.MEDIA_MAX){ mNote("수업당 " + M.MEDIA_MAX + "개까지만 올릴 수 있어요. 사진을 하나 지운 뒤 측정해 주세요.", "var(--bad)"); return; }
     HHTrack.open(f, {name:cur ? cur.name : "", saveLabel:"수업 기록에 저장", onSave:function(img, r){ img._track = {k:"track", n:cur ? cur.name : "", sway:r ? Math.round(r.sway * 10) / 10 : null, lift:r ? Math.round(r.lift) : null}; onPick({target:{files:[img], value:""}}); }});
-  });
+  }
   function onPick(e){
     var files = Array.prototype.slice.call(e.target.files || []); e.target.value = "";
     if (!files.length || mBusy || !member) return;
