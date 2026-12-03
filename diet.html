@@ -30,16 +30,21 @@
   nav{display:flex;gap:6px;margin-bottom:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px}
   nav a{flex:1;text-align:center;padding:11px 4px;border-radius:10px;color:var(--accent);background:rgba(200,242,81,.10);text-decoration:none;font-weight:700;font-size:13.5px;white-space:nowrap}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
-  .wk{border-top:1px solid var(--line);padding:11px 0 10px;display:flex;gap:12px}
-  .wk:first-child{border-top:0}
-  .wk .no{flex:none;width:52px;font-weight:800;font-size:14px;color:var(--muted);padding-top:1px}
-  .wk.now .no{color:var(--accent)} .wk .no small{display:block;font-size:10.5px;font-weight:700;color:var(--accent);margin-top:2px}
-  .wk .bd{flex:1;min-width:0;font-size:14.5px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
-  .wk .bd .gl{display:block;margin-top:5px;color:var(--accent);font-weight:600}
-  .wk .bd .gl i{font-style:normal;font-size:11px;font-weight:800;border:1px solid rgba(200,242,81,.45);border-radius:6px;padding:1px 6px;margin-right:6px;vertical-align:1px}
-  .wk .bd .none{color:var(--muted)}
-  .wkf label{display:block;font-size:12px;color:var(--muted);font-weight:700;margin:8px 0 4px}
-  .wkf textarea{min-height:64px} .wkf input[type=text]{min-height:44px}
+  .mpnav{display:flex;align-items:center;gap:6px;margin:8px 0 10px}
+  .mpnav b{flex:1;text-align:center;font-size:14px} .mpnav button{flex:none;width:40px;min-height:36px;padding:0}
+  .mpgoal{border:1px solid rgba(200,242,81,.45);background:rgba(200,242,81,.07);border-radius:12px;padding:11px 13px;margin-bottom:4px}
+  .mpgoal small{display:block;font-size:11.5px;font-weight:800;color:var(--accent);margin-bottom:3px}
+  .mpgoal b{display:block;font-size:16px;line-height:1.45;color:var(--accent);white-space:pre-wrap;overflow-wrap:anywhere}
+  .mpgoal.none{border-style:dashed;border-color:var(--line);background:transparent} .mpgoal.none b{color:var(--muted);font-weight:600;font-size:14px}
+  .mpw{border-top:1px solid var(--line);padding:12px 0 11px} .mpgoal + .mpw{border-top:0}
+  .mpw .no{font-size:12px;font-weight:800;color:var(--muted);margin-bottom:4px} .mpw .no i{font-style:normal;color:var(--accent);margin-left:6px}
+  .mpw.now .no{color:var(--accent)}
+  .mpw h3{font-size:15.5px;margin:0 0 4px;line-height:1.4;overflow-wrap:anywhere}
+  .mpw p{margin:0;font-size:14.5px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;color:#d5dae0}
+  .mpw .none{color:var(--muted);font-size:13.5px}
+  .mpf label{display:block;font-size:12px;color:var(--muted);font-weight:700;margin:10px 0 4px}
+  .mpf textarea{min-height:96px} .mpf input[type=text]{min-height:44px}
+  .mpf .wkh{font-size:13px;font-weight:800;color:var(--accent);margin:16px 0 -4px;padding-top:12px;border-top:1px solid var(--line)}
   h1{font-size:20px;margin:0;letter-spacing:-.02em}
   h2{font-size:15px;margin:0}
   .muted{color:var(--muted);font-size:13px;line-height:1.55}
@@ -366,7 +371,9 @@
       </div>
     </div>
 
-    <div class="card hidden" id="wkCard"><h2 style="margin:0 0 4px">주차별 진행 운동 · 목표</h2><div id="wkView"></div></div>
+    <div class="card hidden" id="wkCard"><h2 style="margin:0">이달의 목표 · 주차별 진행</h2>
+      <div class="mpnav"><button class="ghost sm" id="mpPrev" type="button" aria-label="이전 달">‹</button><b id="mpMonth"></b><button class="ghost sm" id="mpNext" type="button" aria-label="다음 달">›</button></div>
+      <div id="wkView"></div></div>
     <a id="gameLink" class="btn ghost hidden" href="game.html" style="display:flex;width:100%;margin-bottom:10px;border-color:#3a4a26;color:var(--accent)">🎮 게임 하러 가기 (천국의 계단 · 받아먹기)</a>
     <div class="seg" id="paneTabs" style="margin-bottom:12px">
       <button type="button" data-p="diet" class="on">식단</button>
@@ -1831,22 +1838,50 @@
   function out(){ App.signOut().then(function(){ location.href = here(); }, function(){ location.href = here(); }); }
   $("outBtn1").addEventListener("click", out); $("outBtn2").addEventListener("click", out);
 
-  function wkNow(d){ if (!d || !d.start) return 0; var t0 = new Date(d.start + "T00:00:00"), n = new Date(); n.setHours(0,0,0,0); var k = Math.floor((n - t0) / 6048e5) + 1; return k >= 1 ? k : 0; }
-  function wkDraw(box, d){
-    box.textContent = ""; var now = wkNow(d), any = false;
-    (d && d.weeks || []).forEach(function(w, i){
-      var ex = (w.ex || "").trim(), goal = (w.goal || "").trim(); if (ex || goal) any = true;
-      var r = el("div", "wk" + (now === i + 1 ? " now" : "")), no = el("div", "no", (i + 1) + "주차"); if (now === i + 1) no.appendChild(el("small", null, "이번 주"));
-      var bd = el("div", "bd"); if (ex) bd.appendChild(document.createTextNode(ex)); else if (!goal) bd.appendChild(el("span", "none", "아직 비어 있어요"));
-      if (goal){ var g = el("span", "gl"); g.appendChild(el("i", null, "목표")); g.appendChild(document.createTextNode(goal)); bd.appendChild(g); }
-      r.appendChild(no); r.appendChild(bd); box.appendChild(r);
-    });
-    return any;
+  // 달별 계획: {months:{"2026-12":{goal, weeks:[{title, text}]}}}. 예전 모양({start, weeks:[{ex, goal}]})은 그 달로 옮겨 읽는다.
+  function mpKey(d){ return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); }
+  function mpShift(k, n){ var p = k.split("-"), d = new Date(+p[0], +p[1] - 1 + n, 1); return mpKey(d); }
+  function mpLabel(k){ var p = k.split("-"); return p[0] + "년 " + (+p[1]) + "월"; }
+  function mpNorm(d){
+    var out = {months:{}};
+    if (d && d.months) Object.keys(d.months).forEach(function(k){ var m = d.months[k] || {}; if (/^\d{4}-\d{2}$/.test(k)) out.months[k] = {goal:String(m.goal || ""), weeks:(Array.isArray(m.weeks) ? m.weeks : []).slice(0, 6).map(function(w){ return {title:String(w.title || ""), text:String(w.text || "")}; })}; });
+    else if (d && Array.isArray(d.weeks)){
+      var k = /^\d{4}-\d{2}/.test(d.start || "") ? d.start.slice(0, 7) : mpKey(new Date());
+      out.months[k] = {goal:"", weeks:d.weeks.slice(0, 6).map(function(w){
+        var t = String(w.ex || "").trim(), nl = t.indexOf("\n"), title = "";
+        if (nl > 0 && nl <= 30){ title = t.slice(0, nl).trim(); t = t.slice(nl + 1).trim(); }      // 첫 줄이 짧으면 주제로
+        if (w.goal) t += (t ? "\n" : "") + "목표: " + String(w.goal).trim();
+        return {title:title, text:t};
+      })};
+    }
+    return out;
   }
+  function mpHas(m){ return !!m && (!!m.goal.trim() || m.weeks.some(function(w){ return w.title.trim() || w.text.trim(); })); }
+  function mpDraw(box, m, key, all){
+    box.textContent = ""; m = m || {goal:"", weeks:[]};
+    var now = key === mpKey(new Date()) ? Math.min(Math.floor((new Date().getDate() - 1) / 7) + 1, Math.max(m.weeks.length, 4)) : 0;
+    var g = el("div", "mpgoal" + (m.goal.trim() ? "" : " none")); g.appendChild(el("small", null, (+key.split("-")[1]) + "월의 목표")); g.appendChild(el("b", null, m.goal.trim() || "아직 정하지 않았어요"));
+    if (all || m.goal.trim()) box.appendChild(g);
+    var n = all ? Math.max(4, m.weeks.length) : m.weeks.length;
+    for (var i = 0; i < n; i++){
+      var w = m.weeks[i] || {title:"", text:""}, has = w.title.trim() || w.text.trim(); if (!has && !all) continue;
+      var r = el("div", "mpw" + (now === i + 1 ? " now" : "")), no = el("div", "no", (i + 1) + "주차"); if (now === i + 1) no.appendChild(el("i", null, "이번 주"));
+      r.appendChild(no); if (w.title.trim()) r.appendChild(el("h3", null, w.title.trim())); if (w.text.trim()) r.appendChild(el("p", null, w.text.trim()));
+      if (!has) r.appendChild(el("div", "none", "아직 비어 있어요")); box.appendChild(r);
+    }
+  }
+  var mpAll = {months:{}}, mpKeys = [], mpAt = 0;      // 회원 화면: 내용이 있는 달만 넘겨 본다
+  function mpPaint(){ var k = mpKeys[mpAt]; $("mpMonth").textContent = mpLabel(k) + (k === mpKey(new Date()) ? " · 이번 달" : ""); $("mpPrev").disabled = mpAt <= 0; $("mpNext").disabled = mpAt >= mpKeys.length - 1; $("wkCard").querySelector(".mpnav").classList.toggle("hidden", mpKeys.length < 2 && k === mpKey(new Date())); mpDraw($("wkView"), mpAll.months[k], k, false); }
+  $("mpPrev").addEventListener("click", function(){ if (mpAt > 0){ mpAt--; mpPaint(); } });
+  $("mpNext").addEventListener("click", function(){ if (mpAt < mpKeys.length - 1){ mpAt++; mpPaint(); } });
   function start(m, asTrainer){
     member = m; mode = asTrainer ? "trainer" : "member";
     $("wkCard").classList.add("hidden");
-    if (!asTrainer) App.getWeekPlan(m.id).then(function(d){ if (member === m && d && wkDraw($("wkView"), d)) $("wkCard").classList.remove("hidden"); }, function(){});
+    if (!asTrainer) App.getWeekPlan(m.id).then(function(d){
+      if (member !== m) return; mpAll = mpNorm(d); mpKeys = Object.keys(mpAll.months).filter(function(k){ return mpHas(mpAll.months[k]); }).sort(); if (!mpKeys.length) return;
+      var t = mpKeys.indexOf(mpKey(new Date())); if (t < 0){ var past = mpKeys.filter(function(k){ return k <= mpKey(new Date()); }); t = past.length ? past.length - 1 : 0; }
+      mpAt = t; mpPaint(); $("wkCard").classList.remove("hidden");
+    }, function(){});
     $("trainerNav").classList.toggle("hidden", !asTrainer); $("gameLink").classList.toggle("hidden", !!asTrainer || !!(member && member.ended_at));
     $("backLink").classList.toggle("hidden", !asTrainer); $("backLink").href = "members.html?m=" + encodeURIComponent(m.id);
     $("outBtn2").classList.toggle("hidden", asTrainer);

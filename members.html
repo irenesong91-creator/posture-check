@@ -44,16 +44,21 @@
   .ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
   .danger{background:transparent;color:var(--bad);border:1px solid var(--line)}
   .sm{min-height:36px;padding:5px 12px;font-size:13px}
-  .wk{border-top:1px solid var(--line);padding:11px 0 10px;display:flex;gap:12px}
-  .wk:first-child{border-top:0}
-  .wk .no{flex:none;width:52px;font-weight:800;font-size:14px;color:var(--muted);padding-top:1px}
-  .wk.now .no{color:var(--accent)} .wk .no small{display:block;font-size:10.5px;font-weight:700;color:var(--accent);margin-top:2px}
-  .wk .bd{flex:1;min-width:0;font-size:14.5px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
-  .wk .bd .gl{display:block;margin-top:5px;color:var(--accent);font-weight:600}
-  .wk .bd .gl i{font-style:normal;font-size:11px;font-weight:800;border:1px solid rgba(200,242,81,.45);border-radius:6px;padding:1px 6px;margin-right:6px;vertical-align:1px}
-  .wk .bd .none{color:var(--muted)}
-  .wkf label{display:block;font-size:12px;color:var(--muted);font-weight:700;margin:8px 0 4px}
-  .wkf textarea{min-height:64px} .wkf input[type=text]{min-height:44px}
+  .mpnav{display:flex;align-items:center;gap:6px;margin:8px 0 10px}
+  .mpnav b{flex:1;text-align:center;font-size:14px} .mpnav button{flex:none;width:40px;min-height:36px;padding:0}
+  .mpgoal{border:1px solid rgba(200,242,81,.45);background:rgba(200,242,81,.07);border-radius:12px;padding:11px 13px;margin-bottom:4px}
+  .mpgoal small{display:block;font-size:11.5px;font-weight:800;color:var(--accent);margin-bottom:3px}
+  .mpgoal b{display:block;font-size:16px;line-height:1.45;color:var(--accent);white-space:pre-wrap;overflow-wrap:anywhere}
+  .mpgoal.none{border-style:dashed;border-color:var(--line);background:transparent} .mpgoal.none b{color:var(--muted);font-weight:600;font-size:14px}
+  .mpw{border-top:1px solid var(--line);padding:12px 0 11px} .mpgoal + .mpw{border-top:0}
+  .mpw .no{font-size:12px;font-weight:800;color:var(--muted);margin-bottom:4px} .mpw .no i{font-style:normal;color:var(--accent);margin-left:6px}
+  .mpw.now .no{color:var(--accent)}
+  .mpw h3{font-size:15.5px;margin:0 0 4px;line-height:1.4;overflow-wrap:anywhere}
+  .mpw p{margin:0;font-size:14.5px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;color:#d5dae0}
+  .mpw .none{color:var(--muted);font-size:13.5px}
+  .mpf label{display:block;font-size:12px;color:var(--muted);font-weight:700;margin:10px 0 4px}
+  .mpf textarea{min-height:96px} .mpf input[type=text]{min-height:44px}
+  .mpf .wkh{font-size:13px;font-weight:800;color:var(--accent);margin:16px 0 -4px;padding-top:12px;border-top:1px solid var(--line)}
   .row{display:flex;gap:8px}
   .row>*{flex:1;min-width:0}
   dl.prof{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:12px 0 0;font-size:14px}
@@ -224,15 +229,16 @@
 
     <div class="card hidden" id="wkCard">
       <div class="row" style="align-items:center">
-        <h2 class="grow">주차별 진행 운동 · 목표</h2>
+        <h2 class="grow">이달의 목표 · 주차별 진행</h2>
         <button class="ghost sm" id="wkEdit" type="button" style="flex:none">수정</button>
       </div>
-      <div id="wkView" style="margin-top:6px"></div>
-      <form id="wkForm" class="wkf hidden" style="margin-top:8px">
-        <label for="wkStart">1주차 시작일 (적으면 「이번 주」가 표시돼요)</label>
-        <input id="wkStart" type="date">
+      <div class="mpnav"><button class="ghost sm" id="mpPrev" type="button" aria-label="이전 달">‹</button><b id="mpMonth"></b><button class="ghost sm" id="mpNext" type="button" aria-label="다음 달">›</button></div>
+      <div id="wkView"></div>
+      <form id="wkForm" class="mpf hidden">
+        <label for="mpGoal">이 달의 목표</label>
+        <input id="mpGoal" type="text" maxlength="200" placeholder="예: 데드리프트를 허리 부담 없이 하기">
         <div id="wkRows"></div>
-        <div class="row" style="margin-top:10px">
+        <div class="row" style="margin-top:12px">
           <button class="ghost sm" type="button" id="wkAdd" style="flex:1">+ 주차 추가</button>
           <button class="ghost sm" type="button" id="wkDel" style="flex:1">− 마지막 주차 빼기</button>
         </div>
@@ -711,50 +717,70 @@
       loadPosture(); loadPrograms(); loadWeeks();
     }, function(err){ openList(); });
   }
-  function wkNow(d){ if (!d || !d.start) return 0; var t0 = new Date(d.start + "T00:00:00"), n = new Date(); n.setHours(0,0,0,0); var k = Math.floor((n - t0) / 6048e5) + 1; return k >= 1 ? k : 0; }
-  function wkDraw(box, d){
-    box.textContent = ""; var now = wkNow(d), any = false;
-    (d && d.weeks || []).forEach(function(w, i){
-      var ex = (w.ex || "").trim(), goal = (w.goal || "").trim(); if (ex || goal) any = true;
-      var r = el("div", "wk" + (now === i + 1 ? " now" : "")), no = el("div", "no", (i + 1) + "주차"); if (now === i + 1) no.appendChild(el("small", null, "이번 주"));
-      var bd = el("div", "bd"); if (ex) bd.appendChild(document.createTextNode(ex)); else if (!goal) bd.appendChild(el("span", "none", "아직 비어 있어요"));
-      if (goal){ var g = el("span", "gl"); g.appendChild(el("i", null, "목표")); g.appendChild(document.createTextNode(goal)); bd.appendChild(g); }
-      r.appendChild(no); r.appendChild(bd); box.appendChild(r);
-    });
-    return any;
+  // 달별 계획: {months:{"2026-12":{goal, weeks:[{title, text}]}}}. 예전 모양({start, weeks:[{ex, goal}]})은 그 달로 옮겨 읽는다.
+  function mpKey(d){ return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"); }
+  function mpShift(k, n){ var p = k.split("-"), d = new Date(+p[0], +p[1] - 1 + n, 1); return mpKey(d); }
+  function mpLabel(k){ var p = k.split("-"); return p[0] + "년 " + (+p[1]) + "월"; }
+  function mpNorm(d){
+    var out = {months:{}};
+    if (d && d.months) Object.keys(d.months).forEach(function(k){ var m = d.months[k] || {}; if (/^\d{4}-\d{2}$/.test(k)) out.months[k] = {goal:String(m.goal || ""), weeks:(Array.isArray(m.weeks) ? m.weeks : []).slice(0, 6).map(function(w){ return {title:String(w.title || ""), text:String(w.text || "")}; })}; });
+    else if (d && Array.isArray(d.weeks)){
+      var k = /^\d{4}-\d{2}/.test(d.start || "") ? d.start.slice(0, 7) : mpKey(new Date());
+      out.months[k] = {goal:"", weeks:d.weeks.slice(0, 6).map(function(w){
+        var t = String(w.ex || "").trim(), nl = t.indexOf("\n"), title = "";
+        if (nl > 0 && nl <= 30){ title = t.slice(0, nl).trim(); t = t.slice(nl + 1).trim(); }      // 첫 줄이 짧으면 주제로
+        if (w.goal) t += (t ? "\n" : "") + "목표: " + String(w.goal).trim();
+        return {title:title, text:t};
+      })};
+    }
+    return out;
   }
-  // 주차별 계획: 관리자 계정에서만 보인다 (링크로 들어온 다른 선생님에게는 카드가 없다)
-  var wk = null, WK_MIN = 4, WK_MAX = 12;
-  function wkBlank(){ var w = []; for (var i = 0; i < WK_MIN; i++) w.push({ex:"", goal:""}); return {start:"", weeks:w}; }
-  function wkShow(editing){ $("wkForm").classList.toggle("hidden", !editing); $("wkView").classList.toggle("hidden", editing); $("wkEdit").classList.toggle("hidden", editing); }
+  function mpHas(m){ return !!m && (!!m.goal.trim() || m.weeks.some(function(w){ return w.title.trim() || w.text.trim(); })); }
+  function mpDraw(box, m, key, all){
+    box.textContent = ""; m = m || {goal:"", weeks:[]};
+    var now = key === mpKey(new Date()) ? Math.min(Math.floor((new Date().getDate() - 1) / 7) + 1, Math.max(m.weeks.length, 4)) : 0;
+    var g = el("div", "mpgoal" + (m.goal.trim() ? "" : " none")); g.appendChild(el("small", null, (+key.split("-")[1]) + "월의 목표")); g.appendChild(el("b", null, m.goal.trim() || "아직 정하지 않았어요"));
+    if (all || m.goal.trim()) box.appendChild(g);
+    var n = all ? Math.max(4, m.weeks.length) : m.weeks.length;
+    for (var i = 0; i < n; i++){
+      var w = m.weeks[i] || {title:"", text:""}, has = w.title.trim() || w.text.trim(); if (!has && !all) continue;
+      var r = el("div", "mpw" + (now === i + 1 ? " now" : "")), no = el("div", "no", (i + 1) + "주차"); if (now === i + 1) no.appendChild(el("i", null, "이번 주"));
+      r.appendChild(no); if (w.title.trim()) r.appendChild(el("h3", null, w.title.trim())); if (w.text.trim()) r.appendChild(el("p", null, w.text.trim()));
+      if (!has) r.appendChild(el("div", "none", "아직 비어 있어요")); box.appendChild(r);
+    }
+  }
+  // 관리자 계정에서만 보인다 (링크로 들어온 다른 선생님에게는 카드가 없다)
+  var wk = {months:{}}, mpCur = "", WK_MIN = 4, WK_MAX = 6;
+  function mpMonthOf(){ var m = wk.months[mpCur] || {goal:"", weeks:[]}; return {goal:m.goal, weeks:m.weeks.slice()}; }
+  function wkShow(editing){ $("wkForm").classList.toggle("hidden", !editing); $("wkView").classList.toggle("hidden", editing); $("wkEdit").classList.toggle("hidden", editing); $("mpPrev").disabled = $("mpNext").disabled = editing; }
+  function mpPaint(){ $("mpMonth").textContent = mpLabel(mpCur) + (mpCur === mpKey(new Date()) ? " · 이번 달" : ""); mpDraw($("wkView"), wk.months[mpCur], mpCur, true); }
   function loadWeeks(){
     $("wkCard").classList.add("hidden"); if (role !== "owner") return;
-    var m = cur; wk = wkBlank(); say($("wkMsg"), ""); wkShow(false);
-    App.getWeekPlan(m.id).then(function(d){
-      if (cur !== m) return;
-      if (d && Array.isArray(d.weeks) && d.weeks.length) wk = {start:d.start || "", weeks:d.weeks.slice(0, WK_MAX).map(function(w){ return {ex:String(w.ex || ""), goal:String(w.goal || "")}; })};
-      while (wk.weeks.length < WK_MIN) wk.weeks.push({ex:"", goal:""});
-      wkDraw($("wkView"), wk); $("wkCard").classList.remove("hidden");
-    }, function(){});
+    var m = cur; wk = {months:{}}; mpCur = mpKey(new Date()); say($("wkMsg"), ""); wkShow(false);
+    App.getWeekPlan(m.id).then(function(d){ if (cur !== m) return; wk = mpNorm(d); mpPaint(); $("wkCard").classList.remove("hidden"); }, function(){});
   }
   function wkRows(ws){
     var box = $("wkRows"); box.textContent = "";
     ws.forEach(function(w, i){
-      var a = el("label", null, (i + 1) + "주차 · 진행 운동"), t = el("textarea"); t.maxLength = 500; t.value = w.ex; t.placeholder = "예: 스쿼트 자세 잡기, 힙힌지, 랫풀다운"; t.dataset.k = "ex";
-      var b = el("label", null, (i + 1) + "주차 · 목표"), g = el("input"); g.type = "text"; g.maxLength = 200; g.value = w.goal; g.placeholder = "예: 맨몸 스쿼트 15회 3세트"; g.dataset.k = "goal";
-      box.appendChild(a); box.appendChild(t); box.appendChild(b); box.appendChild(g);
+      box.appendChild(el("div", "wkh", (i + 1) + "주차"));
+      var a = el("label", null, "주제"), g = el("input"); g.type = "text"; g.maxLength = 60; g.value = w.title; g.placeholder = "예: 고관절 굴곡이 중요한 이유";
+      var b = el("label", null, "진행 운동 · 설명"), t = el("textarea"); t.maxLength = 1000; t.value = w.text; t.placeholder = "예: 힙힌지, 싱글레그 데드리프트\n한 발로 밸런스를 잡으며 힙힌지 하는 걸 잡았어요.";
+      box.appendChild(a); box.appendChild(g); box.appendChild(b); box.appendChild(t);
     });
     $("wkAdd").disabled = ws.length >= WK_MAX; $("wkDel").disabled = ws.length <= 1;
   }
-  function wkRead(){ var out = [], f = $("wkRows").querySelectorAll("textarea,input"); for (var i = 0; i < f.length; i += 2) out.push({ex:f[i].value.trim(), goal:f[i + 1].value.trim()}); return out; }
-  $("wkEdit").addEventListener("click", function(){ $("wkStart").value = wk.start || ""; wkRows(wk.weeks); say($("wkMsg"), ""); wkShow(true); });
+  function wkRead(){ var out = [], f = $("wkRows").querySelectorAll("input,textarea"); for (var i = 0; i < f.length; i += 2) out.push({title:f[i].value.trim(), text:f[i + 1].value.trim()}); return out; }
+  $("mpPrev").addEventListener("click", function(){ mpCur = mpShift(mpCur, -1); say($("wkMsg"), ""); mpPaint(); });
+  $("mpNext").addEventListener("click", function(){ mpCur = mpShift(mpCur, 1); say($("wkMsg"), ""); mpPaint(); });
+  $("wkEdit").addEventListener("click", function(){ var m = mpMonthOf(); while (m.weeks.length < WK_MIN) m.weeks.push({title:"", text:""}); $("mpGoal").value = m.goal; wkRows(m.weeks); say($("wkMsg"), ""); wkShow(true); });
   $("wkCancel").addEventListener("click", function(){ wkShow(false); });
-  $("wkAdd").addEventListener("click", function(){ var w = wkRead(); if (w.length < WK_MAX) w.push({ex:"", goal:""}); wkRows(w); });
+  $("wkAdd").addEventListener("click", function(){ var w = wkRead(); if (w.length < WK_MAX) w.push({title:"", text:""}); wkRows(w); });
   $("wkDel").addEventListener("click", function(){ var w = wkRead(); if (w.length > 1) w.pop(); wkRows(w); });
   $("wkForm").addEventListener("submit", function(e){
-    e.preventDefault(); var m = cur, next = {start:$("wkStart").value || "", weeks:wkRead()};
+    e.preventDefault(); var m = cur, key = mpCur, next = {months:Object.assign({}, wk.months)}, mon = {goal:$("mpGoal").value.trim(), weeks:wkRead()};
+    if (mpHas(mon)) next.months[key] = mon; else delete next.months[key];
     say($("wkMsg"), "저장하는 중…");
-    App.saveWeekPlan(m.id, next).then(function(){ if (cur !== m) return; wk = next; wkDraw($("wkView"), wk); wkShow(false); say($("wkMsg"), "저장했어요. 회원 화면에도 보여요.", "ok"); },
+    App.saveWeekPlan(m.id, next).then(function(){ if (cur !== m) return; wk = next; mpPaint(); wkShow(false); say($("wkMsg"), "저장했어요. 회원 화면에도 보여요.", "ok"); },
       function(err){ say($("wkMsg"), korErr(err), "err"); });
   });
   // 만료 회원: 수업은 끝났지만 앱은 계속 쓰는 회원. 트레이너 목록에서만 따로 모이고, 회원 화면은 그대로다.
