@@ -377,6 +377,7 @@
     <div class="card hidden" id="chgCard">
       <div class="mpnav" style="margin-bottom:10px"><button class="ghost sm" id="chgPrev" type="button" aria-label="이전 카드">‹</button><b id="chgTitle">내 몸의 변화</b><button class="ghost sm" id="chgNext" type="button" aria-label="다음 카드">›</button></div>
       <div id="chgView"></div>
+      <button class="ghost sm hidden" id="chgLetter" type="button" style="margin-top:12px;width:100%">💌 편지 다시 보기</button>
     </div>
     <a id="gameLink" class="btn ghost hidden" href="game.html" style="display:flex;width:100%;margin-bottom:10px;border-color:#3a4a26;color:var(--accent)">🎮 게임 하러 가기 (천국의 계단 · 받아먹기)</a>
     <div class="seg" id="paneTabs" style="margin-bottom:12px">
@@ -564,9 +565,9 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12031158"></script>
-<script src="change.js?v=12031158"></script>
-<script src="foods.js?v=12031158"></script>
+<script src="app.js?v=12031213"></script>
+<script src="change.js?v=12031213"></script>
+<script src="foods.js?v=12031213"></script>
 <script>
 (function(){
   "use strict";
@@ -1876,8 +1877,9 @@
   function chgPaint(){
     var r = chgRows[chgAt], one = chgRows.length < 2; $("chgTitle").textContent = "내 몸의 변화 · " + HHChange.md(r.created_at.slice(0, 10)) + " 받음";
     $("chgPrev").classList.toggle("hidden", one); $("chgNext").classList.toggle("hidden", one); $("chgPrev").disabled = chgAt >= chgRows.length - 1; $("chgNext").disabled = chgAt <= 0;
-    HHChange.draw($("chgView"), r.data);
+    HHChange.draw($("chgView"), r.data); $("chgLetter").classList.toggle("hidden", !(r.data && r.data.type === "month"));
   }
+  $("chgLetter").addEventListener("click", function(){ var r = chgRows[chgAt]; if (r) HHChange.letter(r.data); });
   $("chgPrev").addEventListener("click", function(){ if (chgAt < chgRows.length - 1){ chgAt++; chgPaint(); } });
   $("chgNext").addEventListener("click", function(){ if (chgAt > 0){ chgAt--; chgPaint(); } });
   var mpAll = {months:{}}, mpKeys = [], mpAt = 0;      // 회원 화면: 내용이 있는 달만 넘겨 본다
@@ -1888,7 +1890,12 @@
     member = m; mode = asTrainer ? "trainer" : "member";
     $("wkCard").classList.add("hidden");
     $("chgCard").classList.add("hidden");
-    if (!asTrainer && window.HHChange) App.listChangeCards(m.id).then(function(rows){ if (member !== m || !rows.length) return; chgRows = rows; chgAt = 0; chgPaint(); $("chgCard").classList.remove("hidden"); }, function(){});
+    if (!asTrainer && window.HHChange) App.listChangeCards(m.id).then(function(rows){ if (member !== m || !rows.length) return; chgRows = rows; chgAt = 0; chgPaint(); $("chgCard").classList.remove("hidden");
+      // 아직 열어 보지 않은 「이달의 변화」가 있으면 편지가 날아온다 (가장 최근 것 하나)
+      var seen = function(id){ try { return !!localStorage.getItem("hh-letter-" + id); } catch(e){ return true; } }, mark = function(id){ try { localStorage.setItem("hh-letter-" + id, "1"); } catch(e){} };
+      var fresh = rows.filter(function(r){ return r.data && r.data.type === "month" && !seen(r.id); })[0];
+      if (fresh){ rows.forEach(function(r){ if (r.data && r.data.type === "month") mark(r.id); }); setTimeout(function(){ if (member === m) HHChange.letter(fresh.data); }, 600); }
+    }, function(){});
     if (!asTrainer) App.getWeekPlan(m.id).then(function(d){
       if (member !== m) return; mpAll = mpNorm(d); mpKeys = Object.keys(mpAll.months).filter(function(k){ return mpHas(mpAll.months[k]); }).sort(); if (!mpKeys.length) return;
       var t = mpKeys.indexOf(mpKey(new Date())); if (t < 0){ var past = mpKeys.filter(function(k){ return k <= mpKey(new Date()); }); t = past.length ? past.length - 1 : 0; }
