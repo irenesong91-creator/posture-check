@@ -229,18 +229,18 @@
 
     <div class="card hidden" id="wkCard">
       <div class="row" style="align-items:center">
-        <h2 class="grow">이달의 목표 · 주차별 진행</h2>
+        <h2 class="grow">이달의 목표</h2>
         <button class="ghost sm" id="wkEdit" type="button" style="flex:none">수정</button>
       </div>
       <div class="mpnav"><button class="ghost sm" id="mpPrev" type="button" aria-label="이전 달">‹</button><b id="mpMonth"></b><button class="ghost sm" id="mpNext" type="button" aria-label="다음 달">›</button></div>
       <div id="wkView"></div>
       <form id="wkForm" class="mpf hidden">
         <label for="mpGoal">이 달의 목표</label>
-        <input id="mpGoal" type="text" maxlength="200" placeholder="예: 데드리프트를 허리 부담 없이 하기">
+        <textarea id="mpGoal" maxlength="300" style="min-height:64px" placeholder="예: 힙힌지 인지"></textarea>
         <div id="wkRows"></div>
         <div class="row" style="margin-top:12px">
-          <button class="ghost sm" type="button" id="wkAdd" style="flex:1">+ 주차 추가</button>
-          <button class="ghost sm" type="button" id="wkDel" style="flex:1">− 마지막 주차 빼기</button>
+          <button class="ghost sm" type="button" id="wkAdd" style="flex:1">+ 내용 추가</button>
+          <button class="ghost sm" type="button" id="wkDel" style="flex:1">− 마지막 내용 빼기</button>
         </div>
         <div class="row" style="margin-top:12px">
           <button class="primary" type="submit">저장</button>
@@ -723,7 +723,7 @@
   function mpLabel(k){ var p = k.split("-"); return p[0] + "년 " + (+p[1]) + "월"; }
   function mpNorm(d){
     var out = {months:{}};
-    if (d && d.months) Object.keys(d.months).forEach(function(k){ var m = d.months[k] || {}; if (/^\d{4}-\d{2}$/.test(k)) out.months[k] = {goal:String(m.goal || ""), weeks:(Array.isArray(m.weeks) ? m.weeks : []).slice(0, 6).map(function(w){ return {title:String(w.title || ""), text:String(w.text || "")}; })}; });
+    if (d && d.months) Object.keys(d.months).forEach(function(k){ var m = d.months[k] || {}; if (/^\d{4}-\d{2}$/.test(k)) out.months[k] = {goal:String(m.goal || ""), weeks:(Array.isArray(m.weeks) ? m.weeks : []).slice(0, 12).map(function(w){ return {title:String(w.title || ""), text:String(w.text || "")}; })}; });
     else if (d && Array.isArray(d.weeks)){
       var k = /^\d{4}-\d{2}/.test(d.start || "") ? d.start.slice(0, 7) : mpKey(new Date());
       out.months[k] = {goal:"", weeks:d.weeks.slice(0, 6).map(function(w){
@@ -738,19 +738,15 @@
   function mpHas(m){ return !!m && (!!m.goal.trim() || m.weeks.some(function(w){ return w.title.trim() || w.text.trim(); })); }
   function mpDraw(box, m, key, all){
     box.textContent = ""; m = m || {goal:"", weeks:[]};
-    var now = key === mpKey(new Date()) ? Math.min(Math.floor((new Date().getDate() - 1) / 7) + 1, Math.max(m.weeks.length, 4)) : 0;
     var g = el("div", "mpgoal" + (m.goal.trim() ? "" : " none")); g.appendChild(el("small", null, (+key.split("-")[1]) + "월의 목표")); g.appendChild(el("b", null, m.goal.trim() || "아직 정하지 않았어요"));
     if (all || m.goal.trim()) box.appendChild(g);
-    var n = all ? Math.max(4, m.weeks.length) : m.weeks.length;
-    for (var i = 0; i < n; i++){
-      var w = m.weeks[i] || {title:"", text:""}, has = w.title.trim() || w.text.trim(); if (!has && !all) continue;
-      var r = el("div", "mpw" + (now === i + 1 ? " now" : "")), no = el("div", "no", (i + 1) + "주차"); if (now === i + 1) no.appendChild(el("i", null, "이번 주"));
-      r.appendChild(no); if (w.title.trim()) r.appendChild(el("h3", null, w.title.trim())); if (w.text.trim()) r.appendChild(el("p", null, w.text.trim()));
-      if (!has) r.appendChild(el("div", "none", "아직 비어 있어요")); box.appendChild(r);
-    }
+    m.weeks.forEach(function(w){                    // 주차 구분 없이, 적은 순서대로
+      if (!w.title.trim() && !w.text.trim()) return;
+      var r = el("div", "mpw"); if (w.title.trim()) r.appendChild(el("h3", null, w.title.trim())); if (w.text.trim()) r.appendChild(el("p", null, w.text.trim())); box.appendChild(r);
+    });
   }
   // 관리자 계정에서만 보인다 (링크로 들어온 다른 선생님에게는 카드가 없다)
-  var wk = {months:{}}, mpCur = "", WK_MIN = 4, WK_MAX = 6;
+  var wk = {months:{}}, mpCur = "", WK_MIN = 1, WK_MAX = 12;
   function mpMonthOf(){ var m = wk.months[mpCur] || {goal:"", weeks:[]}; return {goal:m.goal, weeks:m.weeks.slice()}; }
   function wkShow(editing){ $("wkForm").classList.toggle("hidden", !editing); $("wkView").classList.toggle("hidden", editing); $("wkEdit").classList.toggle("hidden", editing); $("mpPrev").disabled = $("mpNext").disabled = editing; }
   function mpPaint(){ $("mpMonth").textContent = mpLabel(mpCur) + (mpCur === mpKey(new Date()) ? " · 이번 달" : ""); mpDraw($("wkView"), wk.months[mpCur], mpCur, true); }
@@ -762,8 +758,8 @@
   function wkRows(ws){
     var box = $("wkRows"); box.textContent = "";
     ws.forEach(function(w, i){
-      box.appendChild(el("div", "wkh", (i + 1) + "주차"));
-      var a = el("label", null, "주제"), g = el("input"); g.type = "text"; g.maxLength = 60; g.value = w.title; g.placeholder = "예: 고관절 굴곡이 중요한 이유";
+      box.appendChild(el("div", "wkh", "진행 내용 " + (i + 1)));
+      var a = el("label", null, "주제 (안 적어도 돼요)"), g = el("input"); g.type = "text"; g.maxLength = 60; g.value = w.title; g.placeholder = "예: 고관절 굴곡이 중요한 이유";
       var b = el("label", null, "진행 운동 · 설명"), t = el("textarea"); t.maxLength = 1000; t.value = w.text; t.placeholder = "예: 힙힌지, 싱글레그 데드리프트\n한 발로 밸런스를 잡으며 힙힌지 하는 걸 잡았어요.";
       box.appendChild(a); box.appendChild(g); box.appendChild(b); box.appendChild(t);
     });
@@ -777,7 +773,7 @@
   $("wkAdd").addEventListener("click", function(){ var w = wkRead(); if (w.length < WK_MAX) w.push({title:"", text:""}); wkRows(w); });
   $("wkDel").addEventListener("click", function(){ var w = wkRead(); if (w.length > 1) w.pop(); wkRows(w); });
   $("wkForm").addEventListener("submit", function(e){
-    e.preventDefault(); var m = cur, key = mpCur, next = {months:Object.assign({}, wk.months)}, mon = {goal:$("mpGoal").value.trim(), weeks:wkRead()};
+    e.preventDefault(); var m = cur, key = mpCur, next = {months:Object.assign({}, wk.months)}, mon = {goal:$("mpGoal").value.trim(), weeks:wkRead().filter(function(w){ return w.title || w.text; })};
     if (mpHas(mon)) next.months[key] = mon; else delete next.months[key];
     say($("wkMsg"), "저장하는 중…");
     App.saveWeekPlan(m.id, next).then(function(){ if (cur !== m) return; wk = next; mpPaint(); wkShow(false); say($("wkMsg"), "저장했어요. 회원 화면에도 보여요.", "ok"); },

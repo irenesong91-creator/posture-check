@@ -371,7 +371,7 @@
       </div>
     </div>
 
-    <div class="card hidden" id="wkCard"><h2 style="margin:0">이달의 목표 · 주차별 진행</h2>
+    <div class="card hidden" id="wkCard"><h2 style="margin:0">이달의 목표</h2>
       <div class="mpnav"><button class="ghost sm" id="mpPrev" type="button" aria-label="이전 달">‹</button><b id="mpMonth"></b><button class="ghost sm" id="mpNext" type="button" aria-label="다음 달">›</button></div>
       <div id="wkView"></div></div>
     <a id="gameLink" class="btn ghost hidden" href="game.html" style="display:flex;width:100%;margin-bottom:10px;border-color:#3a4a26;color:var(--accent)">🎮 게임 하러 가기 (천국의 계단 · 받아먹기)</a>
@@ -1844,7 +1844,7 @@
   function mpLabel(k){ var p = k.split("-"); return p[0] + "년 " + (+p[1]) + "월"; }
   function mpNorm(d){
     var out = {months:{}};
-    if (d && d.months) Object.keys(d.months).forEach(function(k){ var m = d.months[k] || {}; if (/^\d{4}-\d{2}$/.test(k)) out.months[k] = {goal:String(m.goal || ""), weeks:(Array.isArray(m.weeks) ? m.weeks : []).slice(0, 6).map(function(w){ return {title:String(w.title || ""), text:String(w.text || "")}; })}; });
+    if (d && d.months) Object.keys(d.months).forEach(function(k){ var m = d.months[k] || {}; if (/^\d{4}-\d{2}$/.test(k)) out.months[k] = {goal:String(m.goal || ""), weeks:(Array.isArray(m.weeks) ? m.weeks : []).slice(0, 12).map(function(w){ return {title:String(w.title || ""), text:String(w.text || "")}; })}; });
     else if (d && Array.isArray(d.weeks)){
       var k = /^\d{4}-\d{2}/.test(d.start || "") ? d.start.slice(0, 7) : mpKey(new Date());
       out.months[k] = {goal:"", weeks:d.weeks.slice(0, 6).map(function(w){
@@ -1859,16 +1859,12 @@
   function mpHas(m){ return !!m && (!!m.goal.trim() || m.weeks.some(function(w){ return w.title.trim() || w.text.trim(); })); }
   function mpDraw(box, m, key, all){
     box.textContent = ""; m = m || {goal:"", weeks:[]};
-    var now = key === mpKey(new Date()) ? Math.min(Math.floor((new Date().getDate() - 1) / 7) + 1, Math.max(m.weeks.length, 4)) : 0;
     var g = el("div", "mpgoal" + (m.goal.trim() ? "" : " none")); g.appendChild(el("small", null, (+key.split("-")[1]) + "월의 목표")); g.appendChild(el("b", null, m.goal.trim() || "아직 정하지 않았어요"));
     if (all || m.goal.trim()) box.appendChild(g);
-    var n = all ? Math.max(4, m.weeks.length) : m.weeks.length;
-    for (var i = 0; i < n; i++){
-      var w = m.weeks[i] || {title:"", text:""}, has = w.title.trim() || w.text.trim(); if (!has && !all) continue;
-      var r = el("div", "mpw" + (now === i + 1 ? " now" : "")), no = el("div", "no", (i + 1) + "주차"); if (now === i + 1) no.appendChild(el("i", null, "이번 주"));
-      r.appendChild(no); if (w.title.trim()) r.appendChild(el("h3", null, w.title.trim())); if (w.text.trim()) r.appendChild(el("p", null, w.text.trim()));
-      if (!has) r.appendChild(el("div", "none", "아직 비어 있어요")); box.appendChild(r);
-    }
+    m.weeks.forEach(function(w){                    // 주차 구분 없이, 적은 순서대로
+      if (!w.title.trim() && !w.text.trim()) return;
+      var r = el("div", "mpw"); if (w.title.trim()) r.appendChild(el("h3", null, w.title.trim())); if (w.text.trim()) r.appendChild(el("p", null, w.text.trim())); box.appendChild(r);
+    });
   }
   var mpAll = {months:{}}, mpKeys = [], mpAt = 0;      // 회원 화면: 내용이 있는 달만 넘겨 본다
   function mpPaint(){ var k = mpKeys[mpAt]; $("mpMonth").textContent = mpLabel(k) + (k === mpKey(new Date()) ? " · 이번 달" : ""); $("mpPrev").disabled = mpAt <= 0; $("mpNext").disabled = mpAt >= mpKeys.length - 1; $("wkCard").querySelector(".mpnav").classList.toggle("hidden", mpKeys.length < 2 && k === mpKey(new Date())); mpDraw($("wkView"), mpAll.months[k], k, false); }
