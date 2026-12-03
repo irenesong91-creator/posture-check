@@ -409,7 +409,7 @@
       </div>
       <div class="card">
         <h2>개인운동 인증</h2>
-        <div class="muted" style="margin:6px 0 10px">수업 루틴이 아니어도 괜찮아요. 오늘 한 운동을 적거나 사진을 올려주세요. 둘 중 하나만 해도 됩니다.</div>
+        <div class="muted" style="margin:6px 0 10px">수업 루틴이 아니어도 괜찮아요. 오늘 한 운동을 적어주세요. 운동 이름과 사진은 없어도 돼요.</div>
         <label class="f big" style="margin-top:4px">내가 한 운동 적기</label>
         <div class="sx-head"><span>운동 이름</span><span>무게</span><span>횟수</span><span>세트</span><span></span></div>
         <div id="selfRows"></div>
@@ -589,9 +589,9 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12031544"></script>
-<script src="change.js?v=12031544"></script>
-<script src="foods.js?v=12031544"></script>
+<script src="app.js?v=12031554"></script>
+<script src="change.js?v=12031554"></script>
+<script src="foods.js?v=12031554"></script>
 <script>
 (function(){
   "use strict";
@@ -1892,9 +1892,9 @@
   }
   $("selfSave").addEventListener("click", function(){
     if (selfBusy) return;
-    var items = selfRows.filter(function(r){ return (r.name || "").trim(); }).map(function(r){ return {name:r.name.trim(), kg:String(r.kg || "").trim(), reps:String(r.reps || "").trim(), sets:String(r.sets || "").trim(), u:r.u === "lb" ? "lb" : "kg"}; });
+    var items = selfRows.filter(function(r){ return [r.name, r.kg, r.reps, r.sets].some(function(v){ return String(v || "").trim(); }); }).map(function(r){ return {name:(r.name || "").trim() || "운동",      // 이름을 안 적어도 무게 · 횟수 · 세트만으로 인증된다 kg:String(r.kg || "").trim(), reps:String(r.reps || "").trim(), sets:String(r.sets || "").trim(), u:r.u === "lb" ? "lb" : "kg"}; });
     var note = $("selfNote").value.trim();
-    if (!selfBlob && !items.length && !note){ say("smsg", "한 운동을 적거나 인증 사진을 올려주세요.", "var(--carb)"); return; }
+    if (!selfBlob && !items.length && !note){ say("smsg", "무게 · 횟수 · 세트 중 하나라도 적거나, 메모나 사진을 남겨주세요.", "var(--carb)"); return; }
     selfBusy = true; say("smsg", "올리는 중…");
     var id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2);
     var path = selfBlob ? member.id + "/w-" + id + ".jpg" : null;
