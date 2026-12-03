@@ -299,10 +299,9 @@
       </div>
       <div class="row" style="margin-top:8px">
         <a class="btn ghost" id="goSelf" href="diet.html">개인운동 인증</a>
-        <a class="btn ghost" id="goInbody" href="diet.html">인바디</a>
+        <a class="btn ghost" id="goReport" href="diet.html">리포트 · 성장</a>
       </div>
       <div class="row" style="margin-top:8px">
-        <a class="btn ghost" id="goReport" href="diet.html">리포트 · 성장</a>
         <button class="ghost" id="postureBtn" type="button" aria-expanded="false">자세 측정 기록</button>
       </div>
       <div class="row" style="margin-top:8px">
@@ -985,7 +984,6 @@
     var linked = !!cur.user_id;
     $("linkState").textContent = linked ? "연결됨" : "미연결"; $("linkState").classList.toggle("on", linked);
     $("goDiet").href = "diet.html?m=" + encodeURIComponent(cur.id);
-    $("goInbody").href = "diet.html?m=" + encodeURIComponent(cur.id) + "&tab=inbody";
     $("goClass").href = "diet.html?m=" + encodeURIComponent(cur.id) + "&tab=class";
     $("goReport").href = "diet.html?m=" + encodeURIComponent(cur.id) + "&tab=report";
     $("goSelf").href = "diet.html?m=" + encodeURIComponent(cur.id) + "&tab=self";

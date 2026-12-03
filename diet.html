@@ -415,6 +415,7 @@
     </div>
 
     <div id="reportPane" class="hidden">
+      <button class="ghost" id="rpInbody" type="button" style="width:100%;margin-bottom:10px">+ 인바디 기록 추가 · 보기</button>
       <div class="card">
         <div class="row">
           <h2 class="grow">월간 리포트</h2>
@@ -1879,6 +1880,7 @@
     $("chgPrev").classList.toggle("hidden", one); $("chgNext").classList.toggle("hidden", one); $("chgPrev").disabled = chgAt >= chgRows.length - 1; $("chgNext").disabled = chgAt <= 0;
     HHChange.draw($("chgView"), r.data); $("chgLetter").classList.toggle("hidden", !(r.data && r.data.type === "month"));
   }
+  $("rpInbody").addEventListener("click", function(){ var tb = document.querySelector('#paneTabs button[data-p="inbody"]'); if (tb) tb.click(); });
   $("chgLetter").addEventListener("click", function(){ var r = chgRows[chgAt]; if (r) HHChange.letter(r.data); });
   $("chgPrev").addEventListener("click", function(){ if (chgAt < chgRows.length - 1){ chgAt++; chgPaint(); } });
   $("chgNext").addEventListener("click", function(){ if (chgAt > 0){ chgAt--; chgPaint(); } });
