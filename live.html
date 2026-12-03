@@ -69,6 +69,8 @@
   .sets div i{font-style:normal;color:var(--muted);font-size:13px;width:44px;flex:none} .sets div b{flex:1}
   .sets div button{min-height:36px;width:36px;padding:0;color:var(--muted);font-size:17px;flex:none}
   .sets div button.mm{width:auto;padding:0 10px;font-size:12.5px;border-radius:99px} .sets div button.mm.has{color:var(--accent);border-color:rgba(200,242,81,.45)}
+  .sets div button.mm.dp{color:var(--warm);border-color:#5a4516}
+  .sets div.drow{border-top:0;padding:0 2px 8px 46px;font-size:14.5px} .sets div.drow i{width:auto;color:var(--warm);font-size:12.5px;font-weight:700} .sets div.drow b{color:#e9c98a;font-weight:600} .sets div.drow button{min-height:30px;width:30px;font-size:14px}
   .sets div.mrow{border-top:0;padding:0 2px 8px 46px;gap:6px} .sets div.mrow input{flex:1;min-width:0;min-height:40px;font-size:14.5px} .sets div.mrow button{width:auto;padding:0 12px;font-size:13.5px;color:var(--text)}
   .sets div.mtxt{border-top:0;padding:0 2px 8px 46px;font-size:13.5px;color:#cfd5dc;line-height:1.45;display:block;cursor:pointer}
   .foot{position:fixed;left:0;right:0;bottom:0;background:rgba(14,16,19,.96);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
@@ -153,8 +155,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="media.js?v=1"></script>
-<script src="track.js?v=12031643"></script>
-<script src="app.js?v=12031643"></script>
+<script src="track.js?v=12031729"></script>
+<script src="app.js?v=12031729"></script>
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
@@ -235,7 +237,9 @@
         for (var i = 0; i < n; i++) e.sets.push({kg:String(r.kg || ""), reps:String(r.reps || ""), u:u});
         if (!r.sub && Array.isArray(r.rests)) e._rests = r.rests;
         if (!r.sub && Array.isArray(r.memos)) e._memos = r.memos;
+        if (!r.sub && Array.isArray(r.drops)) e._drops = r.drops;
       });
+      out.forEach(function(x){ if (x._drops){ x.sets.forEach(function(st, i){ var v = x._drops[i]; if (Array.isArray(v) && v.length) st.drops = v.map(function(q){ return {kg:String(q.kg || ""), reps:String(q.reps || ""), u:q.u === "lb" ? "lb" : "kg"}; }); }); delete x._drops; } });
       out.forEach(function(x){ if (x._memos){ x.sets.forEach(function(st, i){ var v = String(x._memos[i] || "").trim(); if (v) st.memo = v; }); delete x._memos; } });
       out.forEach(function(x){ if (x._rests){ x.sets.forEach(function(st, i){ var v = +x._rests[i]; if (v > 0) st.rest = v; }); delete x._rests; } });
     });
@@ -253,6 +257,7 @@
         else rows.push({name:e.name, kg:s.kg, reps:s.reps, sets:"1", u:s.u || e.u, eq:e.eq, note:rows.length ? "" : (e.note || ""), also:(e.also || []).slice(), sub:rows.length > 0});
       });
       if (e.sets.some(function(s){ return s.rest > 0; })) rows[0].rests = e.sets.map(function(s){ return s.rest > 0 ? s.rest : 0; });      // 세트 앞에 쉰 시간(초)
+      if (e.sets.some(function(s){ return s.drops && s.drops.length; })) rows[0].drops = e.sets.map(function(s){ return s.drops || []; });      // 세트별 드랍 (회원에게도 보인다)
       if (e.sets.some(function(s){ return s.memo; })) rows[0].memos = e.sets.map(function(s){ return s.memo || ""; });      // 세트별 메모 (회원에게도 보인다)
       ex[e.m] = ex[e.m].concat(rows);
     });
@@ -374,6 +379,15 @@
       var r = el("div"); r.appendChild(el("i", null, (i + 1) + "세트")); r.appendChild(el("b", null, setText(s.kg, s.u || cur.u, s.reps)));
       if (s.rest > 0) r.appendChild(el("em", null, "휴식 " + mmss(s.rest)));
       var mb = el("button", "mm" + (s.memo ? " has" : ""), s.memo ? "메모 ✓" : "메모"); mb.type = "button"; mb.setAttribute("aria-label", (i + 1) + "세트 메모");
+      // 드랍세트: 쉬지 않고 무게를 내려 이어 간 것. 위에 맞춰 둔 무게 · 횟수가 이 세트 아래에 붙는다 (세트 수는 늘지 않는다).
+      if (i === cur.sets.length - 1){
+        var db = el("button", "mm dp", "↘ 드랍"); db.type = "button"; db.setAttribute("aria-label", (i + 1) + "세트에 드랍 추가");
+        db.addEventListener("click", function(){
+          var w = num($("kg").value), rp = num($("reps").value); if ((w == null || w === 0) && (rp == null || rp === 0)){ note("위에서 내린 무게와 횟수를 맞춘 뒤 눌러주세요.", true); return; } note("");
+          (s.drops = s.drops || []).push({kg:w == null || w === 0 ? "" : fmt(w), reps:rp == null || rp === 0 ? "" : fmt(rp), u:cur.u}); restStart(); drawSets(); save();
+        });
+        r.appendChild(db);
+      }
       var x = el("button", null, "×"); x.type = "button"; x.setAttribute("aria-label", (i + 1) + "세트 지우기");
       x.addEventListener("click", function(){ cur.sets.splice(i, 1); drawSets(); save(); });
       r.appendChild(mb); r.appendChild(x); box.appendChild(r);
@@ -385,6 +399,11 @@
         w.appendChild(inp); w.appendChild(ok); box.insertBefore(w, r.nextSibling); if (focus) inp.focus();
       };
       mb.addEventListener("click", function(){ var nx = r.nextSibling; if (nx && nx.classList && nx.classList.contains("mrow")){ nx.remove(); return; } if (nx && nx.classList && nx.classList.contains("mtxt")) nx.remove(); open(true); });
+      (s.drops || []).forEach(function(dv, di){
+        var dr = el("div", "drow"); dr.appendChild(el("i", null, "↘ 드랍")); dr.appendChild(el("b", null, setText(dv.kg, dv.u || cur.u, dv.reps)));
+        var dx = el("button", null, "×"); dx.type = "button"; dx.setAttribute("aria-label", (i + 1) + "세트 드랍 " + (di + 1) + " 지우기"); dx.addEventListener("click", function(){ s.drops.splice(di, 1); if (!s.drops.length) delete s.drops; drawSets(); save(); });
+        dr.appendChild(dx); box.appendChild(dr);
+      });
       if (s.memo){ var t = el("div", "mtxt", "💬 " + s.memo); t.addEventListener("click", function(){ t.remove(); open(true); }); box.appendChild(t); }
     });
     var rs = cur.sets.map(function(s){ return s.rest; }).filter(function(v){ return v > 0; });
