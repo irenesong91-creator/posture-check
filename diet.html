@@ -589,9 +589,9 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12031554"></script>
-<script src="change.js?v=12031554"></script>
-<script src="foods.js?v=12031554"></script>
+<script src="app.js?v=12031555"></script>
+<script src="change.js?v=12031555"></script>
+<script src="foods.js?v=12031555"></script>
 <script>
 (function(){
   "use strict";
@@ -1892,7 +1892,7 @@
   }
   $("selfSave").addEventListener("click", function(){
     if (selfBusy) return;
-    var items = selfRows.filter(function(r){ return [r.name, r.kg, r.reps, r.sets].some(function(v){ return String(v || "").trim(); }); }).map(function(r){ return {name:(r.name || "").trim() || "운동",      // 이름을 안 적어도 무게 · 횟수 · 세트만으로 인증된다 kg:String(r.kg || "").trim(), reps:String(r.reps || "").trim(), sets:String(r.sets || "").trim(), u:r.u === "lb" ? "lb" : "kg"}; });
+    var items = selfRows.filter(function(r){ return [r.name, r.kg, r.reps, r.sets].some(function(v){ return String(v || "").trim(); }); }).map(function(r){ return {name:(r.name || "").trim() || "운동", kg:String(r.kg || "").trim(), reps:String(r.reps || "").trim(), sets:String(r.sets || "").trim(), u:r.u === "lb" ? "lb" : "kg"}; });
     var note = $("selfNote").value.trim();
     if (!selfBlob && !items.length && !note){ say("smsg", "무게 · 횟수 · 세트 중 하나라도 적거나, 메모나 사진을 남겨주세요.", "var(--carb)"); return; }
     selfBusy = true; say("smsg", "올리는 중…");
