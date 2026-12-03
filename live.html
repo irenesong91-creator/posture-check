@@ -144,8 +144,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="media.js?v=1"></script>
-<script src="track.js?v=12031139"></script>
-<script src="app.js?v=12031139"></script>
+<script src="track.js?v=12031158"></script>
+<script src="app.js?v=12031158"></script>
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
@@ -421,7 +421,7 @@
   $("tIn").addEventListener("change", function(e){
     var f = (e.target.files || [])[0]; e.target.value = ""; if (!f || !member) return;
     if (media.length >= M.MEDIA_MAX){ mNote("수업당 " + M.MEDIA_MAX + "개까지만 올릴 수 있어요. 사진을 하나 지운 뒤 측정해 주세요.", "var(--bad)"); return; }
-    HHTrack.open(f, {name:cur ? cur.name : "", saveLabel:"수업 기록에 저장", onSave:function(img){ onPick({target:{files:[img], value:""}}); }});
+    HHTrack.open(f, {name:cur ? cur.name : "", saveLabel:"수업 기록에 저장", onSave:function(img, r){ img._track = {k:"track", n:cur ? cur.name : "", sway:r ? Math.round(r.sway * 10) / 10 : null, lift:r ? Math.round(r.lift) : null}; onPick({target:{files:[img], value:""}}); }});
   });
   function onPick(e){
     var files = Array.prototype.slice.call(e.target.files || []); e.target.value = "";
@@ -446,7 +446,7 @@
           });
       } else {
         var path2 = member.id + "/l-" + id + ".jpg";
-        job = M.shrinkImage(f).then(function(b){ return App.uploadMedia(path2, b, "image/jpeg"); }).then(function(){ media.push({p:path2, t:"image"}); });
+        job = M.shrinkImage(f).then(function(b){ return App.uploadMedia(path2, b, "image/jpeg"); }).then(function(){ media.push(Object.assign({p:path2, t:"image"}, f._track || {})); });
       }
       job.then(function(){ done++; save(); }, function(err){ problems.push("「" + f.name + "」을 올리지 못했어요. " + ((err && err.message) || "")); }).then(function(){ next(i + 1); });
     };

@@ -374,6 +374,10 @@
     <div class="card hidden" id="wkCard">
       <div class="mpnav"><button class="ghost sm" id="mpPrev" type="button" aria-label="이전 달">‹</button><b id="mpMonth"></b><button class="ghost sm" id="mpNext" type="button" aria-label="다음 달">›</button></div>
       <div id="wkView"></div></div>
+    <div class="card hidden" id="chgCard">
+      <div class="mpnav" style="margin-bottom:10px"><button class="ghost sm" id="chgPrev" type="button" aria-label="이전 카드">‹</button><b id="chgTitle">내 몸의 변화</b><button class="ghost sm" id="chgNext" type="button" aria-label="다음 카드">›</button></div>
+      <div id="chgView"></div>
+    </div>
     <a id="gameLink" class="btn ghost hidden" href="game.html" style="display:flex;width:100%;margin-bottom:10px;border-color:#3a4a26;color:var(--accent)">🎮 게임 하러 가기 (천국의 계단 · 받아먹기)</a>
     <div class="seg" id="paneTabs" style="margin-bottom:12px">
       <button type="button" data-p="diet" class="on">식단</button>
@@ -560,8 +564,9 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12031139"></script>
-<script src="foods.js?v=12031139"></script>
+<script src="app.js?v=12031158"></script>
+<script src="change.js?v=12031158"></script>
+<script src="foods.js?v=12031158"></script>
 <script>
 (function(){
   "use strict";
@@ -1866,6 +1871,15 @@
       var r = el("div", "mpw"); if (w.title.trim()) r.appendChild(el("h3", null, w.title.trim())); if (w.text.trim()) r.appendChild(el("p", null, w.text.trim())); box.appendChild(r);
     });
   }
+  // 내 몸의 변화: 선생님이 보낸 카드 (가장 최근 것부터)
+  var chgRows = [], chgAt = 0;
+  function chgPaint(){
+    var r = chgRows[chgAt], one = chgRows.length < 2; $("chgTitle").textContent = "내 몸의 변화 · " + HHChange.md(r.created_at.slice(0, 10)) + " 받음";
+    $("chgPrev").classList.toggle("hidden", one); $("chgNext").classList.toggle("hidden", one); $("chgPrev").disabled = chgAt >= chgRows.length - 1; $("chgNext").disabled = chgAt <= 0;
+    HHChange.draw($("chgView"), r.data);
+  }
+  $("chgPrev").addEventListener("click", function(){ if (chgAt < chgRows.length - 1){ chgAt++; chgPaint(); } });
+  $("chgNext").addEventListener("click", function(){ if (chgAt > 0){ chgAt--; chgPaint(); } });
   var mpAll = {months:{}}, mpKeys = [], mpAt = 0;      // 회원 화면: 내용이 있는 달만 넘겨 본다
   function mpPaint(){ var k = mpKeys[mpAt]; $("mpMonth").textContent = mpLabel(k) + "의 목표"; $("mpPrev").disabled = mpAt <= 0; $("mpNext").disabled = mpAt >= mpKeys.length - 1; $("mpPrev").classList.toggle("hidden", mpKeys.length < 2); $("mpNext").classList.toggle("hidden", mpKeys.length < 2); mpDraw($("wkView"), mpAll.months[k], k, false); }
   $("mpPrev").addEventListener("click", function(){ if (mpAt > 0){ mpAt--; mpPaint(); } });
@@ -1873,6 +1887,8 @@
   function start(m, asTrainer){
     member = m; mode = asTrainer ? "trainer" : "member";
     $("wkCard").classList.add("hidden");
+    $("chgCard").classList.add("hidden");
+    if (!asTrainer && window.HHChange) App.listChangeCards(m.id).then(function(rows){ if (member !== m || !rows.length) return; chgRows = rows; chgAt = 0; chgPaint(); $("chgCard").classList.remove("hidden"); }, function(){});
     if (!asTrainer) App.getWeekPlan(m.id).then(function(d){
       if (member !== m) return; mpAll = mpNorm(d); mpKeys = Object.keys(mpAll.months).filter(function(k){ return mpHas(mpAll.months[k]); }).sort(); if (!mpKeys.length) return;
       var t = mpKeys.indexOf(mpKey(new Date())); if (t < 0){ var past = mpKeys.filter(function(k){ return k <= mpKey(new Date()); }); t = past.length ? past.length - 1 : 0; }

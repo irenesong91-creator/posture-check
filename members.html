@@ -44,6 +44,8 @@
   .ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
   .danger{background:transparent;color:var(--bad);border:1px solid var(--line)}
   .sm{min-height:36px;padding:5px 12px;font-size:13px}
+  .cseg{display:flex;gap:6px} .cseg button{flex:1;border-radius:99px;min-height:40px;padding:4px 6px;font-size:13.5px;color:var(--muted);background:transparent;border:1px solid var(--line)} .cseg button.on{background:var(--accent);border-color:var(--accent);color:#10130a}
+  .csent{border-top:1px solid var(--line);padding:10px 0}.csent .hd{display:flex;align-items:center;gap:8px;margin-bottom:8px}.csent .hd b{flex:1;font-size:13.5px}
   .ptn{display:flex;align-items:center;gap:8px;border:1px solid #5a4516;background:rgba(245,184,74,.08);border-radius:14px;padding:10px 10px 10px 14px;margin-bottom:12px;font-size:13.5px;line-height:1.45}
   .ptn span{flex:1;min-width:0;color:#f5d59a;font-weight:600} .ptn .btn,.ptn button{flex:none} .ptn button{width:36px;padding:0;color:var(--muted)}
   .mpnav{display:flex;align-items:center;gap:6px;margin:8px 0 10px}
@@ -303,6 +305,9 @@
         <button class="ghost" id="postureBtn" type="button" aria-expanded="false">자세 측정 기록</button>
       </div>
       <div class="row" style="margin-top:8px">
+        <button class="ghost" id="chgBtn" type="button" aria-expanded="false" style="border-color:rgba(200,242,81,.45);color:var(--accent)">📨 회원에게 변화 보내기</button>
+      </div>
+      <div class="row" style="margin-top:8px">
         <button class="ghost" id="inviteBtn" type="button">초대 링크 만들기</button>
       </div>
       <div id="inviteBox" class="hidden" style="margin-top:10px">
@@ -311,6 +316,28 @@
       </div>
       <button class="danger sm hidden" id="unlinkBtn" type="button" style="margin-top:10px">회원 계정 연결 끊기</button>
       <div id="imsg" class="muted" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card hidden" id="chgCard">
+      <h2>회원에게 변화 보내기</h2>
+      <div class="muted" style="margin:4px 0 10px">고른 사진과 한마디가 회원 화면의 「내 몸의 변화」에 보여요.</div>
+      <div class="cseg" id="chgKind" role="group" aria-label="보낼 내용"><button type="button" data-k="posture">자세</button><button type="button" data-k="track">운동 궤적</button><button type="button" data-k="both">둘 다</button></div>
+      <div id="chgP">
+        <label class="f">자세 사진</label>
+        <div class="two"><div><select id="chgView" aria-label="방향"></select></div><div></div></div>
+        <div class="two" style="margin-top:8px"><div><select id="chgPA" aria-label="비교할 이전 측정"></select></div><div><select id="chgPB" aria-label="보여줄 최근 측정"></select></div></div>
+        <div id="chgPMsg" class="muted" style="margin-top:6px"></div>
+      </div>
+      <div id="chgT">
+        <label class="f">운동 궤적 사진</label>
+        <div class="two"><div><select id="chgTA" aria-label="비교할 이전 궤적"></select></div><div><select id="chgTB" aria-label="보여줄 최근 궤적"></select></div></div>
+        <div id="chgTMsg" class="muted" style="margin-top:6px"></div>
+      </div>
+      <label class="f" for="chgNote">선생님 한마디</label>
+      <textarea id="chgNote" maxlength="500" placeholder="예: 어깨 높이가 많이 맞춰졌어요. 다음 달엔 골반을 더 잡아볼게요."></textarea>
+      <button class="primary" id="chgSend" type="button" style="width:100%;margin-top:12px">회원에게 보내기</button>
+      <div id="chgMsg" style="font-size:12.5px;margin-top:8px"></div>
+      <div id="chgSent" style="margin-top:6px"></div>
     </div>
 
     <div class="card hidden" id="postureCard">
@@ -339,7 +366,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12031139"></script>
+<script src="app.js?v=12031158"></script>
+<script src="change.js?v=12031158"></script>
 <script>
 (function(){
   "use strict";
@@ -718,7 +746,7 @@
       $("dName").textContent = m.name; $("liveBtn").href = "live.html?m=" + encodeURIComponent(m.id); $("liveBtn").classList.toggle("hidden", !!m.ended_at);
       fillProf(); editProf(false);
       say($("pmsg"), ""); armDelete(false); syncLink(); syncEnd();
-      $("ptNudge").classList.add("hidden"); loadPosture(); loadPrograms(); loadWeeks(); postureShow(false);
+      $("ptNudge").classList.add("hidden"); chgShow(false); loadPosture(); loadPrograms(); loadWeeks(); postureShow(false);
     }, function(err){ openList(); });
   }
   // 달별 계획: {months:{"2026-12":{goal, weeks:[{title, text}]}}}. 예전 모양({start, weeks:[{ex, goal}]})은 그 달로 옮겨 읽는다.
@@ -782,6 +810,79 @@
     say($("wkMsg"), "저장하는 중…");
     App.saveWeekPlan(m.id, next).then(function(){ if (cur !== m) return; wk = next; mpPaint(); wkShow(false); say($("wkMsg"), "저장했어요. 회원 화면에도 보여요.", "ok"); },
       function(err){ say($("wkMsg"), korErr(err), "err"); });
+  });
+  // ---------- 회원에게 변화 보내기: 자세 / 운동 궤적 / 둘 다를 골라 보낸다 ----------
+  var chg = {kind:"posture", posture:[], tracks:[]};
+  function chgShow(on){ $("chgCard").classList.toggle("hidden", !on); $("chgBtn").setAttribute("aria-expanded", on ? "true" : "false"); }
+  function opt(sel, value, text){ var o = el("option", null, text); o.value = value; sel.appendChild(o); }
+  function chgKind(k){
+    chg.kind = k; [].forEach.call($("chgKind").children, function(b){ b.classList.toggle("on", b.dataset.k === k); });
+    $("chgP").classList.toggle("hidden", k === "track"); $("chgT").classList.toggle("hidden", k === "posture");
+  }
+  function chgHead(m, view){ return view === "front" ? null : (typeof m[view + "_head"] === "number" ? m[view + "_head"] : null); }
+  function chgFillP(){
+    var view = $("chgView").value, list = chg.posture.filter(function(r){ return r.photos && r.photos[view]; }), A = $("chgPA"), B = $("chgPB"); A.textContent = ""; B.textContent = "";
+    opt(A, "", "비교 없이 한 장만");
+    list.forEach(function(r){ var t = App.fmtDate(r.measured_at); opt(A, r.id, t); opt(B, r.id, t); });
+    if (list.length){ B.value = list[0].id; A.value = list.length > 1 ? list[list.length - 1].id : ""; }      // 기본: 가장 처음 ↔ 가장 최근
+    say($("chgPMsg"), !list.length ? "이 방향으로 찍은 자세 사진이 아직 없어요." : list.length < 2 ? "측정이 한 번뿐이라 한 장만 보낼 수 있어요." : "왼쪽은 비교할 이전 측정, 오른쪽은 최근 측정이에요.");
+  }
+  function chgFillT(){
+    var A = $("chgTA"), B = $("chgTB"); A.textContent = ""; B.textContent = ""; opt(A, "", "비교 없이 한 장만");
+    chg.tracks.forEach(function(t, i){ var s = HHChange.md(t.d) + (t.n ? " · " + t.n : "") + (typeof t.sway === "number" ? " (좌우 " + t.sway.toFixed(1) + "cm)" : ""); opt(A, i, s); opt(B, i, s); });
+    if (chg.tracks.length){ B.value = "0"; var same = -1; chg.tracks.forEach(function(t, i){ if (i && t.n === chg.tracks[0].n) same = i; }); A.value = same > 0 ? String(same) : ""; }      // 기본: 같은 종목의 가장 처음 ↔ 가장 최근
+    say($("chgTMsg"), chg.tracks.length ? "수업 모드의 「궤적 측정」으로 저장한 사진이에요." : "아직 저장한 궤적 사진이 없어요. 수업 모드에서 「궤적 측정」으로 먼저 찍어주세요.");
+  }
+  function chgSent(){
+    var m = cur, box = $("chgSent"); box.textContent = "";
+    App.listChangeCards(m.id).then(function(rows){
+      if (cur !== m || !rows.length) return;
+      box.appendChild(el("div", "muted", "보낸 카드 " + rows.length + "개"));
+      rows.forEach(function(r){
+        var it = el("div", "csent"), hd = el("div", "hd"), body = el("div"), d = r.data || {}, armed = false;
+        hd.appendChild(el("b", null, App.fmtDate(r.created_at) + " · " + [d.posture ? "자세" : "", d.track ? "운동 궤적" : ""].filter(Boolean).join(" + ")));
+        var see = el("button", "ghost sm", "보기"), del = el("button", "danger sm", "삭제"); see.type = del.type = "button"; hd.appendChild(see); hd.appendChild(del); it.appendChild(hd); it.appendChild(body);
+        see.addEventListener("click", function(){ if (body.childNodes.length){ body.textContent = ""; see.textContent = "보기"; return; } see.textContent = "접기"; HHChange.draw(body, d); });
+        del.addEventListener("click", function(){ if (!armed){ armed = true; del.textContent = "정말 삭제"; setTimeout(function(){ armed = false; del.textContent = "삭제"; }, 3000); return; }
+          del.disabled = true; App.deleteChangeCard(r.id).then(chgSent, function(e){ del.disabled = false; say($("chgMsg"), korErr(e), "err"); }); });
+        box.appendChild(it);
+      });
+    }, function(){});
+  }
+  $("chgBtn").addEventListener("click", function(){
+    var on = $("chgCard").classList.contains("hidden"); chgShow(on); if (!on) return;
+    var m = cur; say($("chgMsg"), "불러오는 중…"); $("chgSend").disabled = true;
+    Promise.all([App.listPosture(m.id, 60), App.listPrograms(m.id)]).then(function(r){
+      if (cur !== m) return;
+      chg.posture = r[0]; chg.tracks = [];
+      r[1].forEach(function(p){ ((p.data || {}).media || []).forEach(function(x){ if (x && x.k === "track" && x.p) chg.tracks.push({p:x.p, d:p.workout_date, n:x.n || "", sway:typeof x.sway === "number" ? x.sway : null, lift:typeof x.lift === "number" ? x.lift : null}); }); });
+      var V = $("chgView"); V.textContent = ""; ["front", "left", "right"].forEach(function(v){ if (chg.posture.some(function(q){ return q.photos && q.photos[v]; })) opt(V, v, VN[v]); }); if (!V.options.length) opt(V, "front", VN.front);
+      chgFillP(); chgFillT(); chgKind(chg.tracks.length && !chg.posture.length ? "track" : "posture"); say($("chgMsg"), ""); $("chgSend").disabled = false; chgSent();
+      $("chgCard").scrollIntoView({behavior:"smooth", block:"start"});
+    }, function(e){ say($("chgMsg"), korErr(e), "err"); });
+  });
+  [].forEach.call($("chgKind").children, function(b){ b.addEventListener("click", function(){ chgKind(b.dataset.k); }); });
+  $("chgView").addEventListener("change", chgFillP);
+  $("chgSend").addEventListener("click", function(){
+    var m = cur, data = {note:$("chgNote").value.trim()}, k = chg.kind;
+    if (k !== "track"){
+      var view = $("chgView").value, by = {}; chg.posture.forEach(function(r){ by[r.id] = r; });
+      var pick = function(id){ var r = by[id]; if (!r || !r.photos || !r.photos[view]) return null; var mm = r.metrics || {}, o = {d:String(r.measured_at).slice(0, 10), p:r.photos[view], m:{}};
+        if (view === "front"){ if (typeof mm.shoulder === "number") o.m.shoulder = mm.shoulder; if (typeof mm.pelvis === "number") o.m.pelvis = mm.pelvis; } else { var h = chgHead(mm, view); if (h != null) o.m.head = h; } return o; };
+      var pb = pick($("chgPB").value), pa = pick($("chgPA").value);
+      if (!pb){ say($("chgMsg"), "보낼 자세 사진이 없어요. 「운동 궤적」만 보내거나 자세를 먼저 측정해 주세요.", "err"); return; }
+      if (pa && pa.p === pb.p) pa = null;
+      data.posture = {view:view, a:pa, b:pb};
+    }
+    if (k !== "posture"){
+      var tb = chg.tracks[+$("chgTB").value], ta = $("chgTA").value === "" ? null : chg.tracks[+$("chgTA").value];
+      if (!tb){ say($("chgMsg"), "보낼 궤적 사진이 없어요. 「자세」만 보내거나 수업 모드에서 궤적을 먼저 찍어주세요.", "err"); return; }
+      if (ta && ta.p === tb.p) ta = null;
+      data.track = {a:ta, b:tb};
+    }
+    var b = this; b.disabled = true; say($("chgMsg"), "보내는 중…");
+    App.addChangeCard(m.id, data).then(function(){ b.disabled = false; if (cur !== m) return; $("chgNote").value = ""; say($("chgMsg"), "보냈어요. 회원 화면의 「내 몸의 변화」에 보여요.", "ok"); chgSent(); },
+      function(e){ b.disabled = false; say($("chgMsg"), korErr(e), "err"); });
   });
   // 찍을 때가 되면 알려 준다: 첫 측정이 없거나, 마지막 측정에서 4주가 지났을 때 (✕를 누르면 일주일 동안 숨김)
   function ptKey(){ return "hh-ptn-" + cur.id; }
