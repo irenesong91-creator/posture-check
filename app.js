@@ -68,6 +68,9 @@
         .order("workout_date", {ascending:false}).order("updated_at", {ascending:false}).limit(60).then(ok);
     },
     // ---------- 계단 게임 ----------
+    // 실시간 채널 (게임 대결): 서버에 저장하지 않고 접속한 사람끼리만 주고받는다
+    rtChannel: function(name, key){ return need().channel(name, {config:{broadcast:{self:false}, presence:{key:String(key)}}}); },
+    rtRemove: function(ch){ try { need().removeChannel(ch); } catch(e){} },
     gameState: function(){ return need().rpc("game_state").then(ok); },
     gameJoin: function(nick, gender, tier){ return need().rpc("game_join", {p_nick:nick, p_gender:gender, p_tier:tier}).then(ok); },
     gameWeightDone: function(){ return need().rpc("game_weight_done").then(ok); },

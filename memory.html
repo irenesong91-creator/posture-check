@@ -51,7 +51,7 @@
   .cd.ok .f{border-color:var(--good);box-shadow:0 0 0 2px var(--good)} .cd.ok{pointer-events:none}
   .cd.no .in{animation:shake .3s}
   @keyframes shake{25%{transform:rotateY(180deg) translateX(-4px)}75%{transform:rotateY(180deg) translateX(4px)}}
-  .over{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center;background:rgba(10,12,16,.9);border-radius:14px}
+  .over{overflow:auto;position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center;background:rgba(10,12,16,.9);border-radius:14px}
   .over h1{font-size:24px;margin:0;letter-spacing:-.02em} .over p{margin:0;font-size:14px;line-height:1.6;color:#cfd5dc} .over button{min-width:180px;margin-top:6px}
   .best{text-align:center;margin-top:12px;color:var(--muted);font-size:13px}
 </style>
@@ -76,14 +76,17 @@
     <div class="over" id="over">
       <h1 id="oTitle">카드 짝 맞추기 🃏</h1>
       <p id="oText">같은 운동기구 카드 두 장을 찾아요.</p>
-      <button class="primary" id="go" type="button">시작</button>
+      <button class="primary" id="go" type="button">혼자 시작</button>
+      <button id="quit" type="button" class="hidden">그만하기</button>
+      <div id="duelBox"></div>
     </div>
   </div>
   <div class="best" id="best"></div>
 </div>
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=12031325"></script>
-<script src="memory-cards.js?v=12031325"></script>
+<script src="app.js?v=12031332"></script>
+<script src="duel.js?v=12031332"></script>
+<script src="memory-cards.js?v=12031332"></script>
 <script>
 (function(){
   "use strict";
@@ -92,20 +95,23 @@
   if (window.App && App.ready) App.session().then(function(s){
     if (!s){ location.replace("members.html"); return; }
     App.trainerStatus().then(function(st){ $("tNav").classList.toggle("hidden", !(st === "owner" || st === "ok")); }, function(){});
+    if (window.HHDuel) lobby = HHDuel.open({game:"memory", box:$("duelBox"), id:s.user.id, emptyText:"지금은 다른 사람이 없어요. 혼자 해보세요.", askText:"카드 짝 맞추기, 먼저 다 맞추는 사람이 이겨요!", onMatch:startDuel});
   }, function(){});
+  var lobby = null, pv = null;      // pv: 대결 중인 상대와의 판 {m, lv, me, opp, oppFound, done, oppDone, mine, theirs}
 
   var CARDS = window.HH_MEMORY_CARDS || [], MAXLV = 10, BEST = "hh-memory-best";
   function count(lv){ return 12 + (lv - 1) * 2; }          // 카드 수: 12 → 30
   function limit(lv){ return 90 + (lv - 1) * 15; }         // 제한 시간(초): 1:30 → 3:45
   function cols(n){ return n <= 12 ? 3 : n <= 20 ? 4 : 5; }
   function mmss(s){ s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
-  function shuffle(a){ for (var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function rng(seed){ var a = seed >>> 0; return function(){ a = (a + 0x6D2B79F5) | 0; var t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function shuffle(a, r){ r = r || Math.random; for (var i = a.length - 1; i > 0; i--){ var j = Math.floor(r() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function best(){ try { return JSON.parse(localStorage.getItem(BEST) || "null") || {lv:0}; } catch(e){ return {lv:0}; } }
   function drawBest(){ var b = best(); $("best").textContent = b.lv ? "내 최고 기록 · " + (b.clear ? "10단계 모두 성공" : b.lv + "단계 성공") : ""; }
 
   var st = {lv:1, on:false, left:0, total:0, open:[], found:0, pairs:0, lock:false}, timer = 0, last = 0;
   function hud(){
-    $("lv").textContent = st.lv + "단계"; $("tm").textContent = mmss(st.left); $("pr").textContent = st.found + "/" + st.pairs;
+    $("lv").textContent = st.lv + "단계"; $("tm").textContent = mmss(st.left); $("pr").textContent = pv ? "나 " + st.found + " · " + pv.m.opp.nick + " " + pv.oppFound + " / " + st.pairs : st.found + "/" + st.pairs;
     var low = st.left <= 15; $("tm").classList.toggle("low", low); $("tbar").classList.toggle("low", low); $("bar").style.width = (st.total ? Math.max(0, st.left / st.total * 100) : 100) + "%";
   }
   function face(c, n){
@@ -114,7 +120,8 @@
     nm.style.fontSize = (n > 20 ? 9.5 : n > 12 ? 10.5 : 12) + "px"; f.appendChild(pic); f.appendChild(nm); return f;
   }
   function deal(){
-    var n = count(st.lv), pairs = n / 2, pick = shuffle(CARDS.slice()).slice(0, pairs), deck = shuffle(pick.concat(pick)), g = $("grid");
+    var r = pv ? rng(pv.m.seed + st.lv * 7919) : null;      // 대결에서는 두 사람이 똑같은 판을 받는다
+    var n = count(st.lv), pairs = n / 2, pick = shuffle(CARDS.slice(), r).slice(0, pairs), deck = shuffle(pick.concat(pick), r), g = $("grid");
     g.textContent = ""; g.style.gridTemplateColumns = "repeat(" + cols(n) + ",1fr)";
     st.open = []; st.found = 0; st.pairs = pairs; st.lock = false; st.total = st.left = limit(st.lv);
     deck.forEach(function(c, i){
@@ -130,26 +137,67 @@
     if (st.open.length < 2) return;
     var a = st.open[0], d = st.open[1]; st.open = [];
     if (a.dataset.k === d.dataset.k){
-      a.classList.add("ok"); d.classList.add("ok"); st.found++; hud();
-      if (st.found >= st.pairs) setTimeout(clear, 450);
+      a.classList.add("ok"); d.classList.add("ok"); st.found++; hud(); if (pv) pv.m.send("pg", {lv:st.lv, f:st.found});
+      if (st.found >= st.pairs){ if (pv) duelDone(); else setTimeout(clear, 450); }
     } else {
       st.lock = true; a.classList.add("no"); d.classList.add("no");
       setTimeout(function(){ [a, d].forEach(function(x){ x.classList.remove("up", "no"); x.setAttribute("aria-label", "카드"); }); st.lock = false; }, 750);
     }
   }
-  function show(title, text, btn){ $("oTitle").textContent = title; $("oText").textContent = text; $("go").textContent = btn; $("over").classList.remove("hidden"); }
+  function show(title, text, btn){ $("oTitle").style.color = ""; $("oTitle").textContent = title; $("oText").textContent = text; $("go").textContent = btn; $("over").classList.remove("hidden"); }
   function clear(){
     st.on = false; var b = best(); if (st.lv > (b.lv || 0)){ try { localStorage.setItem(BEST, JSON.stringify({lv:st.lv, clear:st.lv >= MAXLV})); } catch(e){} } drawBest();
     if (st.lv >= MAXLV){ show("10단계 모두 성공! 🎉", "30장을 전부 맞췄어요. 기억력 최고!", "처음부터 다시"); st.next = 1; return; }
     st.next = st.lv + 1; show(st.lv + "단계 성공! 👏", "남은 시간 " + mmss(st.left) + " · 다음은 카드 " + count(st.next) + "장, " + mmss(limit(st.next)), (st.next) + "단계 시작");
   }
-  function fail(){ st.on = false; st.next = st.lv; show("시간 끝! ⏰", st.lv + "단계에서 " + st.found + "/" + st.pairs + "쌍을 찾았어요.", "이 단계 다시 하기"); }
+  function fail(){ if (pv){ duelTimeout(); return; } st.on = false; st.next = st.lv; show("시간 끝! ⏰", st.lv + "단계에서 " + st.found + "/" + st.pairs + "쌍을 찾았어요.", "이 단계 다시 하기"); }
   function tick(ts){
     var dt = Math.min(.5, (ts - last) / 1000 || 0); last = ts;
     if (st.on){ st.left -= dt; if (st.left <= 0){ st.left = 0; hud(); fail(); } else hud(); }
     timer = requestAnimationFrame(tick);
   }
-  $("go").addEventListener("click", function(){ st.lv = st.next || 1; deal(); $("over").classList.add("hidden"); st.on = true; last = 0; });
+  $("go").addEventListener("click", function(){ if (pv) return; st.lv = st.next || 1; deal(); $("over").classList.add("hidden"); st.on = true; last = 0; });
+  // ---------- 사람과 대결: 같은 판을 받아 먼저 다 맞추는 사람이 그 단계를 이긴다 ----------
+  function lobbyUi(on){ $("go").classList.toggle("hidden", !on); $("duelBox").classList.toggle("hidden", !on); $("quit").classList.toggle("hidden", on); }
+  function round(lv){
+    if (!pv) return; clearTimeout(pv.wait); pv.lv = lv; pv.oppFound = 0; pv.done = false; pv.oppDone = false; pv.over = false; pv.myE = null;
+    st.lv = lv; deal(); $("over").classList.add("hidden"); st.on = true; last = 0;
+  }
+  function result(kind, why){      // kind: win | lose | draw
+    if (!pv || pv.over) return; pv.over = true; st.on = false;
+    if (kind === "win") pv.mine++; else if (kind === "lose") pv.theirs++;
+    var m = pv.m, last10 = pv.lv >= MAXLV, tally = "나 " + pv.mine + " : " + pv.theirs + " " + m.opp.nick;
+    $("oTitle").textContent = kind === "win" ? "WIN 🎉" : kind === "lose" ? "LOSE" : "무승부"; $("oTitle").style.color = kind === "win" ? "var(--accent)" : kind === "lose" ? "var(--bad)" : "";
+    lobbyUi(false); $("over").classList.remove("hidden");
+    if (last10){ $("oText").textContent = (why ? why + " " : "") + "10단계까지 끝! 최종 " + tally; endDuel(true); return; }
+    $("oText").textContent = (why ? why + " " : "") + tally + " · 곧 " + (pv.lv + 1) + "단계가 시작돼요";
+    var mine = pv, next = pv.lv + 1;
+    if (m.first) pv.wait = setTimeout(function(){ if (pv === mine){ m.send("go", {lv:next}); round(next); } }, 3500);      // 신청을 받은 쪽 · 건 쪽 중 한 명이 다음 단계를 연다
+    else pv.wait = setTimeout(function(){ if (pv === mine && pv.over) endDuel(false, "상대의 응답이 없어요."); }, 12000);
+  }
+  function duelDone(){ if (!pv || pv.over) return; pv.done = true; pv.myE = st.total - st.left; pv.m.send("done", {lv:st.lv, e:pv.myE}); result(pv.oppDone && pv.oppE < pv.myE ? "lose" : "win", "먼저 다 맞췄어요!"); }
+  function duelTimeout(){ if (!pv || pv.over) return; pv.m.send("to", {lv:st.lv, f:st.found}); result(st.found > pv.oppFound ? "win" : st.found < pv.oppFound ? "lose" : "draw", "시간 끝!"); }
+  function endDuel(finished, text){
+    var p = pv; if (!p) return; clearTimeout(p.wait); pv = null; st.on = false; setTimeout(function(){ p.m.leave(); }, 300); if (lobby) lobby.free();
+    if (!finished){ $("oTitle").textContent = "대결이 끝났어요"; $("oTitle").style.color = ""; $("oText").textContent = (text || "") + " 최종 나 " + p.mine + " : " + p.theirs + " " + p.m.opp.nick; }
+    st.next = 1; $("go").textContent = "혼자 시작"; lobbyUi(true); $("over").classList.remove("hidden"); hud();
+  }
+  $("quit").addEventListener("click", function(){ if (pv) endDuel(false, "그만했어요."); });
+  function startDuel(m){
+    pv = {m:m, lv:1, mine:0, theirs:0, oppFound:0, over:true}; st.on = false;
+    $("oTitle").textContent = m.opp.nick + " 님과 대결"; $("oTitle").style.color = ""; $("oText").textContent = "연결하는 중…"; lobbyUi(false); $("over").classList.remove("hidden");
+    var mine = pv, started = false, giveUp = setTimeout(function(){ if (!started && pv === mine) endDuel(false, "연결하지 못했어요."); }, 12000);
+    m.onReady = function(){ if (started || pv !== mine) return; started = true; clearTimeout(giveUp); if (m.first){ m.send("go", {lv:1}); round(1); } else $("oText").textContent = "곧 시작해요…"; };
+    m.on(function(t, d){
+      if (pv !== mine) return;
+      if (t === "go"){ if (!m.first) round(Math.max(1, Math.min(MAXLV, d.lv | 0))); }
+      else if (d.lv !== pv.lv) return;
+      else if (t === "pg"){ pv.oppFound = d.f | 0; hud(); }
+      else if (t === "done"){ pv.oppDone = true; pv.oppE = +d.e || 0; pv.oppFound = st.pairs; if (!pv.over) result("lose", m.opp.nick + " 님이 먼저 다 맞췄어요."); else if (pv.done && pv.oppE < pv.myE && !pv.fixed){ pv.fixed = true; pv.mine--; pv.theirs++; $("oTitle").textContent = "LOSE"; $("oTitle").style.color = "var(--bad)"; } }
+      else if (t === "to"){ pv.oppFound = d.f | 0; }
+    });
+    m.onLeft = function(){ if (pv === mine){ clearTimeout(giveUp); endDuel(false, "상대가 나갔어요."); } };
+  }
   document.addEventListener("visibilitychange", function(){ last = 0; });
   st.total = st.left = limit(1); hud(); drawBest(); timer = requestAnimationFrame(tick);
   window.__mem = {state:function(){ return st; }, cards:CARDS};      // 점검용

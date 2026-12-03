@@ -38,7 +38,7 @@
   .hud .rec{font-size:12.5px;color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums}
   .stage{position:relative;border-radius:18px;overflow:hidden;border:1px solid #1f5a34;touch-action:none;user-select:none;-webkit-user-select:none}
   canvas{display:block;width:100%;height:auto}
-  .over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center;background:rgba(6,20,12,.86)}
+  .over{overflow:auto;position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:20px;text-align:center;background:rgba(6,20,12,.86)}
   .over h1{font-size:24px;margin:0;letter-spacing:-.02em} .over p{margin:0;font-size:14.5px;line-height:1.6;color:#d6e6da}
   .lvs{display:flex;gap:6px;width:100%;max-width:300px} .lvs button{flex:1;border-radius:99px;min-height:42px;color:#cfe3d5;border-color:rgba(255,255,255,.25)} .lvs button.on{background:var(--accent);border-color:var(--accent);color:#10130a}
   .over .primary{min-width:180px;margin-top:6px}
@@ -62,14 +62,16 @@
       <h1 id="oTitle">원판 오목 ⚫⚪</h1>
       <p id="oText">원판 다섯 개를 먼저 한 줄로 놓으면 이겨요.</p>
       <div class="lvs" id="lvs"><button type="button" data-l="0">쉬움</button><button type="button" data-l="1">보통</button><button type="button" data-l="2">어려움</button></div>
-      <button class="primary" id="go" type="button">시작</button>
+      <button class="primary" id="go" type="button">컴퓨터와 시작</button>
+      <div id="duelBox"></div>
     </div>
   </div>
   <div class="ctl"><button type="button" id="undo" disabled>무르기</button><button type="button" class="primary" id="put" disabled>여기에 놓기</button></div>
-  <div class="tip">판을 눌러 자리를 고르고 「여기에 놓기」를 눌러요.</div>
+  <div class="tip">판을 눌러 자리를 고르고 「여기에 놓기」를 눌러요. 사람과 둘 때는 한 수에 30초예요.</div>
 </div>
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=12031325"></script>
+<script src="app.js?v=12031332"></script>
+<script src="duel.js?v=12031332"></script>
 <script>
 (function(){
   "use strict";
@@ -77,12 +79,15 @@
   if (window.App && App.ready) App.session().then(function(s){
     if (!s){ location.replace("members.html"); return; }
     App.trainerStatus().then(function(st){ $("tNav").classList.toggle("hidden", !(st === "owner" || st === "ok")); }, function(){});
+    if (window.HHDuel) lobby = HHDuel.open({game:"omok", box:$("duelBox"), id:s.user.id, emptyText:"지금은 다른 사람이 없어요. 컴퓨터와 두어 보세요.", askText:"원판 오목 한 판 할까요?", onMatch:startDuel});
   }, function(){});
+  var lobby = null;
 
   var N = 15, W = 360, M = 19, C = (W - 2 * M) / (N - 1), cv = $("cv"), g = cv.getContext("2d");
   var dpr = Math.min(3, window.devicePixelRatio || 1); cv.width = W * dpr; cv.height = W * dpr; g.scale(dpr, dpr);
   var ME = 1, AI = 2, DIRS = [[1,0],[0,1],[1,1],[1,-1]], REC = "hh-omok-rec", LV = "hh-omok-lv";
-  var st = {on:false, b:null, turn:ME, sel:null, hist:[], win:null, lv:1, think:false};
+  var st = {on:false, b:null, turn:ME, sel:null, hist:[], win:null, lv:1, think:false, pvp:null, clock:0};
+  var MOVE_SEC = 30;
   function rec(){ try { return JSON.parse(localStorage.getItem(REC) || "null") || {w:0, l:0}; } catch(e){ return {w:0, l:0}; } }
   function drawRec(){ var r = rec(); $("rec").textContent = r.w + r.l ? r.w + "승 " + r.l + "패" : ""; }
   function at(x, y){ return x < 0 || y < 0 || x >= N || y >= N ? -1 : st.b[y][x]; }
@@ -207,13 +212,16 @@
 
   // ---------- 진행 ----------
   function hud(){
-    var t = $("turn"); t.className = "turn" + (st.on && st.turn === ME ? " me" : ""); t.textContent = !st.on ? "원판 오목" : st.turn === ME ? "내 차례 (검은 원판)" : "컴퓨터가 생각 중…";
-    $("put").disabled = !(st.on && st.turn === ME && st.sel && !st.b[st.sel.y][st.sel.x]); $("undo").disabled = !(st.on && st.turn === ME && st.hist.length >= 2);
+    var t = $("turn"); t.className = "turn" + (st.on && st.turn === ME ? " me" : "");
+    var sec = st.pvp && st.on ? " · " + Math.max(0, Math.ceil(st.clock)) + "초" : "";
+    t.textContent = !st.on ? "원판 오목" : st.pvp ? (st.turn === ME ? "내 차례 (검은 원판)" : st.pvp.opp.nick + " 님 차례") + sec : st.turn === ME ? "내 차례 (검은 원판)" : "컴퓨터가 생각 중…";
+    $("put").disabled = !(st.on && st.turn === ME && st.sel && !st.b[st.sel.y][st.sel.x]); $("undo").disabled = !!st.pvp || !(st.on && st.turn === ME && st.hist.length >= 2);
   }
-  function finish(who, line){
-    st.on = false; st.win = line; paint(); hud();
+  function finish(who, line, why){
+    var pv = st.pvp; st.on = false; st.win = line; paint(); hud();
+    if (pv){ setTimeout(function(){ pv.leave(); }, 400); st.pvp = null; if (lobby) lobby.free(); }
     var r = rec(); if (who === ME) r.w++; else if (who === AI) r.l++; try { localStorage.setItem(REC, JSON.stringify(r)); } catch(e){} drawRec();
-    setTimeout(function(){ $("oTitle").textContent = who === ME ? "이겼어요! 🎉" : who === AI ? "아쉽게 졌어요" : "비겼어요"; $("oText").textContent = who === ME ? "원판 다섯 개를 먼저 놓았어요." : who === AI ? "한 판 더 해볼까요?" : "판이 꽉 찼어요."; $("go").textContent = "다시 하기"; $("over").classList.remove("hidden"); }, 900);
+    setTimeout(function(){ $("oTitle").textContent = who === ME ? "이겼어요! 🎉" : who === AI ? "아쉽게 졌어요" : "비겼어요"; $("oText").textContent = why || (who === ME ? "원판 다섯 개를 먼저 놓았어요." : who === AI ? "한 판 더 해볼까요?" : "판이 꽉 찼어요."); $("go").textContent = "컴퓨터와 다시 하기"; $("lvs").classList.remove("hidden"); $("go").classList.remove("hidden"); $("duelBox").classList.remove("hidden"); $("over").classList.remove("hidden"); }, 900);
   }
   function put(x, y, who){
     st.b[y][x] = who; st.hist.push({x:x, y:y, who:who}); st.sel = null;
@@ -225,7 +233,34 @@
     st.turn = AI; hud(); paint();
     setTimeout(function(){ if (!st.on) return; var m = aiMove(); if (put(m.x, m.y, AI)) return; st.turn = ME; hud(); paint(); }, 380);
   }
-  $("put").addEventListener("click", function(){ if (!st.on || st.turn !== ME || !st.sel || st.b[st.sel.y][st.sel.x]) return; if (put(st.sel.x, st.sel.y, ME)) return; aiTurn(); });
+  $("put").addEventListener("click", function(){
+    if (!st.on || st.turn !== ME || !st.sel || st.b[st.sel.y][st.sel.x]) return; var x = st.sel.x, y = st.sel.y, pv = st.pvp;
+    if (pv) pv.send("mv", {x:x, y:y});
+    if (put(x, y, ME)) return;
+    if (pv){ st.turn = AI; st.clock = MOVE_SEC; hud(); paint(); } else aiTurn();
+  });
+  // ---------- 사람과 대결: 나는 언제나 검은 원판으로 보이고, 상대는 흰 원판이다 ----------
+  function startDuel(m){
+    st.b = Array.from({length:N}, function(){ return new Array(N).fill(0); }); st.hist = []; st.win = null; st.sel = null; st.pvp = m; st.on = false; st.clock = MOVE_SEC;
+    $("over").classList.remove("hidden"); $("oTitle").textContent = m.opp.nick + " 님과 대결"; $("oText").textContent = "연결하는 중…"; $("lvs").classList.add("hidden"); $("go").classList.add("hidden"); $("duelBox").classList.add("hidden");
+    var started = false, giveUp = setTimeout(function(){ if (!started && st.pvp === m){ st.pvp = null; m.leave(); if (lobby) lobby.free(); home("연결하지 못했어요", "다시 신청해 주세요."); } }, 12000);
+    m.onReady = function(){ if (started || st.pvp !== m) return; started = true; clearTimeout(giveUp); st.on = true; st.turn = m.first ? ME : AI; st.sel = m.first ? {x:7, y:7} : null; st.clock = MOVE_SEC; $("over").classList.add("hidden"); hud(); paint(); };
+    m.on(function(t, d){
+      if (st.pvp !== m || !st.on) return;
+      if (t === "mv"){ var x = d.x | 0, y = d.y | 0; if (st.turn !== AI || x < 0 || y < 0 || x >= N || y >= N || st.b[y][x]) return; if (put(x, y, AI)) return; st.turn = ME; st.clock = MOVE_SEC; hud(); paint(); if (navigator.vibrate) try { navigator.vibrate(30); } catch(e){} }
+      else if (t === "lose"){ finish(ME, null, d.why === "time" ? "상대가 시간 안에 두지 못했어요." : "상대가 기권했어요."); }
+    });
+    m.onLeft = function(){ if (st.pvp !== m) return; if (st.on) finish(ME, null, "상대가 나갔어요."); else if (!started){ clearTimeout(giveUp); st.pvp = null; if (lobby) lobby.free(); home("상대가 나갔어요", "다른 사람에게 신청해 보세요."); } };
+  }
+  function home(title, text){ $("oTitle").textContent = title; $("oText").textContent = text; $("lvs").classList.remove("hidden"); $("go").classList.remove("hidden"); $("duelBox").classList.remove("hidden"); $("go").textContent = "컴퓨터와 시작"; $("over").classList.remove("hidden"); }
+  var lastTick = 0;
+  setInterval(function(){
+    var now = Date.now(), dt = lastTick ? (now - lastTick) / 1000 : 0; lastTick = now; if (!st.pvp || !st.on) return;
+    st.clock -= dt;
+    if (st.turn === ME && st.clock <= 0){ st.pvp.send("lose", {why:"time"}); finish(AI, null, "시간 안에 두지 못했어요."); return; }
+    if (st.turn === AI && st.clock <= -10){ finish(ME, null, "상대의 응답이 없어요."); return; }      // 상대 연결이 끊겼을 때
+    hud();
+  }, 500);
   $("undo").addEventListener("click", function(){ if (!st.on || st.turn !== ME || st.hist.length < 2) return; for (var i = 0; i < 2; i++){ var h = st.hist.pop(); st.b[h.y][h.x] = 0; } st.sel = null; hud(); paint(); });
   function pick(e){
     if (!st.on || st.turn !== ME) return; var r = cv.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * W, py = (e.clientY - r.top) / r.height * W;
@@ -239,6 +274,7 @@
   function setLv(l){ st.lv = l; [].forEach.call($("lvs").children, function(b){ b.classList.toggle("on", +b.dataset.l === l); }); try { localStorage.setItem(LV, String(l)); } catch(e){} }
   [].forEach.call($("lvs").children, function(b){ b.addEventListener("click", function(){ setLv(+b.dataset.l); }); });
   $("go").addEventListener("click", function(){
+    if (st.pvp) return;
     st.b = Array.from({length:N}, function(){ return new Array(N).fill(0); }); st.hist = []; st.win = null; st.sel = {x:7, y:7}; st.turn = ME; st.on = true; $("over").classList.add("hidden"); hud(); paint();
   });
   var saved = 1; try { var v = localStorage.getItem(LV); if (v != null) saved = Math.max(0, Math.min(2, +v)); } catch(e){}
