@@ -44,6 +44,8 @@
   .ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
   .danger{background:transparent;color:var(--bad);border:1px solid var(--line)}
   .sm{min-height:36px;padding:5px 12px;font-size:13px}
+  .ptn{display:flex;align-items:center;gap:8px;border:1px solid #5a4516;background:rgba(245,184,74,.08);border-radius:14px;padding:10px 10px 10px 14px;margin-bottom:12px;font-size:13.5px;line-height:1.45}
+  .ptn span{flex:1;min-width:0;color:#f5d59a;font-weight:600} .ptn .btn,.ptn button{flex:none} .ptn button{width:36px;padding:0;color:var(--muted)}
   .mpnav{display:flex;align-items:center;gap:6px;margin:8px 0 10px}
   .mpnav b{flex:1;text-align:center;font-size:14px} .mpnav button{flex:none;width:40px;min-height:36px;padding:0}
   .mpgoal{border:1px solid rgba(200,242,81,.45);background:rgba(200,242,81,.07);border-radius:12px;padding:11px 13px;margin-bottom:4px}
@@ -227,6 +229,8 @@
     </div>
     <a class="btn primary" id="liveBtn" href="live.html" style="display:flex;width:100%;margin-bottom:12px;min-height:54px;font-size:16.5px">▶ 수업 시작</a>
 
+    <div class="ptn hidden" id="ptNudge"><span id="ptText"></span><a class="btn primary sm" id="ptGo" href="./">측정하기</a><button class="ghost sm" id="ptLater" type="button" aria-label="나중에">✕</button></div>
+
     <div class="card hidden" id="wkCard">
       <div class="row" style="align-items:center">
         <h2 class="grow">이달의 목표</h2>
@@ -283,12 +287,6 @@
 
     <div class="card">
       <div class="row">
-        <a class="btn ghost" id="goPosture" href="./" style="flex:1">자세 측정하기</a>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="row">
         <h2 class="grow">회원 화면 · 회원 계정</h2>
         <span id="linkState" class="lchip"></span>
       </div>
@@ -316,7 +314,10 @@
     </div>
 
     <div class="card hidden" id="postureCard">
-      <h2>자세 측정 기록</h2>
+      <div class="row" style="align-items:center;margin-bottom:6px">
+        <h2 class="grow">자세 측정 기록</h2>
+        <a class="btn primary sm" id="goPosture" href="./" style="flex:none">+ 새로 측정</a>
+      </div>
       <div id="postureList"></div>
     </div>
 
@@ -717,7 +718,7 @@
       $("dName").textContent = m.name; $("liveBtn").href = "live.html?m=" + encodeURIComponent(m.id); $("liveBtn").classList.toggle("hidden", !!m.ended_at);
       fillProf(); editProf(false);
       say($("pmsg"), ""); armDelete(false); syncLink(); syncEnd();
-      loadPosture(); loadPrograms(); loadWeeks(); postureShow(false);
+      $("ptNudge").classList.add("hidden"); loadPosture(); loadPrograms(); loadWeeks(); postureShow(false);
     }, function(err){ openList(); });
   }
   // 달별 계획: {months:{"2026-12":{goal, weeks:[{title, text}]}}}. 예전 모양({start, weeks:[{ex, goal}]})은 그 달로 옮겨 읽는다.
@@ -782,6 +783,17 @@
     App.saveWeekPlan(m.id, next).then(function(){ if (cur !== m) return; wk = next; mpPaint(); wkShow(false); say($("wkMsg"), "저장했어요. 회원 화면에도 보여요.", "ok"); },
       function(err){ say($("wkMsg"), korErr(err), "err"); });
   });
+  // 찍을 때가 되면 알려 준다: 첫 측정이 없거나, 마지막 측정에서 4주가 지났을 때 (✕를 누르면 일주일 동안 숨김)
+  function ptKey(){ return "hh-ptn-" + cur.id; }
+  function ptNudge(rows){
+    var box = $("ptNudge"); box.classList.add("hidden"); if (!cur || cur.ended_at) return;
+    var hid = 0; try { hid = +localStorage.getItem(ptKey()) || 0; } catch(e){} if (Date.now() - hid < 7 * 864e5) return;
+    var last = rows.reduce(function(a, r){ var t = new Date(r.measured_at).getTime(); return t > a ? t : a; }, 0), weeks = last ? Math.floor((Date.now() - last) / (7 * 864e5)) : 0;
+    if (last && weeks < 4) return;
+    $("ptText").textContent = last ? "자세 측정한 지 " + weeks + "주 됐어요. 오늘 다시 찍어서 변화를 남겨보세요." : "첫 자세 측정을 남겨두면 나중에 변화를 보여줄 수 있어요.";
+    box.classList.remove("hidden");
+  }
+  $("ptLater").addEventListener("click", function(){ try { localStorage.setItem(ptKey(), String(Date.now())); } catch(e){} $("ptNudge").classList.add("hidden"); });
   // 자세 측정 기록: 평소에는 접어 두고, 버튼을 누르면 펼친다
   function postureShow(on){ $("postureCard").classList.toggle("hidden", !on); $("postureBtn").setAttribute("aria-expanded", on ? "true" : "false"); $("postureBtn").style.borderColor = on ? "var(--accent)" : ""; }
   $("postureBtn").addEventListener("click", function(){ var on = $("postureCard").classList.contains("hidden"); postureShow(on); if (on) $("postureCard").scrollIntoView({behavior:"smooth", block:"start"}); });
@@ -874,7 +886,7 @@
     var id = cur.id;
     App.listPosture(id).then(function(rows){
       if (!cur || cur.id !== id) return;
-      box.textContent = "";
+      box.textContent = ""; ptNudge(rows);
       if (!rows.length){ box.appendChild(el("div", "muted", "아직 측정 기록이 없어요.")); return; }
       rows.forEach(function(r){
         var it = el("div", "item"), main = el("div", "main"), m = r.metrics || {}, s = r.scores || {}, parts = [];
