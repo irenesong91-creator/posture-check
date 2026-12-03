@@ -289,6 +289,7 @@
   .xr span{min-width:0;flex:1} .xr b{display:block;font-size:14.5px;font-weight:600} .xr small{display:block;color:var(--muted);font-size:12.5px;margin-top:1px}
   .xr.on b{color:var(--muted);text-decoration:line-through} .xr:disabled{opacity:1}
   .clsnames{font-size:14.5px;line-height:1.6;margin-top:6px}
+  .clsx{font-size:13.5px;line-height:1.6;margin-top:6px;color:#e9c98a} .clsx b{color:var(--warm);font-size:12px;border:1px solid #6b5220;border-radius:6px;padding:1px 6px;margin-right:2px} .clsx i{font-style:normal;color:var(--muted);font-size:12.5px;white-space:nowrap} .clsx i.all{color:var(--good)}
   .card.slim{padding-top:12px;padding-bottom:12px;margin-bottom:8px}
   .fbbox{background:#0f1215;border-radius:10px;padding:12px;font-size:14px;line-height:1.6;white-space:pre-wrap;margin-top:4px}
   .fbbox small{display:block;color:var(--muted);font-size:12px;font-weight:600;margin-bottom:4px}
@@ -588,9 +589,9 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12031459"></script>
-<script src="change.js?v=12031459"></script>
-<script src="foods.js?v=12031459"></script>
+<script src="app.js?v=12031527"></script>
+<script src="change.js?v=12031527"></script>
+<script src="foods.js?v=12031527"></script>
 <script>
 (function(){
   "use strict";
@@ -1135,7 +1136,7 @@
       var picked = all.filter(function(x){ return done[x.key]; }); if (!picked.length) picked = all;
       var text = label(r) + " 수업 루틴: " + picked.map(function(x){ return x.text; }).join(", ");
       $("selfNote").value = text.length > 200 ? text.slice(0, 199) + "…" : text;
-      $("selfNote").scrollIntoView({behavior:"smooth", block:"center"}); say("smsg", "메모에 넣었어요. 사진을 찍고 인증을 올려주세요.", "var(--good)");
+      selfKeep(); $("selfNote").scrollIntoView({behavior:"smooth", block:"center"}); say("smsg", "메모에 넣었어요. 사진을 찍고 인증을 올려주세요.", "var(--good)");
     });
     box.appendChild(use);
   }
@@ -1204,7 +1205,13 @@
         if (mode === "trainer"){                                 // 트레이너에게는 날짜 · 컨디션 · 종목 이름만 간단히 (자세한 내용은 「수정」)
           var nm = [];
           sel.forEach(function(k){ ((d.ex || {})[k] || []).forEach(function(x){ var n = (x.name || "").trim(); if (n && !x.sub && nm.indexOf(n) < 0) nm.push(n); }); });
-          card.appendChild(el("div", nm.length ? "clsnames" : "none", nm.length ? nm.join(" · ") : "기록된 운동이 없어요."));
+          var xs0 = (d.extra || []).filter(function(x){ return x && x.id && !x.sub && (x.name || "").trim(); });
+          if (nm.length || !xs0.length) card.appendChild(el("div", nm.length ? "clsnames" : "none", nm.length ? nm.join(" · ") : "기록된 운동이 없어요."));
+          if (xs0.length){      // 수업 후 추가 운동: 이름과 회원이 체크한 개수
+            var dn = xdone[r.id] || {}, k0 = xs0.filter(function(x){ return dn[x.id]; }).length, xl = el("div", "clsx");
+            xl.appendChild(el("b", null, "추가 운동")); xl.appendChild(document.createTextNode(" " + xs0.map(function(x){ return x.name.trim(); }).join(" · ") + " "));
+            var xc = el("i", null, k0 + "/" + xs0.length + " 완료"); if (k0 === xs0.length) xc.className = "all"; xl.appendChild(xc); card.appendChild(xl);
+          }
           card.classList.add("slim"); box.appendChild(card); return;
         }
         var parts = [], addPart = function(k){ var n = MUS[k] && MUS[k][1]; if (n && parts.indexOf(n) < 0) parts.push(n); };
@@ -1837,6 +1844,21 @@
   // 내가 한 운동 적기: 이름 · 무게(kg/lb) · 횟수 · 세트
   var selfRows = [];
   function selfBlank(){ return {name:"", kg:"", reps:"", sets:"", u:"kg"}; }
+  // 적다가 화면을 나갔다 와도 남아 있게 기기에 임시로 적어 둔다 (인증을 올리면 지운다. 사진은 남기지 못한다)
+  function selfKey(){ return member ? "hh-self-draft-" + member.id : null; }
+  function selfKeep(){
+    var k = selfKey(); if (!k) return; var rows = selfRows.filter(function(r){ return (r.name || r.kg || r.reps || r.sets || "").toString().trim(); }), note = $("selfNote").value;
+    try { if (rows.length || note.trim()) localStorage.setItem(k, JSON.stringify({rows:rows, note:note, at:Date.now()})); else localStorage.removeItem(k); } catch(e){}
+  }
+  function selfRestore(){
+    var k = selfKey(); if (!k) return;
+    try { var d = JSON.parse(localStorage.getItem(k) || "null"); if (!d || Date.now() - d.at > 3 * 864e5){ localStorage.removeItem(k); return; }      // 사흘이 지난 건 버린다
+      if (Array.isArray(d.rows) && d.rows.length) selfRows = d.rows.slice(0, 20).map(function(r){ return {name:String(r.name || ""), kg:String(r.kg || ""), reps:String(r.reps || ""), sets:String(r.sets || ""), u:r.u === "lb" ? "lb" : "kg"}; });
+      if (d.note && !$("selfNote").value) $("selfNote").value = String(d.note).slice(0, 200);
+      drawSelfRows(); if (mode !== "trainer") say("smsg", "적던 내용을 다시 불러왔어요.", "var(--muted)");
+    } catch(e){}
+  }
+  function selfForget(){ var k = selfKey(); if (k) try { localStorage.removeItem(k); } catch(e){} }
   function drawSelfRows(){
     var box = $("selfRows"); box.textContent = "";
     if (!selfRows.length) selfRows.push(selfBlank());
@@ -1846,19 +1868,20 @@
         var i = document.createElement("input"); i.type = "text"; i.placeholder = f[1]; i.value = r[f[0]] || ""; i.className = f[2]; i.maxLength = f[0] === "name" ? 30 : 8;
         if (f[0] !== "name") i.inputMode = "decimal";
         i.setAttribute("aria-label", (idx + 1) + "번째 운동 " + {name:"이름", kg:"무게", reps:"횟수", sets:"세트 수"}[f[0]]);
-        i.addEventListener("input", function(){ r[f[0]] = i.value; });
+        i.addEventListener("input", function(){ r[f[0]] = i.value; selfKeep(); });
         if (f[0] !== "kg"){ row.appendChild(i); return; }
         var w = el("div", "wt"), u = el("button"); u.type = "button"; w.appendChild(i);
         var showU = function(){ u.textContent = r.u === "lb" ? "lb" : "kg"; u.className = r.u === "lb" ? "lb" : ""; u.setAttribute("aria-label", "무게 단위, 누르면 바꿈"); };
-        u.addEventListener("click", function(){ r.u = r.u === "lb" ? "kg" : "lb"; showU(); }); showU(); w.appendChild(u); row.appendChild(w);
+        u.addEventListener("click", function(){ r.u = r.u === "lb" ? "kg" : "lb"; showU(); selfKeep(); }); showU(); w.appendChild(u); row.appendChild(w);
       });
       var d = el("button", "del", "×"); d.type = "button"; d.setAttribute("aria-label", (idx + 1) + "번째 운동 지우기");
-      d.addEventListener("click", function(){ selfRows.splice(idx, 1); drawSelfRows(); });
+      d.addEventListener("click", function(){ selfRows.splice(idx, 1); drawSelfRows(); selfKeep(); });
       row.appendChild(d); box.appendChild(row);
     });
   }
   $("selfAddRow").addEventListener("click", function(){ if (selfRows.length >= 20) return; selfRows.push(selfBlank()); drawSelfRows(); var ins = $("selfRows").querySelectorAll(".sx:last-child input"); if (ins[0]) ins[0].focus(); });
   drawSelfRows();
+  $("selfNote").addEventListener("input", selfKeep);
   function selfItemText(x){
     var w = String(x.kg || "").trim(), parts = [];
     if (w) parts.push(/^[\d.,]+$/.test(w) ? w + (x.u === "lb" ? "lb" : "kg") : w);
@@ -1878,7 +1901,7 @@
       return App.addWorkoutLog({member_id:member.id, photo_path:path, note:note || null, items:items.length ? items : null});
     }).then(function(){
       App.notify(member.id, "self");
-      selfRows = []; drawSelfRows();
+      selfRows = []; drawSelfRows(); selfForget();
       selfBusy = false; selfBlob = null; $("selfPhoto").value = ""; $("selfPrev").classList.add("hidden"); $("selfNote").value = "";
       say("smsg", "인증을 올렸어요.", "var(--good)"); loadSelf(); loadGoals();
     }, function(e){ selfBusy = false; say("smsg", "올리지 못했어요. " + errText(e), "var(--bad)"); });
@@ -1985,7 +2008,7 @@
   function start(m, asTrainer){
     member = m; mode = asTrainer ? "trainer" : "member";
     $("wkCard").classList.add("hidden");
-    $("chgCard").classList.add("hidden");
+    $("chgCard").classList.add("hidden"); selfRestore();
     if (!asTrainer && window.HHChange) App.listChangeCards(m.id).then(function(rows){ if (member !== m || !rows.length) return; chgRows = rows; chgAt = 0; chgPaint(); $("chgCard").classList.remove("hidden");
       // 아직 열어 보지 않은 「이달의 변화」가 있으면 편지가 날아온다 (가장 최근 것 하나)
       var seen = function(id){ try { return !!localStorage.getItem("hh-letter-" + id); } catch(e){ return true; } }, mark = function(id){ try { localStorage.setItem("hh-letter-" + id, "1"); } catch(e){} };
