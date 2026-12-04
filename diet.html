@@ -198,6 +198,15 @@
   .rchips button small{font-size:11.5px}
   .rchips button.on{border-color:var(--accent);background:rgba(200,242,81,.08)}
   .rprog{font-size:12.5px;font-weight:700;color:var(--muted);margin:4px 0 2px;font-variant-numeric:tabular-nums}
+  .rex{padding:10px 0 4px;border-top:1px solid var(--line)}
+  .rexh b{display:block;font-size:14.5px} .rexh small{display:block;color:var(--muted);font-size:12.5px}
+  .rset{display:grid;grid-template-columns:minmax(0,1fr) auto 30px;align-items:center;gap:8px;padding:5px 0}
+  .rset.cap{color:var(--muted);font-size:11.5px;padding:8px 0 2px} .rset.cap span:last-child{text-align:center}
+  .rset .cl{font-size:13.5px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:0} .rset .cl i{font-style:normal;font-size:11.5px;display:inline-block;width:36px;opacity:.8}
+  .rset .me{display:flex;align-items:center;gap:4px} .rset .me em{font-style:normal;color:var(--muted);font-size:12px}
+  .rset .me input{width:58px;min-height:40px;padding:0 4px;text-align:center;font-size:15px;font-variant-numeric:tabular-nums}
+  .rset > input[type=checkbox]{width:24px;height:24px;justify-self:center;accent-color:var(--accent)}
+  .rset.done .me input{border-color:var(--good);color:var(--good)}
   .rstep{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
   .rstep input{width:22px;height:22px;flex:none;accent-color:var(--accent)}
   .rstep b{display:block;font-size:14.5px}
@@ -404,7 +413,7 @@
     <div id="selfPane" class="hidden">
       <div class="card">
         <h2>수업 루틴 따라하기</h2>
-        <div class="muted" style="margin:4px 0 10px">트레이너와 수업한 내용 그대로예요. 하나씩 체크하면서 따라 해보세요.</div>
+        <div class="muted" style="margin:4px 0 10px">왼쪽은 수업 때 한 무게와 횟수예요. 오른쪽에 오늘 내가 한 무게와 횟수를 적고 체크하세요. 비워 두고 체크하면 수업 때와 같게 들어가요.</div>
         <div id="routineBox"></div>
       </div>
       <div class="card">
@@ -590,10 +599,10 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12041208"></script>
-<script src="keep.js?v=12041208"></script>
-<script src="change.js?v=12041208"></script>
-<script src="foods.js?v=12041208"></script>
+<script src="app.js?v=12041514"></script>
+<script src="keep.js?v=12041514"></script>
+<script src="change.js?v=12041514"></script>
+<script src="foods.js?v=12041514"></script>
 <script>
 (function(){
   "use strict";
@@ -1127,23 +1136,48 @@
     box.appendChild(chips);
     var r = rt.rows.filter(function(x){ return x.id === rt.pick; })[0], d = r.data || {}, done = rtDone(r.id), all = [];
     var prog = el("div", "rprog"); box.appendChild(prog);
-    function count(){ var n = all.filter(function(x){ return done[x.key]; }).length; prog.textContent = "오늘 " + n + " / " + all.length + " 완료"; prog.style.color = n && n === all.length ? "var(--good)" : ""; }
+    function count(){ var n = all.filter(function(x){ return done[x.key] && done[x.key].ok; }).length; prog.textContent = "오늘 " + n + " / " + all.length + " 완료"; prog.style.color = n && n === all.length ? "var(--good)" : ""; }
     (d.sel || []).filter(function(k){ return MUS[k]; }).forEach(function(k){
       var list = ((d.ex || {})[k] || []).filter(function(x){ return (x.name || "").trim(); }); if (!list.length) return;
       var sec = el("div", "mus"); sec.style.setProperty("--c", PCOL[MUS[k][1]]);
       var h3 = el("h3", null, MUS[k][0]); if (MUS[k][1]) h3.appendChild(el("small", null, MUS[k][1])); sec.appendChild(h3);
+      // 같은 종목끼리 묶고 세트마다 한 줄: 왼쪽은 수업 때 한 무게·횟수(보기만), 오른쪽은 회원이 오늘 한 무게·횟수를 적고 체크
+      var blk = null, lastName = null, setNo = 0;
       list.forEach(function(x, i){
-        var key = k + ":" + i, parts = [];
-        if (String(x.kg || "").trim()) parts.push(wtText(x));
-        if (String(x.reps || "").trim()) parts.push(String(x.reps).trim() + (/^[\d.]+$/.test(String(x.reps).trim()) ? "회" : ""));
-        if (String(x.sets || "").trim()) parts.push(String(x.sets).trim() + (/^[\d.]+$/.test(String(x.sets).trim()) ? "세트" : ""));
-        var item = {key:key, text:x.name.trim() + (parts.length ? " " + parts.join(" × ") : "")}; all.push(item);
-        var lab = el("label", "rstep"), cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !!done[key];
-        var tx = el("span"); tx.appendChild(el("b", null, x.name.trim())); tx.appendChild(el("small", null, parts.join(" × ") || "횟수 자유"));
-        if (alsoText(x)) tx.appendChild(el("small", "co", alsoText(x)));
-        if (noteOf(x)) tx.appendChild(el("small", "co tip", "💬 " + noteOf(x)));
-        cb.addEventListener("change", function(){ if (cb.checked) done[key] = 1; else delete done[key]; try{ localStorage.setItem(rtKey(r.id), JSON.stringify(done)); }catch(e){} lab.classList.toggle("done", cb.checked); count(); });
-        lab.classList.toggle("done", cb.checked); lab.appendChild(cb); lab.appendChild(tx); sec.appendChild(lab);
+        var name = x.name.trim(), u = x.u === "lb" ? "lb" : "kg", kgv = String(x.kg == null ? "" : x.kg).trim(), numKg = /^[\d.,]+$/.test(kgv), repv = String(x.reps || "").trim(), numRep = /^[\d.]+$/.test(repv);
+        if (name !== lastName){
+          blk = el("div", "rex"); var hd = el("div", "rexh"); hd.appendChild(el("b", null, name));
+          if (alsoText(x)) hd.appendChild(el("small", "co", alsoText(x)));
+          if (noteOf(x)) hd.appendChild(el("small", "co tip", "💬 " + noteOf(x)));
+          blk.appendChild(hd);
+          var cap = el("div", "rset cap"); cap.appendChild(el("span", null, "수업 때")); cap.appendChild(el("span", null, "오늘 내 기록 (" + u + " · 회)")); cap.appendChild(el("span", null, "완료")); blk.appendChild(cap);
+          sec.appendChild(blk); lastName = name; setNo = 0;
+        }
+        var nSets = Math.max(1, Math.min(12, parseInt(x.sets, 10) || 1));
+        for (var j = 0; j < nSets; j++) (function(j){
+          setNo++;
+          var key = k + ":" + i + ":" + j, mine = done[key] && typeof done[key] === "object" ? done[key] : (done[key] = null, {});
+          var clsTxt = [wtText(x), repv ? repv + (numRep ? "회" : "") : ""].filter(Boolean).join(" × ") || "자유";
+          var item = {key:key, name:name, u:u, cls:clsTxt}; all.push(item);
+          var row = el("div", "rset"), left = el("span", "cl"); left.appendChild(el("i", null, setNo + "세트")); left.appendChild(document.createTextNode(clsTxt)); row.appendChild(left);
+          var mid = el("span", "me"), ik = document.createElement("input"), ir = document.createElement("input");
+          ik.type = ir.type = "text"; ik.inputMode = "decimal"; ir.inputMode = "numeric"; ik.maxLength = 6; ir.maxLength = 4;
+          ik.placeholder = numKg ? kgv : "무게"; ir.placeholder = numRep ? repv : "횟수"; ik.setAttribute("aria-label", name + " " + setNo + "세트 내 무게 (" + u + ")"); ir.setAttribute("aria-label", name + " " + setNo + "세트 내 횟수");
+          ik.value = mine.kg || ""; ir.value = mine.reps || ""; mid.appendChild(ik); mid.appendChild(el("em", null, "×")); mid.appendChild(ir); row.appendChild(mid);
+          var cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !!mine.ok; cb.setAttribute("aria-label", name + " " + setNo + "세트 완료"); row.appendChild(cb);
+          function save(){
+            var v = {kg:ik.value.trim(), reps:ir.value.trim(), ok:cb.checked ? 1 : 0};
+            if (v.kg || v.reps || v.ok) done[key] = v; else delete done[key];
+            try{ localStorage.setItem(rtKey(r.id), JSON.stringify(done)); }catch(e){}
+            row.classList.toggle("done", cb.checked); count();
+          }
+          ik.addEventListener("input", save); ir.addEventListener("input", save);
+          cb.addEventListener("change", function(){      // 비워 두고 체크하면 수업 때와 같은 무게·횟수로 한 것으로 채운다
+            if (cb.checked){ if (!ik.value.trim() && numKg) ik.value = kgv; if (!ir.value.trim() && numRep) ir.value = repv; }
+            save();
+          });
+          row.classList.toggle("done", cb.checked); blk.appendChild(row);
+        })(j);
       });
       box.appendChild(sec);
     });
@@ -1152,8 +1186,13 @@
     var mg = mediaBox(d.media); if (mg){ box.appendChild(el("div", "rph", "수업 때 내 동작")); box.appendChild(mg); fillMedia(box); }
     var use = el("button", "ghost", "한 운동을 인증 메모에 넣기"); use.type = "button"; use.style.cssText = "width:100%;margin-top:12px";
     use.addEventListener("click", function(){
-      var picked = all.filter(function(x){ return done[x.key]; }); if (!picked.length) picked = all;
-      var text = label(r) + " 수업 루틴: " + picked.map(function(x){ return x.text; }).join(", ");
+      var picked = all.filter(function(x){ return done[x.key] && done[x.key].ok; }), mineOn = picked.length > 0; if (!picked.length) picked = all;
+      var by = [], at = {};      // 종목별로 묶어서 "아웃타이 50lb×50, 60lb×35" 처럼 짧게
+      picked.forEach(function(x){
+        var v = done[x.key] || {}, t = mineOn ? [v.kg ? v.kg + x.u : "", v.reps ? v.reps + "회" : ""].filter(Boolean).join("×") : x.cls.replace(/ × /g, "×");
+        if (at[x.name] == null){ at[x.name] = by.length; by.push({n:x.name, a:[]}); } if (t) by[at[x.name]].a.push(t);
+      });
+      var text = label(r) + " 수업 루틴: " + by.map(function(g){ return g.n + (g.a.length ? " " + g.a.join(", ") : ""); }).join(" / ");
       $("selfNote").value = text.length > 200 ? text.slice(0, 199) + "…" : text;
       selfKeep(); $("selfNote").scrollIntoView({behavior:"smooth", block:"center"}); say("smsg", "메모에 넣었어요. 사진을 찍고 인증을 올려주세요.", "var(--good)");
     });
