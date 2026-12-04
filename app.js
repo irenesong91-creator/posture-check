@@ -96,6 +96,12 @@
     listChangeCards: function(memberId){ return need().from("change_cards").select("id,data,created_at").eq("member_id", memberId).order("created_at", {ascending:false}).limit(30).then(ok); },
     addChangeCard: function(memberId, data){ return need().from("change_cards").insert({member_id:memberId, data:data}).then(ok); },
     deleteChangeCard: function(id){ return need().from("change_cards").delete().eq("id", id).then(ok); },
+    // 수업 루틴 따라하기: 회원이 세트마다 적은 무게 · 횟수 · 체크 (수업 기록 하나에 하루 한 줄)
+    listRoutineLogs: function(memberId, sinceYmd){ return need().from("routine_logs").select("program_id,done_on,data,updated_at").eq("member_id", memberId).gte("done_on", sinceYmd).order("done_on", {ascending:false}).limit(200).then(ok); },
+    saveRoutineLog: function(memberId, programId, ymd, data){
+      if (!data || !Object.keys(data).length) return need().from("routine_logs").delete().eq("member_id", memberId).eq("program_id", programId).eq("done_on", ymd).then(ok);
+      return need().from("routine_logs").upsert({member_id:memberId, program_id:programId, done_on:ymd, data:data, updated_at:new Date().toISOString()}, {onConflict:"member_id,program_id,done_on"}).then(ok);
+    },
     // 수업 후 추가 운동 체크: {programId:{itemId:1}}
     listExtraChecks: function(memberId){
       return need().from("extra_checks").select("program_id,item").eq("member_id", memberId).limit(2000).then(ok).then(function(rows){
