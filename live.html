@@ -101,6 +101,14 @@
   .rest small{color:var(--warm);font-weight:700;font-size:12.5px;flex:none} .rest b{flex:1;font-size:24px;color:var(--warm);font-variant-numeric:tabular-nums;letter-spacing:.01em}
   .rest button{flex:none;min-height:36px;padding:4px 12px;font-size:12.5px;color:var(--muted)}
   .rest.long b{color:var(--bad)}
+  .bfb{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px}
+  .bfx{width:100%;max-width:400px;max-height:calc(100vh - 32px);overflow:auto;background:#1d2127;border:1px solid #2f3540;border-radius:18px;padding:18px 16px 14px;box-shadow:0 12px 40px rgba(0,0,0,.6)}
+  .bfx h2{font-size:17px;margin:0 0 2px} .bfx .sub{color:var(--muted);font-size:12.5px;margin-bottom:10px}
+  .bfr{padding:10px 0;border-top:1px solid var(--line)} .bfr .k{font-size:12px;font-weight:700;color:var(--accent);margin-bottom:3px}
+  .bfr .v{font-size:14.5px;line-height:1.45;word-break:keep-all} .bfr .v b{font-weight:700} .bfr .d{font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.45} .bfr .no{color:var(--muted)}
+  .bfr .q{font-size:13.5px;margin-top:4px;padding:6px 9px;border-radius:9px;background:rgba(255,255,255,.04)} .bfr .q i{font-style:normal;color:var(--muted);font-size:12px;margin-right:5px}
+  .bfbar{display:flex;height:9px;border-radius:5px;overflow:hidden;margin-top:6px;background:var(--line)} .bfbar span:nth-child(1){background:#f5b84a} .bfbar span:nth-child(2){background:#5ad28c} .bfbar span:nth-child(3){background:#6aa8f2}
+  .bfx > button{width:100%;min-height:50px;font-size:16px;margin-top:10px}
   .rask{margin-top:10px;padding:12px;border:1px solid #5a4516;border-radius:12px;background:rgba(245,184,74,.08)} .rask b{display:block;font-size:14.5px;margin-bottom:10px} .rask div{display:flex;gap:8px} .rask button{flex:1;min-height:44px}
   .reston{display:block;margin:10px 0 0 auto;min-height:36px;padding:4px 12px;font-size:12.5px;color:var(--muted);border-radius:99px}
   .ravg{color:var(--muted);font-size:12.5px;margin-top:8px} .ravg:empty{display:none}
@@ -169,8 +177,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="media.js?v=1"></script>
-<script src="track.js?v=12041523"></script>
-<script src="app.js?v=12041523"></script>
+<script src="track.js?v=12051816"></script>
+<script src="app.js?v=12051816"></script>
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
@@ -557,6 +565,70 @@
   });
 
   // ---------- 시작 ----------
+  // ---------- 수업 전 브리핑: 지난 수업 · 그 뒤 개인운동 · 회원이 남긴 말 · 식단 평균. 「확인」을 누르면 닫힌다 (하루 한 번) ----------
+  var MUSN = {glute:"둔근",quad:"대퇴사두",ham:"햄스트링",adductor:"내전근",calf:"비복근",legs_etc:"하체 기타",trap:"승모근",lat:"광배근",erector:"척추기립근",back_etc:"능형근·대원근",pec:"대흉근",delt_f:"전면 삼각근",delt_m:"측면 삼각근",delt_r:"후면 삼각근",cuff:"회전근개",biceps:"이두",triceps:"삼두",forearm:"전완근",abs:"복직근",oblique:"복사근",etc:"기타"};
+  function brief(programs){
+    var key = "hh-brief-" + member.id + "-" + today;
+    try { if (sessionStorage.getItem(key)) return; } catch(e){}
+    var m = member, last = programs.filter(function(p){ return p.workout_date && p.workout_date < today; }).sort(function(a, b){ return a.workout_date < b.workout_date ? 1 : -1; })[0];
+    var dt = function(s){ var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }, ymdOf = function(d){ return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); };
+    var wk = function(s){ return md(s) + "(" + "일월화수목금토"[dt(s).getDay()] + ")"; };
+    var from = last ? last.workout_date : ymdOf(new Date(dt(today).getTime() - 7 * 864e5)), cap = ymdOf(new Date(dt(today).getTime() - 21 * 864e5)); if (from < cap) from = cap;      // 지난 수업이 오래됐으면 최근 3주만
+    var none = function(){ return []; };
+    Promise.all([App.listWorkoutLogs(m.id, dt(from).toISOString()).then(null, none), App.listRoutineLogs(m.id, from).then(null, none), App.mealItemsRange(m.id, from, today).then(null, none), App.listCond(m.id, from).then(null, none)]).then(function(r){
+      if (member !== m) return;
+      var back = el("div", "bfb"), box = el("div", "bfx"); back.setAttribute("role", "dialog"); back.setAttribute("aria-modal", "true"); back.setAttribute("aria-label", "수업 전 확인");
+      box.appendChild(el("h2", null, m.name + " 회원 · 수업 전 확인")); box.appendChild(el("div", "sub", last ? "지난 수업(" + wk(last.workout_date) + ") 이후의 기록이에요." : "최근 일주일 기록이에요."));
+      function row(k){ var x = el("div", "bfr"); x.appendChild(el("div", "k", k)); box.appendChild(x); return x; }
+      // 1) 지난 수업
+      var a = row("지난 수업");
+      if (!last) a.appendChild(el("div", "v no", "아직 저장된 수업 기록이 없어요. 첫 수업이에요."));
+      else {
+        var d = last.data || {}, days = Math.round((dt(today) - dt(last.workout_date)) / 864e5), names = [];
+        var parts = (d.sel || []).map(function(k){ return MUSN[k]; }).filter(Boolean);
+        (d.sel || []).forEach(function(k){ ((d.ex || {})[k] || []).forEach(function(x){ var n = (x.name || "").trim(); if (n && names.indexOf(n) < 0) names.push(n); }); });
+        var v = el("div", "v"); v.appendChild(el("b", null, wk(last.workout_date) + " · " + (days === 1 ? "어제" : days + "일 전"))); if (parts.length) v.appendChild(document.createTextNode("  " + parts.join(" · "))); a.appendChild(v);
+        if (names.length) a.appendChild(el("div", "d", names.slice(0, 8).join(", ") + (names.length > 8 ? " 외 " + (names.length - 8) + "개" : "")));
+        if ((d.feedback || "").trim()) a.appendChild(el("div", "d", "내가 남긴 피드백: " + d.feedback.trim()));
+      }
+      // 2) 수업 이후 개인운동 (당일 수업 전에 올린 인증은 뺀다)
+      var logs = r[0].filter(function(l){ return !last || ymdOf(new Date(l.done_at)) > last.workout_date; }), ldays = [];
+      logs.forEach(function(l){ var y = ymdOf(new Date(l.done_at)); if (ldays.indexOf(y) < 0) ldays.push(y); });
+      var rsets = 0, rdays = [];
+      r[1].forEach(function(l){ if (last && l.done_on <= last.workout_date) return; var n = Object.keys(l.data || {}).filter(function(k){ return l.data[k] && l.data[k].ok; }).length; if (n){ rsets += n; if (rdays.indexOf(l.done_on) < 0) rdays.push(l.done_on); } });
+      var all = ldays.concat(rdays.filter(function(y){ return ldays.indexOf(y) < 0; })).sort(), b = row(last ? "수업 이후 개인운동" : "개인운동");
+      if (!all.length) b.appendChild(el("div", "v no", "개인운동 기록이 없어요."));
+      else {
+        var v2 = el("div", "v"); v2.appendChild(el("b", null, all.length + "일 했어요")); v2.appendChild(document.createTextNode("  " + all.map(wk).join(", "))); b.appendChild(v2);
+        var bits = []; if (logs.length) bits.push("인증 " + logs.length + "건"); if (rsets) bits.push("수업 루틴 따라하기 " + rsets + "세트 완료"); b.appendChild(el("div", "d", bits.join(" · ")));
+      }
+      // 3) 회원이 남긴 말: 인증 메모 + 컨디션 체크
+      var c = row("회원이 남긴 말"), said = 0;
+      logs.filter(function(l){ return (l.note || "").trim(); }).slice(0, 4).forEach(function(l){ var q = el("div", "q"); q.appendChild(el("i", null, wk(ymdOf(new Date(l.done_at))))); q.appendChild(document.createTextNode(l.note.trim())); c.appendChild(q); said++; });
+      r[3].filter(function(x){ return !last || x.day > last.workout_date; }).slice(0, 3).forEach(function(x){ var bits = App.condBits(x); if (!bits.length) return; var q = el("div", "q"); q.appendChild(el("i", null, wk(x.day) + " 컨디션")); q.appendChild(document.createTextNode(bits.map(function(t){ return t.t; }).join(" · "))); if (bits.some(function(t){ return t.bad; })) q.style.color = "var(--warm)"; c.appendChild(q); said++; });
+      if (!said) c.appendChild(el("div", "v no", "남긴 메모나 컨디션 체크가 없어요."));
+      // 4) 식단: 기록한 날만 평균
+      var by = {}; r[2].forEach(function(x){ var t = by[x.eaten_on] = by[x.eaten_on] || {k:0, c:0, p:0, f:0}; (x.items || []).forEach(function(i){ var q = +i.qty || 1; t.k += (+i.kcal || 0) * q; t.c += (+i.carb || 0) * q; t.p += (+i.prot || 0) * q; t.f += (+i.fat || 0) * q; }); });
+      var dd = Object.keys(by).filter(function(y){ return by[y].k > 0 && y < today; }), e = row("식단");      // 오늘은 아직 덜 먹었을 테니 뺀다
+      if (!dd.length) e.appendChild(el("div", "v no", "식단 기록이 없어요."));
+      else {
+        var T = {k:0, c:0, p:0, f:0}; dd.forEach(function(y){ T.k += by[y].k; T.c += by[y].c; T.p += by[y].p; T.f += by[y].f; });
+        var avg = Math.round(T.k / dd.length), goal = +m.daily_kcal || 0, v3 = el("div", "v"); v3.appendChild(el("b", null, "하루 평균 " + avg.toLocaleString() + " kcal"));
+        if (goal) v3.appendChild(document.createTextNode("  권장 " + goal.toLocaleString() + "의 " + Math.round(avg / goal * 100) + "%")); e.appendChild(v3);
+        var ck = T.c * 4, pk = T.p * 4, fk = T.f * 9, sum = ck + pk + fk;
+        if (sum > 0){
+          var pc = Math.round(ck / sum * 100), pp = Math.round(pk / sum * 100), pf = 100 - pc - pp;
+          e.appendChild(el("div", "d", "탄 " + pc + "% · 단 " + pp + "% · 지 " + pf + "%  (하루 평균 탄 " + Math.round(T.c / dd.length) + "g · 단 " + Math.round(T.p / dd.length) + "g · 지 " + Math.round(T.f / dd.length) + "g)"));
+          var bar = el("div", "bfbar"); [pc, pp, pf].forEach(function(n){ var sp = el("span"); sp.style.width = n + "%"; bar.appendChild(sp); }); e.appendChild(bar);
+        }
+        e.appendChild(el("div", "d", "식단을 기록한 " + dd.length + "일 기준이에요."));
+      }
+      var okb = el("button", "primary", "확인"); okb.type = "button";
+      okb.addEventListener("click", function(){ back.remove(); try { sessionStorage.setItem(key, "1"); } catch(e){} });
+      box.appendChild(okb); back.appendChild(box); document.body.appendChild(back); okb.focus();
+    }).then(null, function(){});
+  }
+
   if (!window.App || !App.ready){ note("서버에 연결할 수 없어요. 새로고침해 주세요.", true); return; }
   var want = new URLSearchParams(location.search).get("m") || (App.current() || {}).id;
   App.session().then(function(s){
@@ -573,6 +645,7 @@
         if (mine2){ prog = {id:mine2.id, data:mine2.data || {}}; log = fromData(prog.data); media = Array.isArray(prog.data.media) ? prog.data.media.slice() : []; sv("이어 쓰는 중", "ok"); }
         buildHist(r[1]);
         $("pick").classList.remove("hidden"); drawParts(); drawGrid(); drawMedia();
+        brief(r[1]);
       });
     });
   }).then(null, function(e){ note("회원 정보를 불러오지 못했어요. 회원 화면에서 다시 들어와 주세요.", true); });
