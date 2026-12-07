@@ -180,6 +180,7 @@
   .log .ex{font-size:13px;line-height:1.55;margin-top:3px} .log .ex b{font-weight:600} .log .ex span{color:var(--muted)}
   .sx-head,.sx{display:grid;grid-template-columns:minmax(0,1fr) 74px 46px 46px 30px;gap:5px;align-items:center}
   .sx-head{font-size:11.5px;color:var(--muted);font-weight:600;padding:0 2px 4px} .sx-head span:not(:first-child){text-align:center}
+  .sx .same{font-size:12.5px;color:var(--muted);padding-left:10px;white-space:nowrap} .sx.sub{margin-top:-2px}
   .sx{margin-bottom:6px} .sx input{min-width:0;padding:10px 8px;font-size:14px} .sx input.n{text-align:center;padding:10px 2px}
   .sx .wt{display:flex;min-width:0;border:1px solid var(--line);border-radius:10px;background:#0f1215;overflow:hidden}
   .sx .wt input{border:0;background:transparent;flex:1;border-radius:0}
@@ -429,7 +430,7 @@
         <label class="f big" style="margin-top:4px">내가 한 운동 적기</label>
         <div class="sx-head"><span>운동 이름</span><span>무게</span><span>횟수</span><span>세트</span><span></span></div>
         <div id="selfRows"></div>
-        <button class="ghost sm" id="selfAddRow" type="button" style="margin:2px 0 6px">+ 운동 추가</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 6px"><button class="ghost sm" id="selfAddRow" type="button">+ 운동 추가</button><button class="ghost sm" id="selfAddSet" type="button">+ 세트만 추가 (같은 종목)</button></div>
         <label class="f">인증 사진 <span style="font-weight:500">· 올린 날짜와 시간이 함께 찍혀요</span></label>
         <div class="btn ghost pick" style="width:100%">사진 찍기 · 선택<input type="file" id="selfPhoto" accept="image/*" aria-label="개인운동 인증 사진"></div>
         <img id="selfPrev" class="hidden" alt="선택한 인증 사진" style="width:100%;border-radius:10px;margin-top:8px">
@@ -606,10 +607,10 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12051816"></script>
-<script src="keep.js?v=12051816"></script>
-<script src="change.js?v=12051816"></script>
-<script src="foods.js?v=12051816"></script>
+<script src="app.js?v=12071614"></script>
+<script src="keep.js?v=12071614"></script>
+<script src="change.js?v=12071614"></script>
+<script src="foods.js?v=12071614"></script>
 <script>
 (function(){
   "use strict";
@@ -1983,7 +1984,7 @@
   function selfRestore(){
     var k = selfKey(); if (!k) return;
     try { var d = JSON.parse(localStorage.getItem(k) || "null"); if (!d || Date.now() - d.at > 3 * 864e5){ localStorage.removeItem(k); return; }      // 사흘이 지난 건 버린다
-      if (Array.isArray(d.rows) && d.rows.length) selfRows = d.rows.slice(0, 20).map(function(r){ return {name:String(r.name || ""), kg:String(r.kg || ""), reps:String(r.reps || ""), sets:String(r.sets || ""), u:r.u === "lb" ? "lb" : "kg"}; });
+      if (Array.isArray(d.rows) && d.rows.length) selfRows = d.rows.slice(0, 20).map(function(r){ return {name:String(r.name || ""), kg:String(r.kg || ""), reps:String(r.reps || ""), sets:String(r.sets || ""), u:r.u === "lb" ? "lb" : "kg", sub:!!r.sub}; });
       if (d.note && !$("selfNote").value) $("selfNote").value = String(d.note).slice(0, 200);
       drawSelfRows(); if (mode !== "trainer") say("smsg", "적던 내용을 다시 불러왔어요.", "var(--muted)");
     } catch(e){}
@@ -1992,10 +1993,13 @@
   function drawSelfRows(){
     var box = $("selfRows"); box.textContent = "";
     if (!selfRows.length) selfRows.push(selfBlank());
+    if (selfRows[0].sub) selfRows[0].sub = false;      // 맨 윗줄은 종목 이름이 있어야 한다
     selfRows.forEach(function(r, idx){
-      var row = el("div", "sx");
+      var row = el("div", "sx" + (r.sub ? " sub" : ""));
+      if (r.sub) row.appendChild(el("span", "same", "↳ 같은 종목"));
       [["name", "예: 러닝머신, 스쿼트", ""], ["kg", "-", "n"], ["reps", "-", "n"], ["sets", "-", "n"]].forEach(function(f){
         var i = document.createElement("input"); i.type = "text"; i.placeholder = f[1]; i.value = r[f[0]] || ""; i.className = f[2]; i.maxLength = f[0] === "name" ? 30 : 8;
+        if (f[0] === "name" && r.sub) return;      // 세트만 추가한 줄: 종목 칸 없이 무게 · 횟수 · 세트만
         if (f[0] !== "name") i.inputMode = "decimal";
         i.setAttribute("aria-label", (idx + 1) + "번째 운동 " + {name:"이름", kg:"무게", reps:"횟수", sets:"세트 수"}[f[0]]);
         i.addEventListener("input", function(){ r[f[0]] = i.value; selfKeep(); });
@@ -2010,6 +2014,11 @@
     });
   }
   $("selfAddRow").addEventListener("click", function(){ if (selfRows.length >= 20) return; selfRows.push(selfBlank()); drawSelfRows(); var ins = $("selfRows").querySelectorAll(".sx:last-child input"); if (ins[0]) ins[0].focus(); });
+  // 같은 종목에서 무게나 횟수를 바꿔 한 세트를 이어 적는다. 무게 단위는 윗줄을 따라간다
+  $("selfAddSet").addEventListener("click", function(){
+    if (selfRows.length >= 20) return; var prev = selfRows[selfRows.length - 1], n = selfBlank(); n.sub = true; if (prev) n.u = prev.u;
+    selfRows.push(n); drawSelfRows(); selfKeep(); var ins = $("selfRows").querySelectorAll(".sx:last-child input"); if (ins[0]) ins[0].focus();
+  });
   drawSelfRows();
   $("selfNote").addEventListener("input", selfKeep);
   function selfItemText(x){
@@ -2021,7 +2030,8 @@
   }
   $("selfSave").addEventListener("click", function(){
     if (selfBusy) return;
-    var items = selfRows.filter(function(r){ return [r.name, r.kg, r.reps, r.sets].some(function(v){ return String(v || "").trim(); }); }).map(function(r){ return {name:(r.name || "").trim() || "운동", kg:String(r.kg || "").trim(), reps:String(r.reps || "").trim(), sets:String(r.sets || "").trim(), u:r.u === "lb" ? "lb" : "kg"}; });
+    var items = selfRows.filter(function(r){ return [r.name, r.kg, r.reps, r.sets].some(function(v){ return String(v || "").trim(); }); }).map(function(r){ return {name:(r.name || "").trim() || "운동", kg:String(r.kg || "").trim(), reps:String(r.reps || "").trim(), sets:String(r.sets || "").trim(), u:r.u === "lb" ? "lb" : "kg", sub:!!r.sub}; });
+    var lastNm = "운동"; items.forEach(function(it, i){ if (it.sub && i > 0) it.name = lastNm; else { delete it.sub; lastNm = it.name; } });      // 세트만 적은 줄은 윗줄 종목 이름을 물려받는다
     var note = $("selfNote").value.trim();
     if (!selfBlob && !items.length && !note){ say("smsg", "무게 · 횟수 · 세트 중 하나라도 적거나, 메모나 사진을 남겨주세요.", "var(--carb)"); return; }
     selfBusy = true; say("smsg", "올리는 중…");
@@ -2051,7 +2061,7 @@
           var it = el("div", "log");
           if (r.photo_path && urls[r.photo_path]){ var im = document.createElement("img"); im.src = urls[r.photo_path]; im.alt = "개인운동 인증 사진"; im.loading = "lazy"; it.appendChild(im); }
           else if (r.photo_path) it.appendChild(el("div", "ph"));
-          var b = el("div", "body"); b.appendChild(el("div", "t", stampText(new Date(r.done_at)))); (r.items || []).forEach(function(x){ if (!x || !x.name) return; var e = el("div", "ex"); e.appendChild(el("b", null, x.name)); var t = selfItemText(x); if (t) e.appendChild(el("span", null, "  " + t)); b.appendChild(e); });
+          var b = el("div", "body"); b.appendChild(el("div", "t", stampText(new Date(r.done_at)))); (r.items || []).forEach(function(x){ if (!x || !x.name) return; var e = el("div", "ex"); if (x.sub){ var ar = el("b", null, "↳"); ar.style.cssText = "color:var(--muted);font-weight:400;padding-left:4px"; ar.title = x.name; e.appendChild(ar); } else e.appendChild(el("b", null, x.name)); var t = selfItemText(x); if (t) e.appendChild(el("span", null, "  " + t)); b.appendChild(e); });
           if (r.note || !(r.items || []).length) b.appendChild(el("div", "d", r.note || "메모 없음"));
           var cl = condLine(cby[ymd(new Date(r.done_at))]); if (cl) b.appendChild(cl); it.appendChild(b);
           var del = el("button", "danger sm", "삭제"); del.type = "button"; var armed = false;
