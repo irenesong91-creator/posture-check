@@ -578,9 +578,10 @@
         <input id="cProt" type="number" inputmode="decimal" min="0" placeholder="단 g" aria-label="단백질">
         <input id="cFat" type="number" inputmode="decimal" min="0" placeholder="지 g" aria-label="지방">
       </div>
+      <input id="cGram" type="number" inputmode="decimal" min="0" placeholder="먹은 양 g (선택)" aria-label="먹은 양 (g)" style="margin-top:6px">
       <button class="ghost" id="cAdd" style="width:100%;margin-top:6px">직접 입력한 음식 담기</button>
 
-      <label class="f">담은 음식 <span style="font-weight:500">· 숫자를 눌러 양을 직접 적고, 단위(개/g)를 눌러 바꿀 수 있어요</span></label>
+      <label class="f">담은 음식 <span style="font-weight:500">· 숫자를 눌러 먹은 g을 직접 적어요. 단위(g/개)를 누르면 개수로 바꿀 수 있어요</span></label>
       <div id="items"></div>
       <div class="muted" id="edTotal" style="margin-top:8px"></div>
 
@@ -622,10 +623,10 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12081704"></script>
-<script src="keep.js?v=12081704"></script>
-<script src="change.js?v=12081704"></script>
-<script src="foods.js?v=12081704"></script>
+<script src="app.js?v=12081712"></script>
+<script src="keep.js?v=12081712"></script>
+<script src="change.js?v=12081712"></script>
+<script src="foods.js?v=12081712"></script>
 <script>
 (function(){
   "use strict";
@@ -829,7 +830,7 @@
     $("aiHint").classList.toggle("hidden", aiOff());
     showAiLeft();
     if (fav) showFav(); else loadFav();
-    $("favHead").setAttribute("aria-expanded", "false"); $("favList").classList.add("hidden"); loadStars();
+    $("favHead").setAttribute("aria-expanded", "false"); $("favList").classList.add("hidden"); loadStars(); loadMy();
     $("editor").classList.remove("hidden"); $("editor").scrollIntoView({behavior:"smooth", block:"start"});
   }
   function closeEditor(){ draft = null; photoBlob = null; $("editor").classList.add("hidden"); }
@@ -864,7 +865,7 @@
     if (same){ if (same.mode === "amt") same.amt = r1(same.amt + same.baseAmt); else same.qty = r1(same.qty + 1); sync(same); return; }
     var it = {name:f.name, unit:f.unit || "", kcal:f.kcal, carb:f.carb, prot:f.prot, fat:f.fat, qty:1,
               baseAmt: base ? base.amt : 0, baseUnit: base ? base.unit : "", mode:"count", amt:0};
-    if (base && (f.whole === false || /^\s*[\d.]+\s*(g|ml)\s*$/i.test(f.unit || ""))){ it.mode = "amt"; it.amt = base.amt; }
+    if (base){ it.mode = "amt"; it.amt = base.amt; }      // 무게를 아는 음식은 처음부터 g으로 적게 한다 (1개(150g) → 150g)
     draft.items.push(it);
   }
   function sync(i){ if (i.mode === "amt") i.qty = i.baseAmt ? i.amt / i.baseAmt : 1; }
@@ -992,6 +993,26 @@
   $("favHead").addEventListener("click", function(){
     var open = this.getAttribute("aria-expanded") !== "true"; this.setAttribute("aria-expanded", open ? "true" : "false"); $("favList").classList.toggle("hidden", !open);
   });
+  // ---------- 내 음식: 사진으로 추정했거나 직접 입력한 음식은 식사를 저장할 때 자동으로 기억해, 다음부터 검색에 바로 나온다 ----------
+  var myFoods = null, myFor = null, MY_MAX = 300;
+  function loadMy(){ var m = member; if (myFoods && myFor === m.id) return; myFoods = null; App.listMyFoods(m.id).then(function(rows){ if (member !== m) return; myFor = m.id; myFoods = rows.filter(function(r){ return r.item && r.item.name; }).map(function(r){ return r.item; }); }, function(){ myFor = m.id; myFoods = []; }); }
+  function myKeep(items){
+    var m = member; if (!myFoods || myFor !== m.id) return;
+    (items || []).forEach(function(i){
+      if (!(i.ai || i.mine) || !i.name) return;
+      if ((window.FOODS || []).some(function(f){ return f[0] === i.name; })) return;      // 기본 목록에 있는 이름은 넣지 않는다
+      var it = {name:i.name, unit:i.unit || "", kcal:+i.kcal || 0, carb:+i.carb || 0, prot:+i.prot || 0, fat:+i.fat || 0}; if (i.ai) it.ai = true;
+      var had = myFoods.filter(function(x){ return x.name === it.name; })[0];
+      if (!had && myFoods.length >= MY_MAX) return;
+      myFoods = [it].concat(myFoods.filter(function(x){ return x.name !== it.name; }));
+      App.saveMyFood(m.id, it.name.slice(0, 200), it).then(null, function(){});
+    });
+  }
+  function myRow(f){
+    var row = foundButton(f, (f.ai ? "사진 추정" : "직접 입력") + (f.unit ? " · " + f.unit : "")), x = el("button", "star", "×"); x.type = "button"; x.setAttribute("aria-label", f.name + " 내 음식에서 지우기"); x.title = "내 음식에서 지우기";
+    x.addEventListener("click", function(e){ e.stopPropagation(); var m = member; myFoods = myFoods.filter(function(y){ return y !== f; }); row.remove(); App.removeMyFood(m.id, f.name.slice(0, 200)).then(null, function(){}); });
+    row.appendChild(x); return row;
+  }
   var sCache = {};
   $("search").addEventListener("input", function(){
     var raw = this.value.trim(), q = raw.replace(/\s+/g, ""), box = $("found"), seq = ++searchSeq;
@@ -1000,15 +1021,17 @@
     var hits = (window.FOODS || []).filter(function(f){ return f[0].replace(/\s+/g, "").indexOf(q) >= 0; }).slice(0, 12);
     // 못 찾으면 검색어 안에 들어 있는 기본 음식도 보여준다 (예: "구운고구마" → 고구마, 군고구마)
     if (!hits.length && q.length >= 3) hits = (window.FOODS || []).filter(function(f){ var n = f[0].replace(/\s+/g, ""); return n.length >= 2 && q.indexOf(n) >= 0; }).slice(0, 6);
+    var mineHits = (myFoods || []).filter(function(f){ return f.name.replace(/\s+/g, "").indexOf(q) >= 0; }).slice(0, 8);
+    if (mineHits.length){ box.appendChild(el("div", "none", "내 음식 · 전에 담았던 음식")); mineHits.forEach(function(f){ box.appendChild(myRow(f)); }); if (hits.length) box.appendChild(el("div", "none", "기본 목록")); }
     hits.forEach(function(f){ box.appendChild(foundButton({name:f[0], unit:f[1], kcal:f[2], carb:f[3], prot:f[4], fat:f[5]}, f[1])); });
-    if (raw.length < 2){ if (!hits.length) box.appendChild(el("div", "none", "두 글자 이상 입력해 주세요.")); return; }
+    if (raw.length < 2){ if (!hits.length && !mineHits.length) box.appendChild(el("div", "none", "두 글자 이상 입력해 주세요.")); return; }
     var showServer = function(list){
         if (seq !== searchSeq) return;
         wait.remove();
         if (list.length){
           box.appendChild(el("div", "none", "식약처 등록 제품"));
           list.slice(0, 25).forEach(function(f){ box.appendChild(foundButton(f, [f.maker, f.unit].filter(Boolean).join(" · "))); });
-        } else if (!hits.length) box.appendChild(el("div", "none", "찾지 못했어요. 아래에서 직접 입력해 주세요."));
+        } else if (!hits.length && !mineHits.length) box.appendChild(el("div", "none", "찾지 못했어요. 아래에서 직접 입력해 주세요."));
     };
     var wait = el("div", "none", hits.length ? "식약처 등록 제품도 찾는 중…" : "식약처 등록 제품을 찾는 중…"); box.appendChild(wait);
     if (sCache[raw]){ showServer(sCache[raw]); return; }             // 이번에 이미 찾아본 검색어는 바로 보여준다
@@ -1062,8 +1085,10 @@
     if (!name){ $("cName").focus(); say("emsg", "음식 이름을 적어주세요.", "var(--carb)"); return; }
     var c = num("cCarb"), p = num("cProt"), f = num("cFat"), k = num("cKcal");
     if (!k && (c || p || f)) k = Math.round(c*4 + p*4 + f*9);        // 칼로리를 비우면 탄단지로 계산
-    addItem({name:name, unit:"", kcal:k, carb:c, prot:p, fat:f});
-    ["cName","cKcal","cCarb","cProt","cFat"].forEach(function(id){ $(id).value = ""; });
+    var g = num("cGram"), n0 = draft.items.length;
+    addItem({name:name, unit:g ? r1(g) + "g" : "", kcal:k, carb:c, prot:p, fat:f});
+    if (draft.items.length > n0) draft.items[draft.items.length - 1].mine = true;      // 저장하면 「내 음식」에 들어간다
+    ["cName","cKcal","cCarb","cProt","cFat","cGram"].forEach(function(id){ $(id).value = ""; });
     say("emsg", ""); renderItems();
   });
   // 사진은 올리기 전에 줄여서 용량을 아낀다
@@ -1119,7 +1144,7 @@
       });
       renderItems();
       var t = total(items.map(function(x){ return {kcal:x.kcal, carb:x.carb, prot:x.prot, fat:x.fat, qty:1}; }));
-      aiSay("✓ 완료! " + items.length + "가지 음식을 담았어요 (약 " + Math.round(t.kcal) + " kcal). 사진으로 추정한 값이라 실제와 다를 수 있으니 음식과 양을 확인하고, 맞으면 맨 아래 저장을 눌러주세요.", "ok");
+      aiSay("✓ 완료! " + items.length + "가지 음식을 담았어요 (약 " + Math.round(t.kcal) + " kcal). 사진으로 추정한 값이라 실제와 다를 수 있으니 음식과 양(g)을 확인하고, 맞으면 맨 아래 저장을 눌러주세요. 저장하면 이 음식들은 「내 음식」에 들어가서 다음부터는 검색으로 바로 담을 수 있어요.", "ok");
       b.textContent = "✓ 담았어요 · 다시 추정하기";
       var box = $("items"); box.classList.remove("flash"); void box.offsetWidth; box.classList.add("flash");
       box.scrollIntoView({behavior:"smooth", block:"center"});
@@ -1145,7 +1170,7 @@
           .then(function(){ if (path && old) return App.removePhotos([old]); });      // 사진을 바꿨으면 예전 사진은 지운다
       }
       return App.addMeal({member_id:member.id, eaten_on:day, meal_type:draft.type, photo_path:path, memo:memo, items:items});
-    }).then(function(){ busy = false; fav = null; App.notify(member.id, "meal", day); closeEditor(); loadDay(); },
+    }).then(function(){ myKeep(draft.items); busy = false; fav = null; App.notify(member.id, "meal", day); closeEditor(); loadDay(); },
       function(e){ busy = false; say("emsg", "저장하지 못했어요. " + errText(e), "var(--bad)"); });
   });
 

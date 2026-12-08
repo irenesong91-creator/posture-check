@@ -280,6 +280,10 @@
     // ---------- 즐겨찾기 음식 (회원당 20개, 서버에 저장되어 기기를 바꿔도 남는다) ----------
     listFavs: function(memberId){ return need().from("food_favs").select("key,item,created_at").eq("member_id", memberId).order("created_at").limit(40).then(ok); },
     addFav: function(memberId, key, item){ return need().from("food_favs").insert({member_id:memberId, key:key, item:item}).then(ok); },
+    // 내 음식: 사진 추정이나 직접 입력으로 담았던 음식을 기억해 두었다가 다음부터 검색에 보여준다
+    listMyFoods: function(memberId){ return need().from("my_foods").select("key,item,created_at").eq("member_id", memberId).order("created_at", {ascending:false}).limit(300).then(ok); },
+    saveMyFood: function(memberId, key, item){ return need().from("my_foods").upsert({member_id:memberId, key:key, item:item, created_at:new Date().toISOString()}, {onConflict:"member_id,key"}).then(ok); },
+    removeMyFood: function(memberId, key){ return need().from("my_foods").delete().eq("member_id", memberId).eq("key", key).then(ok); },
     removeFav: function(memberId, key){ return need().from("food_favs").delete().eq("member_id", memberId).eq("key", key).then(ok); },
 
     // ---------- HH: 관리자가 고른 용품·보조제·식품·운동복 목록 (관리자만 넣고 고친다. 다른 트레이너는 보기만, 회원은 못 본다) ----------
