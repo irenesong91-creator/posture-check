@@ -181,12 +181,17 @@
   .sx-head,.sx{display:grid;grid-template-columns:minmax(0,1fr) 74px 46px 46px 30px;gap:5px;align-items:center}
   .sx-head{font-size:11.5px;color:var(--muted);font-weight:600;padding:0 2px 4px} .sx-head span:not(:first-child){text-align:center}
   .sx .same{font-size:12.5px;color:var(--muted);padding-left:10px;white-space:nowrap} .sx.sub{margin-top:-2px}
-  .cx{border:1px solid var(--line);border-radius:12px;padding:10px;margin:6px 0;background:rgba(255,255,255,.02)}
-  .cx .r1,.cx .r2,.cx .r3{display:flex;gap:6px;align-items:center} .cx .r2,.cx .r3{margin-top:8px}
-  .cx select{flex:1;min-width:0;min-height:42px;font-size:14.5px} .cx .del{flex:none;width:34px;min-height:42px;padding:0;background:transparent;border:1px solid var(--line);color:var(--muted);font-size:16px}
-  .cx input{width:64px;min-height:42px;text-align:center;font-size:15px;padding:0 4px;font-variant-numeric:tabular-nums} .cx .u{font-size:12.5px;color:var(--muted)}
-  .cx .lv{display:flex;flex:1;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-left:4px} .cx .lv button{flex:1;min-height:42px;border:0;border-radius:0;background:transparent;color:var(--muted);font-size:13px;padding:0 2px;font-weight:600} .cx .lv button.on{background:rgba(200,242,81,.14);color:var(--accent);font-weight:800}
-  .cx .r3 b{font-size:13px} .cx .r3 input{width:78px;color:var(--warm,#f5b84a);font-weight:800} .cx .hint{font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.4}
+  .cx{border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;background:rgba(255,255,255,.025)}
+  .cx .ch{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px} .cx .ch b{font-size:15px} .cx .del{width:36px;min-height:36px;padding:0;background:transparent;border:1px solid var(--line);color:var(--muted);font-size:16px}
+  .cx .fl{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin:12px 0 5px} .cx .fl:first-of-type{margin-top:0} .cx .fl i{font-style:normal;font-weight:500;opacity:.8;margin-left:4px}
+  .cx select{width:100%;min-height:48px;font-size:16px}
+  .cx .cg{display:grid;gap:8px} .cx .cg.n3{grid-template-columns:repeat(3,minmax(0,1fr))} .cx .cg .fl{margin:0 0 5px}
+  .cx .cg input,.cx .ck input{width:100%;min-height:48px;text-align:center;font-size:18px;font-weight:700;padding:0 4px;font-variant-numeric:tabular-nums}
+  .cx .lv{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden} .cx .lv button{flex:1;min-height:46px;border:0;border-radius:0;background:transparent;color:var(--muted);font-size:14.5px;padding:0 2px;font-weight:600} .cx .lv button.on{background:rgba(200,242,81,.16);color:var(--accent);font-weight:800} .cx .lv.off{opacity:.45}
+  .cx .cr{margin-top:14px;padding:12px;border-radius:12px;background:rgba(245,184,74,.09);border:1px solid #5a4516;display:flex;align-items:center;gap:10px}
+  .cx .cr .big{flex:1;min-width:0} .cx .cr .big small{display:block;font-size:12px;color:var(--muted);font-weight:700} .cx .cr .big b{font-size:24px;color:#f5b84a;font-variant-numeric:tabular-nums} .cx .cr .big b.no{font-size:15px;color:var(--muted)}
+  .cx .ck{width:104px;flex:none} .cx .ck label{display:block;font-size:11.5px;color:var(--muted);margin-bottom:4px;text-align:center} .cx .ck input{min-height:42px;font-size:16px;color:#f5b84a}
+  .cx .hint{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.45}
   #burnCard .bk{font-size:12.5px;font-weight:700;color:var(--muted)} #burnCard .bbig{font-size:34px;font-weight:800;color:#f5b84a;line-height:1.15;font-variant-numeric:tabular-nums} #burnCard .bbig small{font-size:15px;font-weight:700;margin-left:4px}
   #burnCard .bchips{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 12px} #burnCard .bchips span{font-size:12px;padding:3px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
   #burnCard .bin{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums} #burnCard .bin small{font-size:13px;font-weight:700;margin-left:3px}
@@ -623,10 +628,10 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12081712"></script>
-<script src="keep.js?v=12081712"></script>
-<script src="change.js?v=12081712"></script>
-<script src="foods.js?v=12081712"></script>
+<script src="app.js?v=12081718"></script>
+<script src="keep.js?v=12081718"></script>
+<script src="change.js?v=12081718"></script>
+<script src="foods.js?v=12081718"></script>
 <script>
 (function(){
   "use strict";
@@ -2102,33 +2107,41 @@
   function drawCardio(){
     var box = $("selfCardio"); box.textContent = "";
     selfCardio.forEach(function(c, idx){
-      var w = el("div", "cx"), r1 = el("div", "r1"), r2 = el("div", "r2"), r3 = el("div", "r3"), sel = document.createElement("select"), hint = el("div", "hint");
-      Object.keys(CARDIO).forEach(function(k){ var o = el("option", null, CARDIO[k][0]); o.value = k; sel.appendChild(o); }); sel.value = c.t; sel.setAttribute("aria-label", (idx + 1) + "번째 유산소 종류");
-      var d = el("button", "del", "×"); d.type = "button"; d.setAttribute("aria-label", (idx + 1) + "번째 유산소 지우기"); d.addEventListener("click", function(){ selfCardio.splice(idx, 1); drawCardio(); selfKeep(); });
-      r1.appendChild(sel); r1.appendChild(d);
-      var mi = document.createElement("input"); mi.type = "text"; mi.inputMode = "numeric"; mi.maxLength = 4; mi.placeholder = "30"; mi.value = c.min || ""; mi.setAttribute("aria-label", (idx + 1) + "번째 유산소 시간 (분)");
-      var lv = el("div", "lv"); LVN.forEach(function(n, i){ var bt = el("button", c.lv === i ? "on" : "", n); bt.type = "button"; bt.setAttribute("aria-pressed", c.lv === i ? "true" : "false"); bt.addEventListener("click", function(){ c.lv = i; drawCardio(); selfKeep(); }); lv.appendChild(bt); });
-      r2.appendChild(mi); r2.appendChild(el("span", "u", "분")); r2.appendChild(lv);
-      var ki = document.createElement("input"); ki.type = "text"; ki.inputMode = "numeric"; ki.maxLength = 5; ki.value = c.kcalM || ""; ki.setAttribute("aria-label", (idx + 1) + "번째 유산소 소모 칼로리");
-      var showK = function(){ var e = cardioEst(c); ki.placeholder = e ? String(e) : "직접";
-        hint.textContent = cnum(c.kcalM) > 0 ? "직접 적은 숫자로 기록해요. 지우면 자동 계산으로 돌아가요." : selfW ? "최근 인바디 체중 " + selfW + "kg 기준으로 어림한 값이에요." + (SPD[c.t] ? (cnum(c.spd) > 0 ? " 적은 속도" + (cnum(c.inc) > 0 ? "와 인클라인" : "") + "으로 계산했어요." : cnum(c.inc) > 0 ? " 인클라인을 반영했어요. 속도도 적으면 더 정확해요." : " 속도와 인클라인을 적으면 더 정확해요.") : "") + " 기계에 나온 숫자가 있으면 고쳐 적으세요." : "인바디 체중 기록이 없어 자동 계산을 못 해요. 기계에 나온 숫자를 적어주세요."; drawBurn(); };
-      var r2b = el("div", "r2");
-      if (SPD[c.t]){
-        [["spd", "속도", "km/h", "5.5"], ["inc", "인클라인", "%", "0"]].forEach(function(f){
-          var inp = document.createElement("input"); inp.type = "text"; inp.inputMode = "decimal"; inp.maxLength = 4; inp.placeholder = f[3]; inp.value = c[f[0]] || ""; inp.setAttribute("aria-label", (idx + 1) + "번째 유산소 " + f[1] + " (" + f[2] + ")");
-          inp.addEventListener("input", function(){ c[f[0]] = inp.value; showK(); selfKeep(); });
-          r2b.appendChild(el("span", "u", f[1])); r2b.appendChild(inp); r2b.appendChild(el("span", "u", f[2]));
-        });
+      var w = el("div", "cx"), n = idx + 1, uid = "cx" + idx + "_";
+      function field(id, label, unit, ph, key, mode){      // 이름표가 위에 붙은 숫자 칸
+        var wrap = el("div"), lb = el("label", "fl", label), inp = document.createElement("input"); lb.htmlFor = uid + id; if (unit) lb.appendChild(el("i", null, unit));
+        inp.id = uid + id; inp.type = "text"; inp.inputMode = mode; inp.maxLength = 5; inp.placeholder = ph; inp.value = c[key] || "";
+        inp.addEventListener("input", function(){ c[key] = inp.value; showK(); selfKeep(); }); wrap.appendChild(lb); wrap.appendChild(inp); return wrap;
       }
+      var head = el("div", "ch"); head.appendChild(el("b", null, "🏃 유산소 " + (selfCardio.length > 1 ? n : "")));
+      var d = el("button", "del", "×"); d.type = "button"; d.setAttribute("aria-label", n + "번째 유산소 지우기"); d.addEventListener("click", function(){ selfCardio.splice(idx, 1); drawCardio(); selfKeep(); }); head.appendChild(d); w.appendChild(head);
+      var sl = el("label", "fl", "종류"), sel = document.createElement("select"); sel.id = uid + "t"; sl.htmlFor = sel.id;
+      Object.keys(CARDIO).forEach(function(k){ var o = el("option", null, CARDIO[k][0]); o.value = k; sel.appendChild(o); }); sel.value = c.t;
       sel.addEventListener("change", function(){ c.t = sel.value; if (!SPD[c.t]){ c.spd = ""; c.inc = ""; } drawCardio(); selfKeep(); });
-      mi.addEventListener("input", function(){ c.min = mi.value; showK(); selfKeep(); });
-      ki.addEventListener("input", function(){ c.kcalM = ki.value; showK(); selfKeep(); });
-      r3.appendChild(el("b", null, "소모 칼로리")); r3.appendChild(ki); r3.appendChild(el("span", "u", "kcal"));
-      w.appendChild(r1); w.appendChild(r2); if (SPD[c.t]) w.appendChild(r2b); w.appendChild(r3); w.appendChild(hint); box.appendChild(w); showK();
+      w.appendChild(sl); w.appendChild(sel);
+      var grid = el("div", "cg" + (SPD[c.t] ? " n3" : "")); grid.style.marginTop = "12px";
+      grid.appendChild(field("m", "시간", "분", "30", "min", "numeric"));
+      if (SPD[c.t]){ grid.appendChild(field("s", "속도", "km/h", "5.5", "spd", "decimal")); grid.appendChild(field("i", "인클라인", "%", "0", "inc", "decimal")); }
+      w.appendChild(grid);
+      var ll = el("div", "fl", "강도"), lv = el("div", "lv"); lv.setAttribute("role", "group"); lv.setAttribute("aria-label", "강도");
+      LVN.forEach(function(nm, i){ var bt = el("button", c.lv === i ? "on" : "", nm); bt.type = "button"; bt.setAttribute("aria-pressed", c.lv === i ? "true" : "false"); bt.addEventListener("click", function(){ c.lv = i; drawCardio(); selfKeep(); }); lv.appendChild(bt); });
+      w.appendChild(ll); w.appendChild(lv);
+      var res = el("div", "cr"), big = el("div", "big"), bv = el("b"), ck = el("div", "ck"), kl = el("label", null, "기계 숫자로 고치기"), ki = document.createElement("input"), hint = el("div", "hint");
+      big.appendChild(el("small", null, "소모 칼로리")); big.appendChild(bv);
+      ki.id = uid + "k"; kl.htmlFor = ki.id; ki.type = "text"; ki.inputMode = "numeric"; ki.maxLength = 5; ki.placeholder = "kcal"; ki.value = c.kcalM || "";
+      ki.addEventListener("input", function(){ c.kcalM = ki.value; showK(); selfKeep(); }); ck.appendChild(kl); ck.appendChild(ki); res.appendChild(big); res.appendChild(ck);
+      function showK(){
+        var manual = cnum(c.kcalM) > 0, k = cardioKcal(c), bySpeed = SPD[c.t] && cnum(c.spd) > 0;
+        bv.className = k ? "" : "no"; bv.textContent = k ? (manual ? "" : "약 ") + k.toLocaleString() + " kcal" : cnum(c.min) > 0 ? "계산할 수 없어요" : "시간을 적어주세요";
+        lv.classList.toggle("off", !!bySpeed); ll.textContent = bySpeed ? "강도 · 속도를 적어서 계산에는 쓰지 않아요" : "강도";
+        hint.textContent = manual ? "직접 적은 숫자로 기록해요. 지우면 자동 계산으로 돌아가요." : selfW ? "인바디 체중 " + selfW + "kg 기준 어림값이에요." + (SPD[c.t] && !bySpeed ? " 속도와 인클라인을 적으면 더 정확해요." : "") : "인바디 체중 기록이 없어 자동 계산을 못 해요. 기계에 나온 숫자를 오른쪽 칸에 적어주세요.";
+        drawBurn();
+      }
+      w.appendChild(res); w.appendChild(hint); box.appendChild(w); showK();
     });
     drawBurn();
   }
-  $("selfAddCardio").addEventListener("click", function(){ if (selfCardio.length >= 6) return; cardioWeight(); selfCardio.push({t:"walk", min:"", lv:1, kcalM:"", spd:"", inc:""}); drawCardio(); var ins = $("selfCardio").querySelectorAll(".cx:last-child .r2 input"); if (ins[0]) ins[0].focus(); });
+  $("selfAddCardio").addEventListener("click", function(){ if (selfCardio.length >= 6) return; cardioWeight(); selfCardio.push({t:"walk", min:"", lv:1, kcalM:"", spd:"", inc:""}); drawCardio(); var ins = $("selfCardio").querySelectorAll(".cx:last-child .cg input"); if (ins[0]) ins[0].focus(); });
   function selfForget(){ var k = selfKey(); if (k) try { localStorage.removeItem(k); } catch(e){} }
   function drawSelfRows(){
     var box = $("selfRows"); box.textContent = "";
