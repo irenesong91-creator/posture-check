@@ -616,10 +616,10 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12081653"></script>
-<script src="keep.js?v=12081653"></script>
-<script src="change.js?v=12081653"></script>
-<script src="foods.js?v=12081653"></script>
+<script src="app.js?v=12081656"></script>
+<script src="keep.js?v=12081656"></script>
+<script src="change.js?v=12081656"></script>
+<script src="foods.js?v=12081656"></script>
 <script>
 (function(){
   "use strict";
@@ -1988,14 +1988,14 @@
   function selfKey(){ return member ? "hh-self-draft-" + member.id : null; }
   function selfKeep(){
     var k = selfKey(); if (!k) return; var rows = selfRows.filter(function(r){ return (r.name || r.kg || r.reps || r.sets || "").toString().trim(); }), note = $("selfNote").value;
-    var car = selfCardio.filter(function(c){ return String(c.min || "").trim() || String(c.kcalM || "").trim(); });
+    var car = selfCardio.filter(function(c){ return [c.min, c.kcalM, c.spd, c.inc].some(function(v){ return String(v || "").trim(); }); });
     try { if (rows.length || car.length || note.trim()) localStorage.setItem(k, JSON.stringify({rows:rows, cardio:car, note:note, at:Date.now()})); else localStorage.removeItem(k); } catch(e){}
   }
   function selfRestore(){
     var k = selfKey(); if (!k) return;
     try { var d = JSON.parse(localStorage.getItem(k) || "null"); if (!d || Date.now() - d.at > 3 * 864e5){ localStorage.removeItem(k); return; }      // 사흘이 지난 건 버린다
       if (Array.isArray(d.rows) && d.rows.length) selfRows = d.rows.slice(0, 20).map(function(r){ return {name:String(r.name || ""), kg:String(r.kg || ""), reps:String(r.reps || ""), sets:String(r.sets || ""), u:r.u === "lb" ? "lb" : "kg", sub:!!r.sub}; });
-      if (Array.isArray(d.cardio)) selfCardio = d.cardio.slice(0, 6).map(function(c){ return {t:CARDIO[c.t] ? c.t : "walk", min:String(c.min || ""), lv:c.lv === 0 || c.lv === 2 ? c.lv : 1, kcalM:String(c.kcalM || "")}; });
+      if (Array.isArray(d.cardio)) selfCardio = d.cardio.slice(0, 6).map(function(c){ return {t:CARDIO[c.t] ? c.t : "walk", min:String(c.min || ""), lv:c.lv === 0 || c.lv === 2 ? c.lv : 1, kcalM:String(c.kcalM || ""), spd:String(c.spd || ""), inc:String(c.inc || "")}; });
       if (d.note && !$("selfNote").value) $("selfNote").value = String(d.note).slice(0, 200);
       drawSelfRows(); drawCardio(); if (selfCardio.length) cardioWeight(); if (mode !== "trainer") say("smsg", "적던 내용을 다시 불러왔어요.", "var(--muted)");
     } catch(e){}
@@ -2005,7 +2005,16 @@
   var CARDIO = {walk:["걷기 (러닝머신·야외)", [3.3, 4.3, 5.3]], run:["달리기 (러닝머신·야외)", [7, 9.3, 11.5]], bike:["사이클", [4, 6.8, 8.8]], stair:["천국의 계단 (스텝밀)", [6, 8.8, 10]],
     ellip:["일립티컬", [4.6, 6, 8]], row:["로잉머신", [4.8, 7, 8.5]], swim:["수영", [5.8, 8, 9.8]], rope:["줄넘기", [8.8, 11, 12.3]], hike:["등산", [5.3, 6.5, 7.8]], etc:["기타 유산소", [4, 6, 8]]};
   var LVN = ["가볍게", "보통", "힘들게"], selfCardio = [], selfW = null, selfWFor = null;
-  function cardioEst(c){ var m = cnum(c.min); return selfW && m > 0 ? Math.round(CARDIO[c.t][1][c.lv] * selfW * m / 60) : null; }
+  // 걷기 · 달리기는 속도나 인클라인을 적으면 ACSM 식으로 계산한다 (속도를 안 적으면 강도에 맞는 보통 속도로 본다)
+  var SPD = {walk:[4, 5, 6], run:[8, 10, 12]};
+  function cardioMet(c){
+    var sp = cnum(c.spd), inc = cnum(c.inc);
+    if (!SPD[c.t] || (!(sp > 0) && !(inc > 0))) return CARDIO[c.t][1][c.lv];
+    var v = (sp > 0 ? Math.min(sp, 25) : SPD[c.t][c.lv]) * 1000 / 60, g = Math.max(0, Math.min(inc || 0, 40)) / 100;
+    var running = c.t === "run" || (sp > 0 && sp >= 8), vo2 = running ? 3.5 + 0.2 * v + 0.9 * v * g : 3.5 + 0.1 * v + 1.8 * v * g;
+    return vo2 / 3.5;
+  }
+  function cardioEst(c){ var m = cnum(c.min); return selfW && m > 0 ? Math.round(cardioMet(c) * selfW * m / 60) : null; }
   function cardioKcal(c){ var k = cnum(c.kcalM); return k > 0 ? Math.round(k) : cardioEst(c); }
   function cardioWeight(){      // 가장 최근 인바디 체중. 없으면 어림하지 못하고 직접 적게 한다
     if (!member || selfWFor === member.id) return; var m = member; selfWFor = m.id; selfW = null;
@@ -2028,16 +2037,24 @@
       r2.appendChild(mi); r2.appendChild(el("span", "u", "분")); r2.appendChild(lv);
       var ki = document.createElement("input"); ki.type = "text"; ki.inputMode = "numeric"; ki.maxLength = 5; ki.value = c.kcalM || ""; ki.setAttribute("aria-label", (idx + 1) + "번째 유산소 소모 칼로리");
       var showK = function(){ var e = cardioEst(c); ki.placeholder = e ? String(e) : "직접";
-        hint.textContent = cnum(c.kcalM) > 0 ? "직접 적은 숫자로 기록해요. 지우면 자동 계산으로 돌아가요." : selfW ? "최근 인바디 체중 " + selfW + "kg 기준으로 어림한 값이에요. 기계에 나온 숫자가 있으면 고쳐 적으세요." : "인바디 체중 기록이 없어 자동 계산을 못 해요. 기계에 나온 숫자를 적어주세요."; drawBurn(); };
-      sel.addEventListener("change", function(){ c.t = sel.value; showK(); selfKeep(); });
+        hint.textContent = cnum(c.kcalM) > 0 ? "직접 적은 숫자로 기록해요. 지우면 자동 계산으로 돌아가요." : selfW ? "최근 인바디 체중 " + selfW + "kg 기준으로 어림한 값이에요." + (SPD[c.t] ? (cnum(c.spd) > 0 ? " 적은 속도" + (cnum(c.inc) > 0 ? "와 인클라인" : "") + "으로 계산했어요." : cnum(c.inc) > 0 ? " 인클라인을 반영했어요. 속도도 적으면 더 정확해요." : " 속도와 인클라인을 적으면 더 정확해요.") : "") + " 기계에 나온 숫자가 있으면 고쳐 적으세요." : "인바디 체중 기록이 없어 자동 계산을 못 해요. 기계에 나온 숫자를 적어주세요."; drawBurn(); };
+      var r2b = el("div", "r2");
+      if (SPD[c.t]){
+        [["spd", "속도", "km/h", "5.5"], ["inc", "인클라인", "%", "0"]].forEach(function(f){
+          var inp = document.createElement("input"); inp.type = "text"; inp.inputMode = "decimal"; inp.maxLength = 4; inp.placeholder = f[3]; inp.value = c[f[0]] || ""; inp.setAttribute("aria-label", (idx + 1) + "번째 유산소 " + f[1] + " (" + f[2] + ")");
+          inp.addEventListener("input", function(){ c[f[0]] = inp.value; showK(); selfKeep(); });
+          r2b.appendChild(el("span", "u", f[1])); r2b.appendChild(inp); r2b.appendChild(el("span", "u", f[2]));
+        });
+      }
+      sel.addEventListener("change", function(){ c.t = sel.value; if (!SPD[c.t]){ c.spd = ""; c.inc = ""; } drawCardio(); selfKeep(); });
       mi.addEventListener("input", function(){ c.min = mi.value; showK(); selfKeep(); });
       ki.addEventListener("input", function(){ c.kcalM = ki.value; showK(); selfKeep(); });
       r3.appendChild(el("b", null, "소모 칼로리")); r3.appendChild(ki); r3.appendChild(el("span", "u", "kcal"));
-      w.appendChild(r1); w.appendChild(r2); w.appendChild(r3); w.appendChild(hint); box.appendChild(w); showK();
+      w.appendChild(r1); w.appendChild(r2); if (SPD[c.t]) w.appendChild(r2b); w.appendChild(r3); w.appendChild(hint); box.appendChild(w); showK();
     });
     drawBurn();
   }
-  $("selfAddCardio").addEventListener("click", function(){ if (selfCardio.length >= 6) return; cardioWeight(); selfCardio.push({t:"walk", min:"", lv:1, kcalM:""}); drawCardio(); var ins = $("selfCardio").querySelectorAll(".cx:last-child .r2 input"); if (ins[0]) ins[0].focus(); });
+  $("selfAddCardio").addEventListener("click", function(){ if (selfCardio.length >= 6) return; cardioWeight(); selfCardio.push({t:"walk", min:"", lv:1, kcalM:"", spd:"", inc:""}); drawCardio(); var ins = $("selfCardio").querySelectorAll(".cx:last-child .r2 input"); if (ins[0]) ins[0].focus(); });
   function selfForget(){ var k = selfKey(); if (k) try { localStorage.removeItem(k); } catch(e){} }
   function drawSelfRows(){
     var box = $("selfRows"); box.textContent = "";
@@ -2071,7 +2088,7 @@
   drawSelfRows();
   $("selfNote").addEventListener("input", selfKeep);
   function selfItemText(x){
-    if (x.cardio) return [x.min ? x.min + "분" : "", x.lv || "", x.kcal ? (x.est ? "약 " : "") + (+x.kcal).toLocaleString() + "kcal" : ""].filter(Boolean).join(" · ");
+    if (x.cardio) return [x.min ? x.min + "분" : "", x.spd ? x.spd + "km/h" : "", x.inc ? "인클라인 " + x.inc : "", x.lv || "", x.kcal ? (x.est ? "약 " : "") + (+x.kcal).toLocaleString() + "kcal" : ""].filter(Boolean).join(" · ");
     var w = String(x.kg || "").trim(), parts = [];
     if (w) parts.push(/^[\d.,]+$/.test(w) ? w + (x.u === "lb" ? "lb" : "kg") : w);
     if (String(x.reps || "").trim()) parts.push(String(x.reps).trim() + (/^\d+$/.test(String(x.reps).trim()) ? "회" : ""));
@@ -2082,7 +2099,7 @@
     if (selfBusy) return;
     var items = selfRows.filter(function(r){ return [r.name, r.kg, r.reps, r.sets].some(function(v){ return String(v || "").trim(); }); }).map(function(r){ return {name:(r.name || "").trim() || "운동", kg:String(r.kg || "").trim(), reps:String(r.reps || "").trim(), sets:String(r.sets || "").trim(), u:r.u === "lb" ? "lb" : "kg", sub:!!r.sub}; });
     var lastNm = "운동"; items.forEach(function(it, i){ if (it.sub && i > 0) it.name = lastNm; else { delete it.sub; lastNm = it.name; } });      // 세트만 적은 줄은 윗줄 종목 이름을 물려받는다
-    selfCardio.forEach(function(c){ var m = cnum(c.min), k = cardioKcal(c); if (!(m > 0) && !k) return; var it = {name:CARDIO[c.t][0].replace(/ \(.*\)$/, ""), cardio:true, min:m > 0 ? String(Math.round(m)) : "", lv:LVN[c.lv]}; if (k){ it.kcal = String(k); if (!(cnum(c.kcalM) > 0)) it.est = true; } items.push(it); });
+    selfCardio.forEach(function(c){ var m = cnum(c.min), k = cardioKcal(c); if (!(m > 0) && !k) return; var it = {name:CARDIO[c.t][0].replace(/ \(.*\)$/, ""), cardio:true, min:m > 0 ? String(Math.round(m)) : "", lv:LVN[c.lv]}; if (SPD[c.t]){ if (cnum(c.spd) > 0){ it.spd = String(cnum(c.spd)); delete it.lv; } if (cnum(c.inc) > 0) it.inc = String(cnum(c.inc)); } if (k){ it.kcal = String(k); if (!(cnum(c.kcalM) > 0)) it.est = true; } items.push(it); });
     var note = $("selfNote").value.trim();
     if (!selfBlob && !items.length && !note){ say("smsg", "무게 · 횟수 · 세트 중 하나라도 적거나, 메모나 사진을 남겨주세요.", "var(--carb)"); return; }
     selfBusy = true; say("smsg", "올리는 중…");
