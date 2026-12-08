@@ -187,6 +187,11 @@
   .cx input{width:64px;min-height:42px;text-align:center;font-size:15px;padding:0 4px;font-variant-numeric:tabular-nums} .cx .u{font-size:12.5px;color:var(--muted)}
   .cx .lv{display:flex;flex:1;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-left:4px} .cx .lv button{flex:1;min-height:42px;border:0;border-radius:0;background:transparent;color:var(--muted);font-size:13px;padding:0 2px;font-weight:600} .cx .lv button.on{background:rgba(200,242,81,.14);color:var(--accent);font-weight:800}
   .cx .r3 b{font-size:13px} .cx .r3 input{width:78px;color:var(--warm,#f5b84a);font-weight:800} .cx .hint{font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.4}
+  #burnCard .bk{font-size:12.5px;font-weight:700;color:var(--muted)} #burnCard .bbig{font-size:34px;font-weight:800;color:#f5b84a;line-height:1.15;font-variant-numeric:tabular-nums} #burnCard .bbig small{font-size:15px;font-weight:700;margin-left:4px}
+  #burnCard .bchips{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 12px} #burnCard .bchips span{font-size:12px;padding:3px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+  #burnCard .bin{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums} #burnCard .bin small{font-size:13px;font-weight:700;margin-left:3px}
+  #burnCard .bbar{height:8px;border-radius:5px;background:#0f1215;overflow:hidden;margin:5px 0 10px} #burnCard .bbar i{display:block;height:100%;border-radius:5px}
+  #burnCard .bcmp{font-size:14.5px;font-weight:700;margin-top:2px} #burnCard .bnote{font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.45}
   .burn{margin:8px 0 4px;padding:10px 12px;border-radius:12px;background:rgba(245,184,74,.10);border:1px solid #5a4516;font-size:14px} .burn b{color:#f5b84a;font-size:17px;margin:0 3px}
   .sx{margin-bottom:6px} .sx input{min-width:0;padding:10px 8px;font-size:14px} .sx input.n{text-align:center;padding:10px 2px}
   .sx .wt{display:flex;min-width:0;border:1px solid var(--line);border-radius:10px;background:#0f1215;overflow:hidden}
@@ -530,6 +535,7 @@
       <button class="ghost" id="nextDay" aria-label="다음 날">›</button>
     </div>
 
+    <div class="card hidden" id="burnCard" aria-live="polite"></div>
     <div class="card">
       <div class="sum">
         <div class="ring">
@@ -616,10 +622,10 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12081656"></script>
-<script src="keep.js?v=12081656"></script>
-<script src="change.js?v=12081656"></script>
-<script src="foods.js?v=12081656"></script>
+<script src="app.js?v=12081704"></script>
+<script src="keep.js?v=12081704"></script>
+<script src="change.js?v=12081704"></script>
+<script src="foods.js?v=12081704"></script>
 <script>
 (function(){
   "use strict";
@@ -658,9 +664,52 @@
     });
   }
 
+  // ---------- 소모 대비 섭취: 그날 쓴 열량(기초대사량 + 유산소 + 근력 운동 어림)을 크게, 먹은 열량을 그 아래에 ----------
+  var burnData = null;
+  function burnReset(){ burnData = null; }
+  function burnLoad(){
+    var m = member; if (!m) return Promise.resolve(null);
+    if (burnData && burnData.m === m.id && Date.now() - burnData.at < 60000) return Promise.resolve(burnData);
+    var since = new Date(); since.setDate(since.getDate() - 60); var none = function(){ return []; };
+    return Promise.all([App.listWorkoutLogs(m.id, since.toISOString()).then(null, none), App.listPrograms(m.id).then(null, none), App.listInbody(m.id).then(null, none)]).then(function(r){
+      return (burnData = {m:m.id, at:Date.now(), logs:r[0], progs:r[1], ib:r[2]});
+    });
+  }
+  function drawBurnCard(eaten){
+    var card = $("burnCard"), m = member, day = $("day").value || today();
+    burnLoad().then(function(d){
+      if (!d || member !== m || ($("day").value || today()) !== day) return;
+      var nz = function(v){ var n = parseFloat(v); return isFinite(n) && n > 0 ? n : 0; };
+      var ib = d.ib.slice().sort(function(a, b){ return a.measured_on < b.measured_on ? 1 : -1; });
+      var W = nz((ib.filter(function(x){ return nz(x.weight); })[0] || {}).weight), bmr = Math.round(nz((ib.filter(function(x){ return nz(x.bmr); })[0] || {}).bmr));
+      var cardio = 0, sets = 0, est = !!bmr;
+      d.logs.forEach(function(l){ if (ymd(new Date(l.done_at)) !== day) return; (l.items || []).forEach(function(x){ if (!x) return;
+        if (x.cardio){ cardio += nz(x.kcal); if (x.est) est = true; }
+        else if ([x.kg, x.reps, x.sets].some(function(v){ return String(v || "").trim(); })) sets += Math.max(1, Math.min(20, parseInt(x.sets, 10) || 1)); }); });
+      d.progs.forEach(function(p){ if (p.workout_date !== day) return; var pd = p.data || {}; (pd.sel || []).forEach(function(k){ ((pd.ex || {})[k] || []).forEach(function(x){ if ((x.name || "").trim()) sets += Math.max(1, Math.min(20, parseInt(x.sets, 10) || 1)); }); }); });
+      var lift = W && sets ? Math.round(3.5 * W * Math.min(sets * 2.5, 100) / 60) : 0; if (lift) est = true;      // 근력: 한 세트에 쉬는 시간까지 2분 30초쯤, 중간 강도로 본다
+      cardio = Math.round(cardio); var burn = bmr + cardio + lift;
+      card.textContent = ""; card.classList.toggle("hidden", !burn); if (!burn) return;
+      var lab = day === today() ? "오늘" : (+day.split("-")[1]) + "/" + (+day.split("-")[2]);
+      card.appendChild(el("div", "bk", lab + " 소모" + (bmr ? "" : " (운동만)")));
+      var big = el("div", "bbig", (est ? "약 " : "") + burn.toLocaleString()); big.appendChild(el("small", null, "kcal")); card.appendChild(big);
+      var chips = el("div", "bchips"); [["기초대사", bmr], ["유산소", cardio], ["근력 운동", lift]].forEach(function(c){ if (c[1]) chips.appendChild(el("span", null, c[0] + " " + c[1].toLocaleString())); }); card.appendChild(chips);
+      var mx = Math.max(burn, eaten, 1), bar = function(v, col){ var b = el("div", "bbar"), i = el("i"); i.style.width = Math.round(v / mx * 100) + "%"; i.style.background = col; b.appendChild(i); return b; };
+      card.insertBefore(bar(burn, "#f5b84a"), chips);
+      card.appendChild(el("div", "bk", lab + " 섭취"));
+      var inn = el("div", "bin", Math.round(eaten).toLocaleString()); inn.appendChild(el("small", null, "kcal")); card.appendChild(inn); card.appendChild(bar(eaten, "var(--accent)"));
+      var diff = Math.round(eaten - burn);
+      if (!bmr) card.appendChild(el("div", "bnote", "인바디에 기초대사량을 넣으면 하루 전체 소모와 섭취를 비교해 드려요. 지금은 운동으로 쓴 열량만 보여요."));
+      else if (eaten > 0){
+        card.appendChild(el("div", "bcmp", Math.abs(diff) < 50 ? "소모와 섭취가 거의 같아요." : diff < 0 ? "소모보다 " + Math.abs(diff).toLocaleString() + " kcal 덜 먹었어요." : "소모보다 " + diff.toLocaleString() + " kcal 더 먹었어요."));
+        card.appendChild(el("div", "bnote", "기초대사량과 운동만 더한 어림값이에요. 걷기 같은 일상 활동은 빠져 있어서 실제 소모는 조금 더 많아요."));
+      } else card.appendChild(el("div", "bnote", "식단을 기록하면 소모와 비교해 드려요."));
+    }).then(null, function(){});
+  }
   // ---------- 화면: 하루 요약 ----------
   function renderSummary(){
     var t = total([].concat.apply([], meals.map(function(m){ return m.items || []; })));
+    drawBurnCard(t.kcal);
     var goal = member.daily_kcal || 0, C = 326.7;
     $("kcalNow").textContent = Math.round(t.kcal).toLocaleString();
     $("kcalSub").textContent = goal ? "/ " + goal.toLocaleString() + " kcal" : "kcal";
@@ -2111,7 +2160,7 @@
       App.notify(member.id, "self");
       selfRows = []; selfCardio = []; drawSelfRows(); drawCardio(); selfForget();
       selfBusy = false; selfBlob = null; $("selfPhoto").value = ""; $("selfPrev").classList.add("hidden"); $("selfNote").value = "";
-      say("smsg", "인증을 올렸어요.", "var(--good)"); loadSelf(); loadGoals();
+      say("smsg", "인증을 올렸어요.", "var(--good)"); burnReset(); loadSelf(); loadGoals(); if (meals) renderSummary();
     }, function(e){ selfBusy = false; say("smsg", "올리지 못했어요. " + errText(e), "var(--bad)"); });
   });
   function loadSelf(){
@@ -2137,7 +2186,7 @@
           var del = el("button", "danger sm", "삭제"); del.type = "button"; var armed = false;
           del.addEventListener("click", function(){
             if (!armed){ armed = true; del.textContent = "한 번 더"; setTimeout(function(){ armed = false; del.textContent = "삭제"; }, 3000); return; }
-            del.disabled = true; var again = function(){ loadSelf(); loadGoals(); }; App.deleteWorkoutLog(r).then(again, again);
+            del.disabled = true; var again = function(){ burnReset(); loadSelf(); loadGoals(); if (meals) renderSummary(); }; App.deleteWorkoutLog(r).then(again, again);
           });
           it.appendChild(del); wrap.appendChild(it);
         });
