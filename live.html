@@ -77,7 +77,8 @@
   .sets div button{min-height:36px;width:36px;padding:0;color:var(--muted);font-size:17px;flex:none}
   .sets div button.mm{width:auto;padding:0 10px;font-size:12.5px;border-radius:99px} .sets div button.mm.has{color:var(--accent);border-color:rgba(200,242,81,.45)}
   .sets div button.mm.dp{color:var(--warm);border-color:#5a4516}
-  .sets div.drow{border-top:0;padding:0 2px 8px 46px;font-size:14.5px} .sets div.drow i{width:auto;color:var(--warm);font-size:12.5px;font-weight:700} .sets div.drow b{color:#e9c98a;font-weight:600} .sets div.drow button{min-height:30px;width:30px;font-size:14px}
+  .sets div.drow{border-top:0;padding:0 2px 8px 46px;font-size:14.5px} .sets div.drow i{width:auto;color:var(--warm);font-size:12.5px;font-weight:700} .sets div.drow b{color:#e9c98a;font-weight:600} .sets div.drow button{min-height:30px;width:30px;font-size:14px;margin-left:auto}
+  .sets div.drow{gap:5px} .sets div.drow input{width:62px;min-height:38px;padding:0 4px;text-align:center;font-size:15.5px;font-weight:700;color:#e9c98a;border-color:#5a4516;font-variant-numeric:tabular-nums;flex:none} .sets div.drow .du{color:var(--muted);font-size:12.5px}
   .sets div.mrow{border-top:0;padding:0 2px 8px 46px;gap:6px} .sets div.mrow input{flex:1;min-width:0;min-height:40px;font-size:14.5px} .sets div.mrow button{width:auto;padding:0 12px;font-size:13.5px;color:var(--text)}
   .sets div.mtxt{border-top:0;padding:0 2px 8px 46px;font-size:13.5px;color:#cfd5dc;line-height:1.45;display:block;cursor:pointer}
   .foot{position:fixed;left:0;right:0;bottom:0;background:rgba(14,16,19,.96);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
@@ -177,8 +178,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="media.js?v=1"></script>
-<script src="track.js?v=12071614"></script>
-<script src="app.js?v=12071614"></script>
+<script src="track.js?v=12081645"></script>
+<script src="app.js?v=12081645"></script>
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
@@ -424,9 +425,10 @@
       if (i === cur.sets.length - 1){
         var db = el("button", "mm dp", "↘ 드랍"); db.type = "button"; db.setAttribute("aria-label", (i + 1) + "세트에 드랍 추가");
         db.addEventListener("click", function(){
-          var w = num($("kg").value), rp = num($("reps").value); if ((w == null || w === 0) && (rp == null || rp === 0) && !adNow()){ note("위에서 내린 무게와 횟수를 맞춘 뒤 눌러주세요.", true); return; } note("");
-          var da = adNow(); if (da) w = (w || 0) + da.n * da.w;
-          (s.drops = s.drops || []).push({kg:w == null || w === 0 ? "" : fmt(w), reps:rp == null || rp === 0 ? "" : fmt(rp), u:cur.u}); restStart(); drawSets(); save();
+          // 바로 앞 무게 · 횟수로 한 줄을 만들고, 그 줄에서 내린 무게와 횟수를 바로 고쳐 적는다
+          var pv = s.drops && s.drops.length ? s.drops[s.drops.length - 1] : s; note("");
+          (s.drops = s.drops || []).push({kg:String(pv.kg || ""), reps:String(pv.reps || ""), u:pv.u || cur.u}); restStart(); drawSets(); save();
+          var ins = $("sets").querySelectorAll(".drow input.dk"), f = ins[ins.length - 1]; if (f){ f.focus(); f.select(); }
         });
         r.appendChild(db);
       }
@@ -442,7 +444,14 @@
       };
       mb.addEventListener("click", function(){ var nx = r.nextSibling; if (nx && nx.classList && nx.classList.contains("mrow")){ nx.remove(); return; } if (nx && nx.classList && nx.classList.contains("mtxt")) nx.remove(); open(true); });
       (s.drops || []).forEach(function(dv, di){
-        var dr = el("div", "drow"); dr.appendChild(el("i", null, "↘ 드랍")); dr.appendChild(el("b", null, setText(dv.kg, dv.u || cur.u, dv.reps)));
+        var dr = el("div", "drow"); dr.appendChild(el("i", null, "↘ 드랍"));
+        var dk = el("input", "dk"), dp = el("input"), du = el("span", "du", dv.u || cur.u);
+        dk.type = dp.type = "text"; dk.inputMode = "decimal"; dp.inputMode = "numeric"; dk.maxLength = 6; dp.maxLength = 4; dk.value = dv.kg || ""; dp.value = dv.reps || ""; dk.placeholder = "무게"; dp.placeholder = "횟수";
+        dk.setAttribute("aria-label", (i + 1) + "세트 드랍 " + (di + 1) + " 무게"); dp.setAttribute("aria-label", (i + 1) + "세트 드랍 " + (di + 1) + " 횟수");
+        dk.addEventListener("input", function(){ var v = num(dk.value); dv.kg = v == null || v === 0 ? "" : fmt(v); save(); });
+        dp.addEventListener("input", function(){ var v = num(dp.value); dv.reps = v == null || v === 0 ? "" : fmt(v); save(); });
+        [dk, dp].forEach(function(n){ n.addEventListener("focus", function(){ n.select(); }); });
+        dr.appendChild(dk); dr.appendChild(du); dr.appendChild(el("span", "du", "×")); dr.appendChild(dp); dr.appendChild(el("span", "du", "회"));
         var dx = el("button", null, "×"); dx.type = "button"; dx.setAttribute("aria-label", (i + 1) + "세트 드랍 " + (di + 1) + " 지우기"); dx.addEventListener("click", function(){ s.drops.splice(di, 1); if (!s.drops.length) delete s.drops; drawSets(); save(); });
         dr.appendChild(dx); box.appendChild(dr);
       });
