@@ -181,6 +181,13 @@
   .sx-head,.sx{display:grid;grid-template-columns:minmax(0,1fr) 74px 46px 46px 30px;gap:5px;align-items:center}
   .sx-head{font-size:11.5px;color:var(--muted);font-weight:600;padding:0 2px 4px} .sx-head span:not(:first-child){text-align:center}
   .sx .same{font-size:12.5px;color:var(--muted);padding-left:10px;white-space:nowrap} .sx.sub{margin-top:-2px}
+  .cx{border:1px solid var(--line);border-radius:12px;padding:10px;margin:6px 0;background:rgba(255,255,255,.02)}
+  .cx .r1,.cx .r2,.cx .r3{display:flex;gap:6px;align-items:center} .cx .r2,.cx .r3{margin-top:8px}
+  .cx select{flex:1;min-width:0;min-height:42px;font-size:14.5px} .cx .del{flex:none;width:34px;min-height:42px;padding:0;background:transparent;border:1px solid var(--line);color:var(--muted);font-size:16px}
+  .cx input{width:64px;min-height:42px;text-align:center;font-size:15px;padding:0 4px;font-variant-numeric:tabular-nums} .cx .u{font-size:12.5px;color:var(--muted)}
+  .cx .lv{display:flex;flex:1;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-left:4px} .cx .lv button{flex:1;min-height:42px;border:0;border-radius:0;background:transparent;color:var(--muted);font-size:13px;padding:0 2px;font-weight:600} .cx .lv button.on{background:rgba(200,242,81,.14);color:var(--accent);font-weight:800}
+  .cx .r3 b{font-size:13px} .cx .r3 input{width:78px;color:var(--warm,#f5b84a);font-weight:800} .cx .hint{font-size:11.5px;color:var(--muted);margin-top:6px;line-height:1.4}
+  .burn{margin:8px 0 4px;padding:10px 12px;border-radius:12px;background:rgba(245,184,74,.10);border:1px solid #5a4516;font-size:14px} .burn b{color:#f5b84a;font-size:17px;margin:0 3px}
   .sx{margin-bottom:6px} .sx input{min-width:0;padding:10px 8px;font-size:14px} .sx input.n{text-align:center;padding:10px 2px}
   .sx .wt{display:flex;min-width:0;border:1px solid var(--line);border-radius:10px;background:#0f1215;overflow:hidden}
   .sx .wt input{border:0;background:transparent;flex:1;border-radius:0}
@@ -430,7 +437,9 @@
         <label class="f big" style="margin-top:4px">내가 한 운동 적기</label>
         <div class="sx-head"><span>운동 이름</span><span>무게</span><span>횟수</span><span>세트</span><span></span></div>
         <div id="selfRows"></div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 6px"><button class="ghost sm" id="selfAddRow" type="button">+ 운동 추가</button><button class="ghost sm" id="selfAddSet" type="button">+ 세트만 추가 (같은 종목)</button></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 6px"><button class="ghost sm" id="selfAddRow" type="button">+ 운동 추가</button><button class="ghost sm" id="selfAddSet" type="button">+ 세트만 추가 (같은 종목)</button><button class="ghost sm" id="selfAddCardio" type="button">+ 유산소 추가</button></div>
+        <div id="selfCardio"></div>
+        <div id="selfBurn" class="burn hidden" aria-live="polite"></div>
         <label class="f">인증 사진 <span style="font-weight:500">· 올린 날짜와 시간이 함께 찍혀요</span></label>
         <div class="btn ghost pick" style="width:100%">사진 찍기 · 선택<input type="file" id="selfPhoto" accept="image/*" aria-label="개인운동 인증 사진"></div>
         <img id="selfPrev" class="hidden" alt="선택한 인증 사진" style="width:100%;border-radius:10px;margin-top:8px">
@@ -607,10 +616,10 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12081645"></script>
-<script src="keep.js?v=12081645"></script>
-<script src="change.js?v=12081645"></script>
-<script src="foods.js?v=12081645"></script>
+<script src="app.js?v=12081653"></script>
+<script src="keep.js?v=12081653"></script>
+<script src="change.js?v=12081653"></script>
+<script src="foods.js?v=12081653"></script>
 <script>
 (function(){
   "use strict";
@@ -1979,16 +1988,56 @@
   function selfKey(){ return member ? "hh-self-draft-" + member.id : null; }
   function selfKeep(){
     var k = selfKey(); if (!k) return; var rows = selfRows.filter(function(r){ return (r.name || r.kg || r.reps || r.sets || "").toString().trim(); }), note = $("selfNote").value;
-    try { if (rows.length || note.trim()) localStorage.setItem(k, JSON.stringify({rows:rows, note:note, at:Date.now()})); else localStorage.removeItem(k); } catch(e){}
+    var car = selfCardio.filter(function(c){ return String(c.min || "").trim() || String(c.kcalM || "").trim(); });
+    try { if (rows.length || car.length || note.trim()) localStorage.setItem(k, JSON.stringify({rows:rows, cardio:car, note:note, at:Date.now()})); else localStorage.removeItem(k); } catch(e){}
   }
   function selfRestore(){
     var k = selfKey(); if (!k) return;
     try { var d = JSON.parse(localStorage.getItem(k) || "null"); if (!d || Date.now() - d.at > 3 * 864e5){ localStorage.removeItem(k); return; }      // 사흘이 지난 건 버린다
       if (Array.isArray(d.rows) && d.rows.length) selfRows = d.rows.slice(0, 20).map(function(r){ return {name:String(r.name || ""), kg:String(r.kg || ""), reps:String(r.reps || ""), sets:String(r.sets || ""), u:r.u === "lb" ? "lb" : "kg", sub:!!r.sub}; });
+      if (Array.isArray(d.cardio)) selfCardio = d.cardio.slice(0, 6).map(function(c){ return {t:CARDIO[c.t] ? c.t : "walk", min:String(c.min || ""), lv:c.lv === 0 || c.lv === 2 ? c.lv : 1, kcalM:String(c.kcalM || "")}; });
       if (d.note && !$("selfNote").value) $("selfNote").value = String(d.note).slice(0, 200);
-      drawSelfRows(); if (mode !== "trainer") say("smsg", "적던 내용을 다시 불러왔어요.", "var(--muted)");
+      drawSelfRows(); drawCardio(); if (selfCardio.length) cardioWeight(); if (mode !== "trainer") say("smsg", "적던 내용을 다시 불러왔어요.", "var(--muted)");
     } catch(e){}
   }
+  // ---------- 유산소: 종류 · 시간 · 강도를 고르면 소모 칼로리를 어림한다 (MET × 체중 × 시간). 기계에 나온 숫자가 있으면 고쳐 적는다 ----------
+  function cnum(v){ var n = parseFloat(String(v == null ? "" : v).replace(",", ".")); return isFinite(n) ? n : null; }
+  var CARDIO = {walk:["걷기 (러닝머신·야외)", [3.3, 4.3, 5.3]], run:["달리기 (러닝머신·야외)", [7, 9.3, 11.5]], bike:["사이클", [4, 6.8, 8.8]], stair:["천국의 계단 (스텝밀)", [6, 8.8, 10]],
+    ellip:["일립티컬", [4.6, 6, 8]], row:["로잉머신", [4.8, 7, 8.5]], swim:["수영", [5.8, 8, 9.8]], rope:["줄넘기", [8.8, 11, 12.3]], hike:["등산", [5.3, 6.5, 7.8]], etc:["기타 유산소", [4, 6, 8]]};
+  var LVN = ["가볍게", "보통", "힘들게"], selfCardio = [], selfW = null, selfWFor = null;
+  function cardioEst(c){ var m = cnum(c.min); return selfW && m > 0 ? Math.round(CARDIO[c.t][1][c.lv] * selfW * m / 60) : null; }
+  function cardioKcal(c){ var k = cnum(c.kcalM); return k > 0 ? Math.round(k) : cardioEst(c); }
+  function cardioWeight(){      // 가장 최근 인바디 체중. 없으면 어림하지 못하고 직접 적게 한다
+    if (!member || selfWFor === member.id) return; var m = member; selfWFor = m.id; selfW = null;
+    App.listInbody(m.id).then(function(rows){ if (member !== m) return; var w = (rows || []).filter(function(x){ return cnum(x.weight) > 0; }).sort(function(a, b){ return a.measured_on < b.measured_on ? 1 : -1; })[0]; selfW = w ? cnum(w.weight) : null; drawCardio(); }, function(){});
+  }
+  function drawBurn(){
+    var t = 0, est = false; selfCardio.forEach(function(c){ var k = cardioKcal(c); if (k){ t += k; if (!(cnum(c.kcalM) > 0)) est = true; } });
+    var b = $("selfBurn"); b.textContent = ""; b.classList.toggle("hidden", !t); if (!t) return;
+    b.appendChild(document.createTextNode("🔥 오늘 유산소로 ")); b.appendChild(el("b", null, (est ? "약 " : "") + t.toLocaleString() + " kcal")); b.appendChild(document.createTextNode(" 썼어요"));
+  }
+  function drawCardio(){
+    var box = $("selfCardio"); box.textContent = "";
+    selfCardio.forEach(function(c, idx){
+      var w = el("div", "cx"), r1 = el("div", "r1"), r2 = el("div", "r2"), r3 = el("div", "r3"), sel = document.createElement("select"), hint = el("div", "hint");
+      Object.keys(CARDIO).forEach(function(k){ var o = el("option", null, CARDIO[k][0]); o.value = k; sel.appendChild(o); }); sel.value = c.t; sel.setAttribute("aria-label", (idx + 1) + "번째 유산소 종류");
+      var d = el("button", "del", "×"); d.type = "button"; d.setAttribute("aria-label", (idx + 1) + "번째 유산소 지우기"); d.addEventListener("click", function(){ selfCardio.splice(idx, 1); drawCardio(); selfKeep(); });
+      r1.appendChild(sel); r1.appendChild(d);
+      var mi = document.createElement("input"); mi.type = "text"; mi.inputMode = "numeric"; mi.maxLength = 4; mi.placeholder = "30"; mi.value = c.min || ""; mi.setAttribute("aria-label", (idx + 1) + "번째 유산소 시간 (분)");
+      var lv = el("div", "lv"); LVN.forEach(function(n, i){ var bt = el("button", c.lv === i ? "on" : "", n); bt.type = "button"; bt.setAttribute("aria-pressed", c.lv === i ? "true" : "false"); bt.addEventListener("click", function(){ c.lv = i; drawCardio(); selfKeep(); }); lv.appendChild(bt); });
+      r2.appendChild(mi); r2.appendChild(el("span", "u", "분")); r2.appendChild(lv);
+      var ki = document.createElement("input"); ki.type = "text"; ki.inputMode = "numeric"; ki.maxLength = 5; ki.value = c.kcalM || ""; ki.setAttribute("aria-label", (idx + 1) + "번째 유산소 소모 칼로리");
+      var showK = function(){ var e = cardioEst(c); ki.placeholder = e ? String(e) : "직접";
+        hint.textContent = cnum(c.kcalM) > 0 ? "직접 적은 숫자로 기록해요. 지우면 자동 계산으로 돌아가요." : selfW ? "최근 인바디 체중 " + selfW + "kg 기준으로 어림한 값이에요. 기계에 나온 숫자가 있으면 고쳐 적으세요." : "인바디 체중 기록이 없어 자동 계산을 못 해요. 기계에 나온 숫자를 적어주세요."; drawBurn(); };
+      sel.addEventListener("change", function(){ c.t = sel.value; showK(); selfKeep(); });
+      mi.addEventListener("input", function(){ c.min = mi.value; showK(); selfKeep(); });
+      ki.addEventListener("input", function(){ c.kcalM = ki.value; showK(); selfKeep(); });
+      r3.appendChild(el("b", null, "소모 칼로리")); r3.appendChild(ki); r3.appendChild(el("span", "u", "kcal"));
+      w.appendChild(r1); w.appendChild(r2); w.appendChild(r3); w.appendChild(hint); box.appendChild(w); showK();
+    });
+    drawBurn();
+  }
+  $("selfAddCardio").addEventListener("click", function(){ if (selfCardio.length >= 6) return; cardioWeight(); selfCardio.push({t:"walk", min:"", lv:1, kcalM:""}); drawCardio(); var ins = $("selfCardio").querySelectorAll(".cx:last-child .r2 input"); if (ins[0]) ins[0].focus(); });
   function selfForget(){ var k = selfKey(); if (k) try { localStorage.removeItem(k); } catch(e){} }
   function drawSelfRows(){
     var box = $("selfRows"); box.textContent = "";
@@ -2022,6 +2071,7 @@
   drawSelfRows();
   $("selfNote").addEventListener("input", selfKeep);
   function selfItemText(x){
+    if (x.cardio) return [x.min ? x.min + "분" : "", x.lv || "", x.kcal ? (x.est ? "약 " : "") + (+x.kcal).toLocaleString() + "kcal" : ""].filter(Boolean).join(" · ");
     var w = String(x.kg || "").trim(), parts = [];
     if (w) parts.push(/^[\d.,]+$/.test(w) ? w + (x.u === "lb" ? "lb" : "kg") : w);
     if (String(x.reps || "").trim()) parts.push(String(x.reps).trim() + (/^\d+$/.test(String(x.reps).trim()) ? "회" : ""));
@@ -2032,6 +2082,7 @@
     if (selfBusy) return;
     var items = selfRows.filter(function(r){ return [r.name, r.kg, r.reps, r.sets].some(function(v){ return String(v || "").trim(); }); }).map(function(r){ return {name:(r.name || "").trim() || "운동", kg:String(r.kg || "").trim(), reps:String(r.reps || "").trim(), sets:String(r.sets || "").trim(), u:r.u === "lb" ? "lb" : "kg", sub:!!r.sub}; });
     var lastNm = "운동"; items.forEach(function(it, i){ if (it.sub && i > 0) it.name = lastNm; else { delete it.sub; lastNm = it.name; } });      // 세트만 적은 줄은 윗줄 종목 이름을 물려받는다
+    selfCardio.forEach(function(c){ var m = cnum(c.min), k = cardioKcal(c); if (!(m > 0) && !k) return; var it = {name:CARDIO[c.t][0].replace(/ \(.*\)$/, ""), cardio:true, min:m > 0 ? String(Math.round(m)) : "", lv:LVN[c.lv]}; if (k){ it.kcal = String(k); if (!(cnum(c.kcalM) > 0)) it.est = true; } items.push(it); });
     var note = $("selfNote").value.trim();
     if (!selfBlob && !items.length && !note){ say("smsg", "무게 · 횟수 · 세트 중 하나라도 적거나, 메모나 사진을 남겨주세요.", "var(--carb)"); return; }
     selfBusy = true; say("smsg", "올리는 중…");
@@ -2041,7 +2092,7 @@
       return App.addWorkoutLog({member_id:member.id, photo_path:path, note:note || null, items:items.length ? items : null});
     }).then(function(){
       App.notify(member.id, "self");
-      selfRows = []; drawSelfRows(); selfForget();
+      selfRows = []; selfCardio = []; drawSelfRows(); drawCardio(); selfForget();
       selfBusy = false; selfBlob = null; $("selfPhoto").value = ""; $("selfPrev").classList.add("hidden"); $("selfNote").value = "";
       say("smsg", "인증을 올렸어요.", "var(--good)"); loadSelf(); loadGoals();
     }, function(e){ selfBusy = false; say("smsg", "올리지 못했어요. " + errText(e), "var(--bad)"); });
@@ -2061,7 +2112,9 @@
           var it = el("div", "log");
           if (r.photo_path && urls[r.photo_path]){ var im = document.createElement("img"); im.src = urls[r.photo_path]; im.alt = "개인운동 인증 사진"; im.loading = "lazy"; it.appendChild(im); }
           else if (r.photo_path) it.appendChild(el("div", "ph"));
-          var b = el("div", "body"); b.appendChild(el("div", "t", stampText(new Date(r.done_at)))); (r.items || []).forEach(function(x){ if (!x || !x.name) return; var e = el("div", "ex"); if (x.sub){ var ar = el("b", null, "↳"); ar.style.cssText = "color:var(--muted);font-weight:400;padding-left:4px"; ar.title = x.name; e.appendChild(ar); } else e.appendChild(el("b", null, x.name)); var t = selfItemText(x); if (t) e.appendChild(el("span", null, "  " + t)); b.appendChild(e); });
+          var b = el("div", "body"); b.appendChild(el("div", "t", stampText(new Date(r.done_at)))); var burn = 0, bEst = false; (r.items || []).forEach(function(x){ if (x && x.cardio && +x.kcal > 0){ burn += +x.kcal; if (x.est) bEst = true; } });
+          (r.items || []).forEach(function(x){ if (!x || !x.name) return; var e = el("div", "ex"); if (x.sub){ var ar = el("b", null, "↳"); ar.style.cssText = "color:var(--muted);font-weight:400;padding-left:4px"; ar.title = x.name; e.appendChild(ar); } else e.appendChild(el("b", null, x.name)); var t = selfItemText(x); if (t) e.appendChild(el("span", null, "  " + t)); b.appendChild(e); });
+          if (burn){ var bl = el("div", "ex"); bl.style.cssText = "color:#f5b84a;font-weight:700;margin-top:3px"; bl.textContent = "🔥 유산소 소모 " + (bEst ? "약 " : "") + burn.toLocaleString() + " kcal"; b.appendChild(bl); }
           if (r.note || !(r.items || []).length) b.appendChild(el("div", "d", r.note || "메모 없음"));
           var cl = condLine(cby[ymd(new Date(r.done_at))]); if (cl) b.appendChild(cl); it.appendChild(b);
           var del = el("button", "danger sm", "삭제"); del.type = "button"; var armed = false;
