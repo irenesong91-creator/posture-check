@@ -180,6 +180,17 @@
   .log .ex{font-size:13px;line-height:1.55;margin-top:3px} .log .ex b{font-weight:600} .log .ex span{color:var(--muted)}
   .sx-head,.sx{display:grid;grid-template-columns:minmax(0,1fr) 74px 46px 46px 30px;gap:5px;align-items:center}
   .sx-head{font-size:11.5px;color:var(--muted);font-weight:600;padding:0 2px 4px} .sx-head span:not(:first-child){text-align:center}
+  .addrow{display:flex;gap:8px;margin:10px 0 6px} .addrow button{flex:1;min-height:46px;font-size:14px;font-weight:700;padding:0 4px}
+  .wx{border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;background:rgba(255,255,255,.025)}
+  .wx .ch{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px} .wx .ch b{font-size:15px} .wx .del{width:36px;min-height:36px;padding:0;background:transparent;border:1px solid var(--line);color:var(--muted);font-size:16px;border-radius:10px}
+  .wx .fl{display:block;font-size:12.5px;font-weight:700;color:var(--muted);margin:0 0 5px} .wx .fl i{font-style:normal;font-weight:500;opacity:.8;margin-left:4px}
+  .wx .nm{width:100%;min-height:48px;font-size:16px;padding:0 12px}
+  .wx .wg{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr) 30px;gap:8px;align-items:center;margin-top:8px} .wx .wg.hd{margin-top:12px} .wx .wg.hd .fl{margin:0;text-align:center}
+  .wx .wg input{width:100%;min-width:0;min-height:48px;text-align:center;font-size:18px;font-weight:700;padding:0 4px;font-variant-numeric:tabular-nums}
+  .wx .wt{display:flex;min-width:0;border:1px solid var(--line);border-radius:10px;background:#0f1215;overflow:hidden} .wx .wt input{border:0;background:transparent;flex:1;border-radius:0}
+  .wx .wt button{flex:none;border:0;border-left:1px solid var(--line);background:transparent;color:var(--accent);font-size:12.5px;font-weight:800;padding:0 8px;min-height:0;border-radius:0} .wx .wt button.lb{color:#f5b84a}
+  .wx .wg .rx{min-height:34px;width:30px;padding:0;background:transparent;border:0;color:var(--muted);font-size:16px}
+  .wx .more{width:100%;min-height:40px;margin-top:10px;font-size:13px;border-style:dashed}
   .sx .same{font-size:12.5px;color:var(--muted);padding-left:10px;white-space:nowrap} .sx.sub{margin-top:-2px}
   .cx{border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;background:rgba(255,255,255,.025)}
   .cx .ch{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px} .cx .ch b{font-size:15px} .cx .del{width:36px;min-height:36px;padding:0;background:transparent;border:1px solid var(--line);color:var(--muted);font-size:16px}
@@ -470,9 +481,9 @@
         <h2>개인운동 인증</h2>
         <div class="muted" style="margin:6px 0 10px">수업 루틴이 아니어도 괜찮아요. 오늘 한 운동을 적어주세요. 운동 이름과 사진은 없어도 돼요.</div>
         <label class="f big" style="margin-top:4px">내가 한 운동 적기</label>
-        <div class="sx-head"><span>운동 이름</span><span>무게</span><span>횟수</span><span>세트</span><span></span></div>
+        <div class="muted" style="font-size:12.5px;margin:-2px 0 2px">적은 칸만 올라가요. 안 한 운동 카드는 비워 두면 돼요.</div>
         <div id="selfRows"></div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 6px"><button class="ghost sm" id="selfAddRow" type="button">+ 운동 추가</button><button class="ghost sm" id="selfAddSet" type="button">+ 세트만 추가 (같은 종목)</button><button class="ghost sm" id="selfAddCardio" type="button">+ 유산소 추가</button></div>
+        <div class="addrow"><button class="ghost" id="selfAddRow" type="button">+ 근력 운동 추가</button><button class="ghost" id="selfAddCardio" type="button">+ 유산소 추가</button></div>
         <div id="selfCardio"></div>
         <div id="selfBurn" class="burn hidden" aria-live="polite"></div>
         <label class="f">인증 사진 <span style="font-weight:500">· 올린 날짜와 시간이 함께 찍혀요</span></label>
@@ -653,10 +664,10 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12101748"></script>
-<script src="keep.js?v=12101748"></script>
-<script src="change.js?v=12101748"></script>
-<script src="foods.js?v=12101748"></script>
+<script src="app.js?v=12101900"></script>
+<script src="keep.js?v=12101900"></script>
+<script src="change.js?v=12101900"></script>
+<script src="foods.js?v=12101900"></script>
 <script>
 (function(){
   "use strict";
@@ -2249,9 +2260,9 @@
       ki.addEventListener("input", function(){ c.kcalM = ki.value; showK(); selfKeep(); }); ck.appendChild(kl); ck.appendChild(ki); res.appendChild(big); res.appendChild(ck);
       function showK(){
         var manual = cnum(c.kcalM) > 0, k = cardioKcal(c), bySpeed = SPD[c.t] && cnum(c.spd) > 0;
-        bv.className = k ? "" : "no"; bv.textContent = k ? (manual ? "" : "약 ") + k.toLocaleString() + " kcal" : cnum(c.min) > 0 ? "계산할 수 없어요" : "시간을 적어주세요";
-        lv.classList.toggle("off", !!bySpeed); ll.textContent = bySpeed ? "강도 · 속도를 적어서 계산에는 쓰지 않아요" : "강도";
-        hint.textContent = manual ? "직접 적은 숫자로 기록해요. 지우면 자동 계산으로 돌아가요." : selfW ? "인바디 체중 " + selfW + "kg 기준 어림값이에요." + (SPD[c.t] && !bySpeed ? " 속도와 인클라인을 적으면 더 정확해요." : "") : "인바디 체중 기록이 없어 자동 계산을 못 해요. 기계에 나온 숫자를 오른쪽 칸에 적어주세요.";
+        bv.className = k ? "" : "no"; bv.textContent = k ? (manual ? "" : "약 ") + k.toLocaleString() + " kcal" : cnum(c.min) > 0 ? "체중 기록이 없어요" : "시간을 적어주세요";
+        lv.classList.toggle("hidden", !!bySpeed); ll.classList.toggle("hidden", !!bySpeed);      // 속도를 적으면 강도는 계산에 쓰지 않으니 숨긴다
+        hint.textContent = manual ? "직접 적은 숫자로 기록해요. 지우면 자동 계산으로 돌아가요." : selfW ? "인바디 체중 " + selfW + "kg 기준 어림값이에요." + (SPD[c.t] && !bySpeed ? " 속도와 인클라인을 적으면 더 정확해요." : "") : "인바디에 체중을 기록하면 자동으로 계산돼요. 지금은 기계에 나온 숫자를 오른쪽 칸에 적어주세요.";
         drawBurn();
       }
       w.appendChild(res); w.appendChild(hint); box.appendChild(w); showK();
@@ -2260,35 +2271,34 @@
   }
   $("selfAddCardio").addEventListener("click", function(){ if (selfCardio.length >= 6) return; cardioWeight(); selfCardio.push({t:"walk", min:"", lv:1, kcalM:"", spd:"", inc:""}); drawCardio(); var ins = $("selfCardio").querySelectorAll(".cx:last-child .cg input"); if (ins[0]) ins[0].focus(); });
   function selfForget(){ var k = selfKey(); if (k) try { localStorage.removeItem(k); } catch(e){} }
-  function drawSelfRows(){
+  function drawSelfRows(){      // 운동 하나가 카드 한 장: 위에 이름, 아래에 무게 · 횟수 · 세트 줄. 무게나 횟수가 달라지면 같은 카드 안에 줄을 더한다
     var box = $("selfRows"); box.textContent = "";
     if (!selfRows.length) selfRows.push(selfBlank());
-    if (selfRows[0].sub) selfRows[0].sub = false;      // 맨 윗줄은 종목 이름이 있어야 한다
-    selfRows.forEach(function(r, idx){
-      var row = el("div", "sx" + (r.sub ? " sub" : ""));
-      if (r.sub) row.appendChild(el("span", "same", "↳ 같은 종목"));
-      [["name", "예: 러닝머신, 스쿼트", ""], ["kg", "-", "n"], ["reps", "-", "n"], ["sets", "-", "n"]].forEach(function(f){
-        var i = document.createElement("input"); i.type = "text"; i.placeholder = f[1]; i.value = r[f[0]] || ""; i.className = f[2]; i.maxLength = f[0] === "name" ? 30 : 8;
-        if (f[0] === "name" && r.sub) return;      // 세트만 추가한 줄: 종목 칸 없이 무게 · 횟수 · 세트만
-        if (f[0] !== "name") i.inputMode = "decimal";
-        i.setAttribute("aria-label", (idx + 1) + "번째 운동 " + {name:"이름", kg:"무게", reps:"횟수", sets:"세트 수"}[f[0]]);
-        i.addEventListener("input", function(){ r[f[0]] = i.value; selfKeep(); });
-        if (f[0] !== "kg"){ row.appendChild(i); return; }
-        var w = el("div", "wt"), u = el("button"); u.type = "button"; w.appendChild(i);
-        var showU = function(){ u.textContent = r.u === "lb" ? "lb" : "kg"; u.className = r.u === "lb" ? "lb" : ""; u.setAttribute("aria-label", "무게 단위, 누르면 바꿈"); };
-        u.addEventListener("click", function(){ r.u = r.u === "lb" ? "kg" : "lb"; showU(); selfKeep(); }); showU(); w.appendChild(u); row.appendChild(w);
+    if (selfRows[0].sub) selfRows[0].sub = false;
+    var groups = []; selfRows.forEach(function(r, i){ if (!r.sub || !groups.length) groups.push([]); groups[groups.length - 1].push(i); });
+    groups.forEach(function(g, gi){
+      var head = selfRows[g[0]], card = el("div", "wx"), ch = el("div", "ch"), uid = "wx" + gi + "_";
+      ch.appendChild(el("b", null, "💪 근력 운동" + (groups.length > 1 ? " " + (gi + 1) : "")));
+      var d = el("button", "del", "×"); d.type = "button"; d.setAttribute("aria-label", (gi + 1) + "번째 운동 지우기"); d.addEventListener("click", function(){ selfRows.splice(g[0], g.length); drawSelfRows(); selfKeep(); }); ch.appendChild(d); card.appendChild(ch);
+      var nl = el("label", "fl", "운동 이름"), ni = document.createElement("input"); ni.id = uid + "n"; nl.htmlFor = ni.id; ni.type = "text"; ni.className = "nm"; ni.maxLength = 30; ni.placeholder = "예: 스쿼트, 랫풀다운"; ni.value = head.name || "";
+      ni.addEventListener("input", function(){ head.name = ni.value; selfKeep(); }); card.appendChild(nl); card.appendChild(ni);
+      var hd = el("div", "wg hd"); ["무게", "횟수", "세트"].forEach(function(t){ hd.appendChild(el("span", "fl", t)); }); hd.appendChild(el("span")); card.appendChild(hd);
+      g.forEach(function(ri, li){
+        var r = selfRows[ri], line = el("div", "wg");
+        function numIn(key, ph, lab){ var i = document.createElement("input"); i.type = "text"; i.inputMode = "decimal"; i.maxLength = 8; i.placeholder = ph; i.value = r[key] || ""; i.setAttribute("aria-label", (gi + 1) + "번째 운동 " + (li + 1) + "번째 줄 " + lab); i.addEventListener("input", function(){ r[key] = i.value; selfKeep(); }); return i; }
+        var w = el("div", "wt"), u = el("button"); u.type = "button"; w.appendChild(numIn("kg", "0", "무게"));
+        var showU = function(){ u.textContent = r.u === "lb" ? "lb" : "kg"; u.className = r.u === "lb" ? "lb" : ""; u.setAttribute("aria-label", "무게 단위 " + (r.u === "lb" ? "lb" : "kg") + ", 누르면 바꿈"); };
+        u.addEventListener("click", function(){ r.u = r.u === "lb" ? "kg" : "lb"; showU(); selfKeep(); }); showU(); w.appendChild(u); line.appendChild(w);
+        line.appendChild(numIn("reps", "0", "횟수")); line.appendChild(numIn("sets", "1", "세트 수"));
+        if (li > 0){ var x = el("button", "rx", "×"); x.type = "button"; x.setAttribute("aria-label", "이 줄 지우기"); x.addEventListener("click", function(){ selfRows.splice(ri, 1); drawSelfRows(); selfKeep(); }); line.appendChild(x); } else line.appendChild(el("span"));
+        card.appendChild(line);
       });
-      var d = el("button", "del", "×"); d.type = "button"; d.setAttribute("aria-label", (idx + 1) + "번째 운동 지우기");
-      d.addEventListener("click", function(){ selfRows.splice(idx, 1); drawSelfRows(); selfKeep(); });
-      row.appendChild(d); box.appendChild(row);
+      var more = el("button", "ghost more", "+ 무게 · 횟수가 다른 세트 추가"); more.type = "button";
+      more.addEventListener("click", function(){ if (selfRows.length >= 20) return; var last = selfRows[g[g.length - 1]], n = selfBlank(); n.sub = true; n.u = last.u; selfRows.splice(g[g.length - 1] + 1, 0, n); drawSelfRows(); selfKeep(); var ins = box.querySelectorAll(".wx")[gi].querySelectorAll(".wg:last-of-type input"); if (ins[0]) ins[0].focus(); });
+      card.appendChild(more); box.appendChild(card);
     });
   }
-  $("selfAddRow").addEventListener("click", function(){ if (selfRows.length >= 20) return; selfRows.push(selfBlank()); drawSelfRows(); var ins = $("selfRows").querySelectorAll(".sx:last-child input"); if (ins[0]) ins[0].focus(); });
-  // 같은 종목에서 무게나 횟수를 바꿔 한 세트를 이어 적는다. 무게 단위는 윗줄을 따라간다
-  $("selfAddSet").addEventListener("click", function(){
-    if (selfRows.length >= 20) return; var prev = selfRows[selfRows.length - 1], n = selfBlank(); n.sub = true; if (prev) n.u = prev.u;
-    selfRows.push(n); drawSelfRows(); selfKeep(); var ins = $("selfRows").querySelectorAll(".sx:last-child input"); if (ins[0]) ins[0].focus();
-  });
+  $("selfAddRow").addEventListener("click", function(){ if (selfRows.length >= 20) return; selfRows.push(selfBlank()); drawSelfRows(); var c = $("selfRows").querySelectorAll(".wx"), ins = c[c.length - 1].querySelector(".nm"); if (ins) ins.focus(); });
   drawSelfRows();
   $("selfNote").addEventListener("input", selfKeep);
   function selfItemText(x){
