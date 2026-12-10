@@ -216,6 +216,18 @@
   .rchips button small{font-size:11.5px}
   .rchips button.on{border-color:var(--accent);background:rgba(200,242,81,.08)}
   .rprog{font-size:12.5px;font-weight:700;color:var(--muted);margin:4px 0 2px;font-variant-numeric:tabular-nums}
+  .pseg{display:flex;gap:8px;margin-bottom:12px} .pseg button{flex:1;min-height:50px;border-radius:14px;font-weight:800;font-size:14.5px;background:var(--card,#171a1f);color:var(--muted);border:1px solid var(--line);padding:0 4px} .pseg button.on{background:var(--accent);color:#12150a;border-color:var(--accent)}
+  .ppt{display:flex;gap:6px} .ppt button{flex:1;min-height:44px;border-radius:999px;font-weight:800;font-size:14.5px;background:transparent;color:var(--muted);border:1px solid var(--line);padding:0} .ppt button.on{background:var(--text);color:#0f1114;border-color:var(--text)}
+  .plab{font-size:12px;font-weight:800;color:var(--muted);margin:14px 0 6px}
+  .ppills{display:flex;flex-wrap:wrap;gap:6px} .ppills button{min-height:42px;padding:0 12px;border-radius:12px;font-size:14px;font-weight:700;background:rgba(255,255,255,.03);border:1px solid var(--line);color:var(--text)} .ppills button.on{border-color:var(--accent);background:rgba(200,242,81,.12);color:var(--accent)}
+  .pbar{height:6px;border-radius:4px;background:var(--line);margin:8px 0 2px;overflow:hidden} .pbar i{display:block;height:100%;width:0;background:var(--accent);border-radius:4px;transition:width .2s}
+  .pex{border:1px solid var(--line);border-radius:14px;padding:0 12px;margin-top:8px;background:rgba(255,255,255,.02)} .pex.open{border-color:#3d4a1c;padding-bottom:12px}
+  .pex .ph{display:flex;align-items:center;gap:8px;width:100%;min-height:50px;background:transparent;border:0;padding:0;text-align:left;color:var(--text)} .pex .ph b{font-size:15px;flex:1;min-width:0} .pex .ph span{font-size:12px;color:var(--muted);font-weight:500;white-space:nowrap}
+  .pset{display:grid;grid-template-columns:40px minmax(0,1fr) minmax(0,1fr) 34px 26px;gap:6px;align-items:center;margin-top:6px} .pset > i{font-style:normal;font-size:12px;color:var(--muted)}
+  .pset .pin{position:relative} .pset .pin input{width:100%;min-height:42px;text-align:center;font-size:16px;font-weight:800;color:#f08a80;padding:0 22px 0 4px;font-variant-numeric:tabular-nums} .pset .pin input::placeholder{color:var(--muted);font-weight:400;opacity:.55} .pset .pin small{position:absolute;right:7px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--muted);pointer-events:none}
+  .pset > input[type=checkbox]{width:26px;height:26px;justify-self:center;accent-color:var(--accent)} .pset .px{min-height:30px;width:26px;padding:0;background:transparent;border:0;color:var(--muted);font-size:15px}
+  .pset.done .pin input{border-color:var(--good)}
+  .pex .pft{display:flex;gap:6px;margin-top:8px} .pex .pft button{flex:1;min-height:38px;font-size:13px}
   .rex{padding:10px 0 4px;border-top:1px solid var(--line)}
   .rexh b{display:block;font-size:14.5px} .rexh small{display:block;color:var(--muted);font-size:12.5px}
   .rset{display:grid;grid-template-columns:minmax(0,1fr) auto 30px;align-items:center;gap:8px;padding:5px 0}
@@ -436,7 +448,20 @@
     <div id="classPane" class="hidden"></div>
 
     <div id="selfPane" class="hidden">
-      <div class="card">
+      <div class="pseg" role="tablist" aria-label="개인운동 방식"><button type="button" id="pmRoutine" role="tab" aria-selected="true" class="on">수업 루틴 따라하기</button><button type="button" id="pmPlan" role="tab" aria-selected="false">내가 계획한 운동</button></div>
+      <div class="card hidden" id="planCard">
+        <h2>오늘 할 운동 고르기</h2>
+        <div class="muted" style="margin:4px 0 10px">수업에서 배운 운동이에요. 누르면 아래 「오늘 내 운동」에 들어가요.</div>
+        <div class="ppt" id="planParts" role="group" aria-label="부위"></div>
+        <div id="planLib"></div>
+      </div>
+      <div class="card hidden" id="planToday">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><h2 style="margin:0">오늘 내 운동</h2><span class="muted" id="planCount" style="font-size:12.5px"></span></div>
+        <div class="pbar"><i id="planBar"></i></div>
+        <div id="planList"></div>
+        <div class="muted" style="font-size:12px;margin-top:8px">체크한 세트는 아래 「인증 올리기」를 누를 때 같이 올라가요.</div>
+      </div>
+      <div class="card" id="routineCard">
         <h2>수업 루틴 따라하기</h2>
         <div class="muted" style="margin:4px 0 10px">왼쪽은 수업 때 한 무게와 횟수예요. 오른쪽에 오늘 내가 한 무게와 횟수를 적고 체크하세요. 비워 두고 체크하면 수업 때와 같게 들어가요.</div>
         <div id="routineBox"></div>
@@ -628,10 +653,10 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12101101"></script>
-<script src="keep.js?v=12101101"></script>
-<script src="change.js?v=12101101"></script>
-<script src="foods.js?v=12101101"></script>
+<script src="app.js?v=12101645"></script>
+<script src="keep.js?v=12101645"></script>
+<script src="change.js?v=12101645"></script>
+<script src="foods.js?v=12101645"></script>
 <script>
 (function(){
   "use strict";
@@ -1216,11 +1241,103 @@
     Promise.all([App.listPrograms(m.id), App.listRoutineLogs(m.id, ymd(since)).then(null, function(){ return []; })]).then(function(res){
       var rows = res[0];
       if (member !== m) return;
-      rt.logs = res[1] || [];
+      rt.logs = res[1] || []; planBuild(rows);
       rt.rows = rows.filter(function(r){ var d = r.data || {}; return (d.sel || []).some(function(k){ return MUS[k] && ((d.ex || {})[k] || []).some(function(x){ return (x.name || "").trim(); }); }); }).slice(0, 6);
       if (!rt.rows.some(function(r){ return r.id === rt.pick; })) rt.pick = rt.rows.length ? rt.rows[0].id : null;
       drawRoutine();
     }, function(e){ box.textContent = ""; box.appendChild(el("div", "none", errText(e))); });
+  }
+  // ---------- 내가 계획한 운동: 부위를 고르면 수업에서 배운 운동이 나오고, 고른 운동을 세트마다 적는다. 체크한 세트는 「인증 올리기」에 같이 실린다 ----------
+  var PARTS3 = [["상체", ["등","가슴","어깨","팔"]], ["하체", ["하체"]], ["복근 · 기타", ["복근",""]]];
+  var plan = {mode:"routine", part:1, lib:{}, items:[], open:null, forM:null};
+  function planKey(){ return "hh-plan-" + member.id + "-" + today(); }
+  function planKeep(){ try { if (plan.items.length) localStorage.setItem(planKey(), JSON.stringify({items:plan.items, open:plan.open})); else localStorage.removeItem(planKey()); } catch(e){} }
+  function planBuild(rows){      // 수업 기록 전체에서 종목을 모은다: 근육별로, 가장 최근 수업의 무게 · 횟수와 함께
+    var m = member, lib = {};
+    rows.slice().sort(function(a, b){ return (a.workout_date || "") < (b.workout_date || "") ? -1 : 1; }).forEach(function(r){
+      var d = r.data || {}; (d.sel || []).forEach(function(k){ if (!MUS[k]) return; ((d.ex || {})[k] || []).forEach(function(x){
+        var n = (x.name || "").trim(); if (!n) return; var o = lib[k + "|" + n] || (lib[k + "|" + n] = {mus:k, name:n, n:0, days:{}});
+        if (!o.days[r.workout_date]){ o.days[r.workout_date] = 1; o.n++; }
+        var kg = String(x.kg == null ? "" : x.kg).trim(), reps = String(x.reps || "").trim();
+        if (kg || reps || !o.date){ o.kg = /^[\d.]+$/.test(kg) ? kg : ""; o.reps = /^[\d.]+$/.test(reps) ? reps : ""; o.u = x.u === "lb" ? "lb" : "kg"; o.cls = [wtText(x), reps ? reps + (/^[\d.]+$/.test(reps) ? "회" : "") : ""].filter(Boolean).join(" × "); o.date = r.workout_date; }
+      }); });
+    });
+    plan.lib = lib;
+    if (plan.forM !== m.id){
+      plan.forM = m.id; plan.items = []; plan.open = null;
+      try { var sv = JSON.parse(localStorage.getItem(planKey()) || "null"); if (sv && Array.isArray(sv.items)){ plan.items = sv.items.filter(function(i){ return i && i.name && Array.isArray(i.sets); }).slice(0, 15); plan.open = sv.open || null; } } catch(e){}
+      var has = PARTS3.map(function(p){ return Object.keys(lib).some(function(k){ return p[1].indexOf(MUS[lib[k].mus][1]) >= 0; }); }); if (!has[plan.part]) plan.part = Math.max(0, has.indexOf(true));
+    }
+    drawPlan();
+  }
+  function planMode(md){
+    plan.mode = md; var pl = md === "plan";
+    $("pmRoutine").classList.toggle("on", !pl); $("pmPlan").classList.toggle("on", pl); $("pmRoutine").setAttribute("aria-selected", pl ? "false" : "true"); $("pmPlan").setAttribute("aria-selected", pl ? "true" : "false");
+    $("routineCard").classList.toggle("hidden", pl); $("planCard").classList.toggle("hidden", !pl); drawPlan();
+    try { localStorage.setItem("hh-self-mode", md); } catch(e){}
+  }
+  $("pmRoutine").addEventListener("click", function(){ planMode("routine"); }); $("pmPlan").addEventListener("click", function(){ planMode("plan"); });
+  try { if (localStorage.getItem("hh-self-mode") === "plan") plan.mode = "plan"; } catch(e){}
+  function planFind(key){ return plan.items.filter(function(i){ return i.key === key; })[0]; }
+  function planDone(){ var n = 0; plan.items.forEach(function(i){ i.sets.forEach(function(st){ if (st.ok) n++; }); }); return n; }
+  function drawPlan(){
+    var pl = plan.mode === "plan";
+    $("pmRoutine").classList.toggle("on", !pl); $("pmPlan").classList.toggle("on", pl); $("routineCard").classList.toggle("hidden", pl); $("planCard").classList.toggle("hidden", !pl);
+    $("planToday").classList.toggle("hidden", !plan.items.length || (!pl && !planDone()));      // 따라하기 화면에서도 체크한 세트가 있으면 보여준다 (같이 올라가니까)
+    var pb = $("planParts"); pb.textContent = "";
+    PARTS3.forEach(function(p, i){ var b = el("button", plan.part === i ? "on" : "", p[0]); b.type = "button"; b.setAttribute("aria-pressed", plan.part === i ? "true" : "false"); b.addEventListener("click", function(){ plan.part = i; drawPlan(); }); pb.appendChild(b); });
+    var lb = $("planLib"), keys = Object.keys(plan.lib).filter(function(k){ return PARTS3[plan.part][1].indexOf(MUS[plan.lib[k].mus][1]) >= 0; }); lb.textContent = "";
+    if (!Object.keys(plan.lib).length) lb.appendChild(el("div", "none", "아직 수업 기록이 없어요. 수업을 하고 나면 배운 운동이 여기에 모여요. 지금은 아래 「내가 한 운동 적기」로 적어주세요."));
+    else if (!keys.length) lb.appendChild(el("div", "none", "아직 수업에서 배운 " + PARTS3[plan.part][0] + " 운동이 없어요."));
+    Object.keys(MUS).forEach(function(mk){
+      var ks = keys.filter(function(k){ return plan.lib[k].mus === mk; }).sort(function(a, b){ return plan.lib[b].n - plan.lib[a].n || plan.lib[a].name.localeCompare(plan.lib[b].name, "ko"); }); if (!ks.length) return;
+      lb.appendChild(el("div", "plab", MUS[mk][0])); var wrap = el("div", "ppills");
+      ks.forEach(function(k){
+        var o = plan.lib[k], on = !!planFind(k), b = el("button", on ? "on" : "", o.name + (on ? " ✓" : "")); b.type = "button"; b.setAttribute("aria-pressed", on ? "true" : "false"); if (o.cls) b.title = "수업 때 " + o.cls;
+        b.addEventListener("click", function(){
+          var it = planFind(k);
+          if (it){ if (it.sets.some(function(st){ return st.ok || st.kg || st.reps; })){ plan.open = k; drawPlan(); var c = document.querySelector('.pex.open'); if (c) c.scrollIntoView({behavior:"smooth", block:"center"}); return; } plan.items = plan.items.filter(function(x){ return x !== it; }); if (plan.open === k) plan.open = null; }      // 적은 게 있으면 빼지 않고 그 운동을 펼쳐 보여준다
+          else { if (plan.items.length >= 15) return; plan.items.push({key:k, name:o.name, u:o.u || "kg", kg0:o.kg || "", reps0:o.reps || "", cls:o.cls || "", sets:[{kg:"", reps:"", ok:0}]}); plan.open = k; }
+          planKeep(); drawPlan();
+        });
+        wrap.appendChild(b);
+      });
+      lb.appendChild(wrap);
+    });
+    var list = $("planList"), tot = 0; list.textContent = "";
+    plan.items.forEach(function(it){
+      var open = plan.open === it.key, card = el("div", "pex" + (open ? " open" : "")), hd = el("button", "ph"), dn = it.sets.filter(function(st){ return st.ok; }).length; tot += it.sets.length;
+      hd.type = "button"; hd.setAttribute("aria-expanded", open ? "true" : "false"); hd.appendChild(el("b", null, it.name));
+      hd.appendChild(el("span", null, open ? (it.cls ? "수업 때 " + it.cls : "") : dn + " / " + it.sets.length + " 세트 · 펼치기 ▾"));
+      hd.addEventListener("click", function(){ plan.open = open ? null : it.key; planKeep(); drawPlan(); }); card.appendChild(hd);
+      if (open){
+        it.sets.forEach(function(st, si){
+          var prev = si ? it.sets[si - 1] : null, phK = (prev && prev.kg) || it.kg0, phR = (prev && prev.reps) || it.reps0;
+          var row = el("div", "pset" + (st.ok ? " done" : "")); row.appendChild(el("i", null, (si + 1) + "세트"));
+          function cell(key, ph, unit, mode){ var w = el("div", "pin"), inp = document.createElement("input"); inp.type = "text"; inp.inputMode = mode; inp.maxLength = 6; inp.placeholder = ph || (key === "kg" ? "무게" : "횟수"); inp.value = st[key] || ""; inp.setAttribute("aria-label", it.name + " " + (si + 1) + "세트 " + (key === "kg" ? "무게 (" + it.u + ")" : "횟수"));
+            inp.addEventListener("input", function(){ st[key] = inp.value.trim(); planKeep(); }); w.appendChild(inp); w.appendChild(el("small", null, unit)); row.appendChild(w); return inp; }
+          var ik = cell("kg", phK, it.u, "decimal"), ir = cell("reps", phR, "회", "numeric"), cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !!st.ok; cb.setAttribute("aria-label", it.name + " " + (si + 1) + "세트 완료");
+          cb.addEventListener("change", function(){ if (cb.checked){ if (!st.kg && phK){ st.kg = phK; ik.value = phK; } if (!st.reps && phR){ st.reps = phR; ir.value = phR; } } st.ok = cb.checked ? 1 : 0; row.classList.toggle("done", cb.checked); planKeep(); planSum(); });
+          row.appendChild(cb);
+          var x = el("button", "px", "×"); x.type = "button"; x.setAttribute("aria-label", it.name + " " + (si + 1) + "세트 지우기"); x.addEventListener("click", function(){ it.sets.splice(si, 1); if (!it.sets.length) it.sets.push({kg:"", reps:"", ok:0}); planKeep(); drawPlan(); }); row.appendChild(x);
+          card.appendChild(row);
+        });
+        var ft = el("div", "pft"), add = el("button", "ghost sm", "+ 세트"), rm = el("button", "ghost sm", "이 운동 빼기"); add.type = rm.type = "button"; rm.style.flex = "0 0 auto"; rm.style.color = "var(--muted)";
+        add.addEventListener("click", function(){ if (it.sets.length >= 12) return; it.sets.push({kg:"", reps:"", ok:0}); planKeep(); drawPlan(); });
+        rm.addEventListener("click", function(){ plan.items = plan.items.filter(function(y){ return y !== it; }); plan.open = null; planKeep(); drawPlan(); });
+        ft.appendChild(add); ft.appendChild(rm); card.appendChild(ft);
+      }
+      list.appendChild(card);
+    });
+    planSum();
+  }
+  function planSum(){ var tot = 0, dn = planDone(); plan.items.forEach(function(i){ tot += i.sets.length; }); $("planCount").textContent = tot ? dn + " / " + tot + " 세트" : ""; $("planBar").style.width = tot ? Math.round(dn / tot * 100) + "%" : "0"; }
+  function planItems(){      // 체크한 세트만 인증에 싣는다. 무게 · 횟수가 같은 세트는 한 줄로 묶는다
+    var out = [];
+    plan.items.forEach(function(it){ var first = true, last = null; it.sets.forEach(function(st){ if (!st.ok) return;
+      if (last && last.kg === (st.kg || "") && last.reps === (st.reps || "")){ last.sets = String(+last.sets + 1); return; }
+      last = {name:it.name, kg:st.kg || "", reps:st.reps || "", sets:"1", u:it.u}; if (!first) last.sub = true; first = false; out.push(last); }); });
+    return out;
   }
   // 적은 내용은 휴대폰에 바로 남기고, 조금 뒤 서버에도 저장한다 (트레이너가 볼 수 있게)
   function rtLog(pid, day){ return rt.logs.filter(function(l){ return l.program_id === pid && l.done_on === day; })[0]; }
@@ -2187,6 +2304,7 @@
     var items = selfRows.filter(function(r){ return [r.name, r.kg, r.reps, r.sets].some(function(v){ return String(v || "").trim(); }); }).map(function(r){ return {name:(r.name || "").trim() || "운동", kg:String(r.kg || "").trim(), reps:String(r.reps || "").trim(), sets:String(r.sets || "").trim(), u:r.u === "lb" ? "lb" : "kg", sub:!!r.sub}; });
     var lastNm = "운동"; items.forEach(function(it, i){ if (it.sub && i > 0) it.name = lastNm; else { delete it.sub; lastNm = it.name; } });      // 세트만 적은 줄은 윗줄 종목 이름을 물려받는다
     selfCardio.forEach(function(c){ var m = cnum(c.min), k = cardioKcal(c); if (!(m > 0) && !k) return; var it = {name:CARDIO[c.t][0].replace(/ \(.*\)$/, ""), cardio:true, min:m > 0 ? String(Math.round(m)) : "", lv:LVN[c.lv]}; if (SPD[c.t]){ if (cnum(c.spd) > 0){ it.spd = String(cnum(c.spd)); delete it.lv; } if (cnum(c.inc) > 0) it.inc = String(cnum(c.inc)); } if (k){ it.kcal = String(k); if (!(cnum(c.kcalM) > 0)) it.est = true; } items.push(it); });
+    items = planItems().concat(items).slice(0, 40);      // 「내가 계획한 운동」에서 체크한 세트가 먼저 들어간다
     var note = $("selfNote").value.trim();
     if (!selfBlob && !items.length && !note){ say("smsg", "무게 · 횟수 · 세트 중 하나라도 적거나, 메모나 사진을 남겨주세요.", "var(--carb)"); return; }
     selfBusy = true; say("smsg", "올리는 중…");
@@ -2196,7 +2314,7 @@
       return App.addWorkoutLog({member_id:member.id, photo_path:path, note:note || null, items:items.length ? items : null});
     }).then(function(){
       App.notify(member.id, "self");
-      selfRows = []; selfCardio = []; drawSelfRows(); drawCardio(); selfForget();
+      selfRows = []; selfCardio = []; drawSelfRows(); drawCardio(); selfForget(); plan.items = []; plan.open = null; planKeep(); drawPlan();
       selfBusy = false; selfBlob = null; $("selfPhoto").value = ""; $("selfPrev").classList.add("hidden"); $("selfNote").value = "";
       say("smsg", "인증을 올렸어요.", "var(--good)"); burnReset(); loadSelf(); loadGoals(); if (meals) renderSummary();
     }, function(e){ selfBusy = false; say("smsg", "올리지 못했어요. " + errText(e), "var(--bad)"); });
