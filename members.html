@@ -188,7 +188,7 @@
     </div>
     <div class="card">
       <form id="addForm" class="row">
-        <input id="newName" type="text" maxlength="40" placeholder="회원 이름" autocomplete="off" aria-label="회원 이름 (검색하거나 새로 추가)" enterkeyhint="search">
+        <input id="newName" type="text" maxlength="40" placeholder="회원 이름 · 초성도 돼요 (ㄱㅌㅇ)" autocomplete="off" aria-label="회원 이름 (검색하거나 새로 추가)" enterkeyhint="search">
         <button class="ghost" type="button" id="findBtn" style="flex:0 0 68px;padding-left:0;padding-right:0">검색</button>
         <button class="primary" type="button" id="addBtn" style="flex:0 0 68px;padding-left:0;padding-right:0">추가</button>
       </form>
@@ -356,9 +356,9 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12081718"></script>
-<script src="keep.js?v=12081718"></script>
-<script src="change.js?v=12081718"></script>
+<script src="app.js?v=12101101"></script>
+<script src="keep.js?v=12101101"></script>
+<script src="change.js?v=12101101"></script>
 <script>
 (function(){
   "use strict";
@@ -673,7 +673,11 @@
       $("findBar").classList.toggle("hidden", !q);
       if (!list.length){ box.appendChild(el("div", "muted", "아직 회원이 없어요. 위에서 이름을 적고 추가해 보세요.")); return; }
       if (q){
-        list = list.filter(function(m){ return String(m.name).replace(/\s+/g, "").toLowerCase().indexOf(q) >= 0; });
+        var qj = jamo(q), qc = /^[ㄱ-ㅎ]+$/.test(q);      // 자음만 적으면 초성으로도 찾는다 (ㄱㅌㅇ → 김태은)
+        list = list.filter(function(m){ var n = String(m.name).replace(/\s+/g, "").toLowerCase(); if (n.indexOf(q) >= 0) return true;
+          if (qc) return q.length === 1 ? cho(n).indexOf(q) === 0 : cho(n).indexOf(q) >= 0;      // 자음 하나면 성의 첫소리만, 둘 이상이면 이름 어디든
+          for (var i = 0; i < n.length; i++) if (jamo(n.slice(i)).indexOf(qj) === 0) return true;      // 글자 첫머리부터 맞아야 한다 (받침만 맞는 건 빼기)
+          return false; });
         $("findText").textContent = "「" + findQ + "」 검색 결과 " + list.length + "명";
         if (!list.length){ box.appendChild(el("div", "muted", "「" + findQ + "」 이름의 회원이 없어요. 새 회원이면 「추가」를 눌러주세요.")); return; }
       }
@@ -716,12 +720,18 @@
     }
   }
   // 이름 칸 하나로 검색과 추가를 같이 한다. 엔터는 검색 (실수로 회원이 추가되지 않게)
+  // 한글을 자음 · 모음으로 풀어서 비교한다. 글자를 다 치기 전에도 (기 → 김, 김ㅌ → 김태은) 맞는 회원이 보인다
+  var CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ".split(""), JUNG = ["ㅏ","ㅐ","ㅑ","ㅒ","ㅓ","ㅔ","ㅕ","ㅖ","ㅗ","ㅗㅏ","ㅗㅐ","ㅗㅣ","ㅛ","ㅜ","ㅜㅓ","ㅜㅔ","ㅜㅣ","ㅠ","ㅡ","ㅡㅣ","ㅣ"],
+      JONG = ["","ㄱ","ㄲ","ㄱㅅ","ㄴ","ㄴㅈ","ㄴㅎ","ㄷ","ㄹ","ㄹㄱ","ㄹㅁ","ㄹㅂ","ㄹㅅ","ㄹㅌ","ㄹㅍ","ㄹㅎ","ㅁ","ㅂ","ㅂㅅ","ㅅ","ㅆ","ㅇ","ㅈ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"],
+      CJ = {"ㄳ":"ㄱㅅ","ㄵ":"ㄴㅈ","ㄶ":"ㄴㅎ","ㄺ":"ㄹㄱ","ㄻ":"ㄹㅁ","ㄼ":"ㄹㅂ","ㄽ":"ㄹㅅ","ㄾ":"ㄹㅌ","ㄿ":"ㄹㅍ","ㅀ":"ㄹㅎ","ㅄ":"ㅂㅅ","ㅘ":"ㅗㅏ","ㅙ":"ㅗㅐ","ㅚ":"ㅗㅣ","ㅝ":"ㅜㅓ","ㅞ":"ㅜㅔ","ㅟ":"ㅜㅣ","ㅢ":"ㅡㅣ"};
+  function jamo(t){ var o = ""; for (var i = 0; i < t.length; i++){ var c = t.charCodeAt(i) - 0xAC00; if (c >= 0 && c < 11172) o += CHO[Math.floor(c / 588)] + JUNG[Math.floor(c % 588 / 28)] + JONG[c % 28]; else o += CJ[t[i]] || t[i]; } return o; }
+  function cho(t){ var o = ""; for (var i = 0; i < t.length; i++){ var c = t.charCodeAt(i) - 0xAC00; o += c >= 0 && c < 11172 ? CHO[Math.floor(c / 588)] : t[i]; } return o; }
   var findQ = "";
   function findRun(){ findQ = $("newName").value.trim(); ordEditing = false; say($("msg"), ""); drawList(); $("newName").blur(); }
   $("addForm").addEventListener("submit", function(e){ e.preventDefault(); findRun(); });
   $("findBtn").addEventListener("click", findRun);
   $("findClear").addEventListener("click", function(){ findQ = ""; $("newName").value = ""; drawList(); });
-  $("newName").addEventListener("input", function(){ if (findQ && !this.value.trim()){ findQ = ""; drawList(); } });
+  $("newName").addEventListener("input", function(){ var v = this.value.trim(); if (v === findQ) return; findQ = v; ordEditing = false; drawList(); });      // 치는 동안 바로 걸러 보여준다
   $("addBtn").addEventListener("click", function(){
     var name = $("newName").value.trim(); if (!name){ say($("msg"), "추가할 회원 이름을 적어주세요.", "err"); $("newName").focus(); return; }
     say($("msg"), "추가하는 중…");
