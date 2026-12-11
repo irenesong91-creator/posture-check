@@ -664,10 +664,10 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12101900"></script>
-<script src="keep.js?v=12101900"></script>
-<script src="change.js?v=12101900"></script>
-<script src="foods.js?v=12101900"></script>
+<script src="app.js?v=12111402"></script>
+<script src="keep.js?v=12111402"></script>
+<script src="change.js?v=12111402"></script>
+<script src="foods.js?v=12111402"></script>
 <script>
 (function(){
   "use strict";
@@ -724,6 +724,8 @@
       var nz = function(v){ var n = parseFloat(v); return isFinite(n) && n > 0 ? n : 0; };
       var ib = d.ib.slice().sort(function(a, b){ return a.measured_on < b.measured_on ? 1 : -1; });
       var W = nz((ib.filter(function(x){ return nz(x.weight); })[0] || {}).weight), bmr = Math.round(nz((ib.filter(function(x){ return nz(x.bmr); })[0] || {}).bmr));
+      var bmrEst = false;      // 인바디에 기초대사량이 없으면 체중으로 어림한다: 체지방률이 있으면 제지방량으로(Katch-McArdle), 없으면 체중 1kg에 여 22 · 남 24kcal
+      if (!bmr && W){ var fp = nz((ib.filter(function(x){ return nz(x.weight) && nz(x.fat_pct); })[0] || {}).fat_pct); bmr = Math.round(fp && fp < 70 ? 370 + 21.6 * W * (1 - fp / 100) : W * (m.gender === "남" ? 24 : 22)); bmrEst = true; }
       var cardio = 0, sets = 0, est = !!bmr;
       d.logs.forEach(function(l){ if (ymd(new Date(l.done_at)) !== day) return; (l.items || []).forEach(function(x){ if (!x) return;
         if (x.cardio){ cardio += nz(x.kcal); if (x.est) est = true; }
@@ -731,11 +733,19 @@
       d.progs.forEach(function(p){ if (p.workout_date !== day) return; var pd = p.data || {}; (pd.sel || []).forEach(function(k){ ((pd.ex || {})[k] || []).forEach(function(x){ if ((x.name || "").trim()) sets += Math.max(1, Math.min(20, parseInt(x.sets, 10) || 1)); }); }); });
       var lift = W && sets ? Math.round(3.5 * W * Math.min(sets * 2.5, 100) / 60) : 0; if (lift) est = true;      // 근력: 한 세트에 쉬는 시간까지 2분 30초쯤, 중간 강도로 본다
       cardio = Math.round(cardio); var burn = bmr + cardio + lift;
-      card.textContent = ""; card.classList.toggle("hidden", !burn); if (!burn) return;
+      card.textContent = ""; card.classList.remove("hidden");
       var lab = day === today() ? "오늘" : (+day.split("-")[1]) + "/" + (+day.split("-")[2]);
+      if (!burn){      // 체중도 운동 기록도 없으면 계산할 수 없다. 카드는 모든 회원에게 똑같이 보이고, 무엇을 넣으면 되는지 알려준다
+        card.appendChild(el("div", "bk", lab + " 소모"));
+        var nb = el("div", "bbig", "—"); nb.style.color = "var(--muted)"; nb.appendChild(el("small", null, "kcal")); card.appendChild(nb);
+        card.appendChild(el("div", "bnote", "인바디에 체중(또는 기초대사량)을 한 번만 기록하면 하루 소모 칼로리를 계산해서 섭취와 비교해 드려요."));
+        var gb = el("button", "ghost sm", "인바디 기록하러 가기"); gb.type = "button"; gb.style.cssText = "margin:10px 0 14px"; gb.addEventListener("click", function(){ var t = document.querySelector('#paneTabs button[data-p="inbody"]'); if (t) t.click(); }); card.appendChild(gb);
+        card.appendChild(el("div", "bk", lab + " 섭취")); var n0 = el("div", "bin", Math.round(eaten).toLocaleString()); n0.appendChild(el("small", null, "kcal")); card.appendChild(n0);
+        return;
+      }
       card.appendChild(el("div", "bk", lab + " 소모" + (bmr ? "" : " (운동만)")));
       var big = el("div", "bbig", (est ? "약 " : "") + burn.toLocaleString()); big.appendChild(el("small", null, "kcal")); card.appendChild(big);
-      var chips = el("div", "bchips"); [["기초대사", bmr], ["유산소", cardio], ["근력 운동", lift]].forEach(function(c){ if (c[1]) chips.appendChild(el("span", null, c[0] + " " + c[1].toLocaleString())); }); card.appendChild(chips);
+      var chips = el("div", "bchips"); [["기초대사" + (bmrEst ? " (체중으로 추정)" : ""), bmr], ["유산소", cardio], ["근력 운동", lift]].forEach(function(c){ if (c[1]) chips.appendChild(el("span", null, c[0] + " " + c[1].toLocaleString())); }); card.appendChild(chips);
       var mx = Math.max(burn, eaten, 1), bar = function(v, col){ var b = el("div", "bbar"), i = el("i"); i.style.width = Math.round(v / mx * 100) + "%"; i.style.background = col; b.appendChild(i); return b; };
       card.insertBefore(bar(burn, "#f5b84a"), chips);
       card.appendChild(el("div", "bk", lab + " 섭취"));
@@ -1714,6 +1724,7 @@
     if (!used) box.appendChild(el("div", "none", "기록을 추가하면 체중, 골격근량, 체지방률의 변화가 그래프로 나타납니다."));
   }
   function loadInbody(){
+    burnReset(); if (meals) renderSummary();      // 체중 · 기초대사량이 바뀌면 식단 탭의 소모 카드도 다시 계산
     var m = member, list = $("ibList");
     if (!$("ibDate").value) $("ibDate").value = today();
     $("ibTrainerNote").classList.toggle("hidden", mode !== "trainer");
