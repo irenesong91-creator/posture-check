@@ -664,10 +664,10 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12111402"></script>
-<script src="keep.js?v=12111402"></script>
-<script src="change.js?v=12111402"></script>
-<script src="foods.js?v=12111402"></script>
+<script src="app.js?v=12150712"></script>
+<script src="keep.js?v=12150712"></script>
+<script src="change.js?v=12150712"></script>
+<script src="foods.js?v=12150712"></script>
 <script>
 (function(){
   "use strict";
@@ -1246,7 +1246,8 @@
       cells.forEach(function(c, i){
         var u = urls[c.dataset.p]; c.textContent = "";
         if (!u){ c.appendChild(el("div", "none", "불러올 수 없음")); return; }
-        if (c.dataset.t === "video"){ var v = document.createElement("video"); v.src = u + "#t=0.1"; v.preload = "metadata"; v.controls = true; v.playsInline = true; v.setAttribute("aria-label", "수업 동작 영상"); c.appendChild(v); }
+        if (c.dataset.t === "video"){ var vb = document.createElement("button"); vb.type = "button"; vb.textContent = "▶ 영상 보기"; vb.setAttribute("aria-label", "수업 동작 영상" + " 재생"); vb.style.cssText = "width:100%;height:100%;min-height:96px;display:flex;align-items:center;justify-content:center;background:#0f1215;border:1px solid #2a2f37;border-radius:10px;color:#c8f251;font-weight:800;font-size:13.5px;padding:0";
+          vb.addEventListener("click", function(){ var v = document.createElement("video"); v.src = u; v.controls = true; v.playsInline = true; v.autoplay = true;  v.setAttribute("aria-label", "수업 동작 영상"); vb.replaceWith(v); }); c.appendChild(vb); }
         else { var a = document.createElement("a"); a.href = u; a.target = "_blank"; a.rel = "noopener"; var im = document.createElement("img"); im.src = u; im.alt = "수업 동작 사진"; a.appendChild(im); c.appendChild(a); }
       });
     }, function(){ cells.forEach(function(c){ c.textContent = ""; c.appendChild(el("div", "none", "불러올 수 없음")); }); });
