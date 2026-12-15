@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0e1013">
 <meta name="robots" content="noindex">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<title>사진 · 영상 모아보기</title>
+<title>수업 기록 모아보기</title>
 <style>
   :root{ --bg:#0e1013; --panel:#171a1f; --line:#262b33; --text:#eef1f4; --muted:#8b94a1; --accent:#c8f251; --bad:#f2675a; --good:#5ad28c; --warm:#f5b84a; }
   *{box-sizing:border-box}
@@ -59,7 +59,7 @@
 </head>
 <body>
 <div class="wrap">
-  <div class="top"><a id="back" href="diet.html">← 돌아가기</a><h1>사진 · 영상<small id="who"></small></h1></div>
+  <div class="top"><a id="back" href="diet.html">← 돌아가기</a><h1>수업 기록 모아보기<small id="who"></small></h1></div>
   <div class="seg" id="kind" role="tablist" aria-label="종류">
     <button type="button" data-k="all" class="on">전체</button><button type="button" data-k="image">사진</button><button type="button" data-k="video">영상</button>
   </div>
@@ -73,7 +73,7 @@
   <div class="vfoot"><button type="button" id="vPrev" aria-label="이전">‹</button><div id="vMemo"></div><button type="button" id="vNext" aria-label="다음">›</button></div>
 </div>
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=12151800"></script>
+<script src="app.js?v=12151806"></script>
 <script>
 (function(){
   function $(id){ return document.getElementById(id); }
@@ -193,10 +193,11 @@
   document.addEventListener("keydown", function(e){ if (vi < 0) return; if (e.key === "Escape") close(); else if (e.key === "ArrowLeft") open(vi - 1); else if (e.key === "ArrowRight") open(vi + 1); });
   Array.prototype.forEach.call($("kind").children, function(b){ b.addEventListener("click", function(){ kind = b.dataset.k; draw(); }); });
 
+  $("back").addEventListener("click", function(e){ if (new URLSearchParams(location.search).get("from") === "folder" && history.length > 1){ e.preventDefault(); history.back(); } });
   function fail(t){ var box = $("list"); box.textContent = ""; box.appendChild(el("div", "empty", t)); }
   function start(m, isTrainer){
     member = m; trainer = isTrainer;
-    $("who").textContent = m.name || ""; $("back").href = "diet.html?m=" + encodeURIComponent(m.id) + "&tab=class";
+    $("who").textContent = m.name || ""; $("back").href = new URLSearchParams(location.search).get("from") === "folder" ? "members.html" : "diet.html?m=" + encodeURIComponent(m.id) + "&tab=class";
     $("note").textContent = "영상은 올린 지 7일이 지나면 자동으로 지워져요. 오래 두고 볼 영상은 「저장」으로 휴대폰에 받아 두세요. 사진은 계속 남아요.";
     App.listPrograms(m.id).then(function(rows){
       build(rows);

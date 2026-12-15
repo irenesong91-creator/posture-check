@@ -665,10 +665,10 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12151800"></script>
-<script src="keep.js?v=12151800"></script>
-<script src="change.js?v=12151800"></script>
-<script src="foods.js?v=12151800"></script>
+<script src="app.js?v=12151806"></script>
+<script src="keep.js?v=12151806"></script>
+<script src="change.js?v=12151806"></script>
+<script src="foods.js?v=12151806"></script>
 <script>
 (function(){
   "use strict";
@@ -1534,7 +1534,7 @@
       var xdone = res[2] || {}, firstCard = true;
       var rows = res[0], cby = res[1];
       box.textContent = "";
-      var gl = el("a", "btn ghost", "📷 사진 · 영상 모아보기 (운동별)"); gl.href = "gallery.html?m=" + encodeURIComponent(member.id); gl.style.cssText = "display:flex;width:100%;margin-bottom:8px;order:0";
+      var gl = el("a", "btn ghost", "📷 수업 기록 모아보기 (사진 · 영상)"); gl.href = "gallery.html?m=" + encodeURIComponent(member.id); gl.style.cssText = "display:flex;width:100%;margin-bottom:8px;order:0";
       if (mode !== "trainer" && rows.some(function(r){ return ((r.data || {}).media || []).length; })) box.appendChild(gl);
       if (mode === "trainer"){                       // 트레이너는 여기서 바로 수업 기록을 쓰러 간다
         App.setCurrent(member);

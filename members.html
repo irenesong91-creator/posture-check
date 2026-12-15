@@ -295,10 +295,10 @@
       </div>
       <div class="row" style="margin-top:10px">
         <a class="btn primary" id="goDiet" href="diet.html">식단 · 목표</a>
-        <a class="btn ghost" id="goClass" href="diet.html">지난 수업 기록</a>
+        <a class="btn ghost" id="goSelf" href="diet.html">개인운동 인증</a>
       </div>
       <div class="row" style="margin-top:8px">
-        <a class="btn ghost" id="goSelf" href="diet.html">개인운동 인증</a>
+        <a class="btn ghost" id="goClass" href="gallery.html">수업 기록 모아보기</a>
         <a class="btn ghost" id="goReport" href="diet.html">리포트 · 성장</a>
       </div>
       <div class="row" style="margin-top:8px">
@@ -356,9 +356,9 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12151800"></script>
-<script src="keep.js?v=12151800"></script>
-<script src="change.js?v=12151800"></script>
+<script src="app.js?v=12151806"></script>
+<script src="keep.js?v=12151806"></script>
+<script src="change.js?v=12151806"></script>
 <script>
 (function(){
   "use strict";
@@ -968,7 +968,7 @@
     var linked = !!cur.user_id;
     $("linkState").textContent = linked ? "연결됨" : "미연결"; $("linkState").classList.toggle("on", linked);
     $("goDiet").href = "diet.html?m=" + encodeURIComponent(cur.id);
-    $("goClass").href = "diet.html?m=" + encodeURIComponent(cur.id) + "&tab=class";
+    $("goClass").href = "gallery.html?m=" + encodeURIComponent(cur.id) + "&from=folder";
     $("goReport").href = "diet.html?m=" + encodeURIComponent(cur.id) + "&tab=report";
     $("goSelf").href = "diet.html?m=" + encodeURIComponent(cur.id) + "&tab=self";
     $("inviteBtn").classList.toggle("hidden", linked); $("inviteBtn").parentNode.classList.toggle("hidden", linked); $("unlinkBtn").classList.toggle("hidden", !linked);
