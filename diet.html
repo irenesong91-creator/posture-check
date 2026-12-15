@@ -614,6 +614,7 @@
 
       <label class="f">목록에 없으면 직접 입력</label>
       <input id="cName" type="text" maxlength="40" placeholder="음식 이름">
+      <div class="found" id="cFound"></div>
       <div class="four" style="margin-top:6px">
         <input id="cKcal" type="number" inputmode="decimal" min="0" placeholder="kcal" aria-label="칼로리">
         <input id="cCarb" type="number" inputmode="decimal" min="0" placeholder="탄 g" aria-label="탄수화물">
@@ -665,10 +666,10 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12151806"></script>
-<script src="keep.js?v=12151806"></script>
-<script src="change.js?v=12151806"></script>
-<script src="foods.js?v=12151806"></script>
+<script src="app.js?v=12152000"></script>
+<script src="keep.js?v=12152000"></script>
+<script src="change.js?v=12152000"></script>
+<script src="foods.js?v=12152000"></script>
 <script>
 (function(){
   "use strict";
@@ -1137,11 +1138,26 @@
     if (!name){ $("cName").focus(); say("emsg", "음식 이름을 적어주세요.", "var(--carb)"); return; }
     var c = num("cCarb"), p = num("cProt"), f = num("cFat"), k = num("cKcal");
     if (!k && (c || p || f)) k = Math.round(c*4 + p*4 + f*9);        // 칼로리를 비우면 탄단지로 계산
+    if (!c && !p && !f){                                             // 탄단지를 비웠는데 목록에 같은 이름이 있으면, 목록의 비율로 탄단지를 채운다
+      var qn = name.replace(/\s+/g, ""), base = (window.FOODS || []).filter(function(x){ return x[0].replace(/\s+/g, "") === qn; })[0];
+      if (base && base[2] > 0){ if (!k) k = base[2]; var rr = k / base[2]; c = r1(base[3] * rr); p = r1(base[4] * rr); f = r1(base[5] * rr); }
+    }
     var g = num("cGram"), n0 = draft.items.length;
     addItem({name:name, unit:g ? r1(g) + "g" : "", kcal:k, carb:c, prot:p, fat:f});
     if (draft.items.length > n0) draft.items[draft.items.length - 1].mine = true;      // 저장하면 「내 음식」에 들어간다
-    ["cName","cKcal","cCarb","cProt","cFat","cGram"].forEach(function(id){ $(id).value = ""; });
+    ["cName","cKcal","cCarb","cProt","cFat","cGram"].forEach(function(id){ $(id).value = ""; }); $("cFound").textContent = "";
     say("emsg", ""); renderItems();
+  });
+  // 직접 입력하려는 이름이 목록에 있으면 바로 보여준다 (칼로리 · 탄단지를 어림해 적지 않아도 되게)
+  $("cName").addEventListener("input", function(){
+    var q = this.value.replace(/\s+/g, ""), box = $("cFound"); box.textContent = ""; if (q.length < 2) return;
+    var mine = (myFoods || []).filter(function(x){ return x.name.replace(/\s+/g, "").indexOf(q) >= 0; }).slice(0, 2);
+    var hits = (window.FOODS || []).filter(function(x){ return x[0].replace(/\s+/g, "").indexOf(q) >= 0; });
+    hits.sort(function(a, b){ return a[0].length - b[0].length; }); hits = hits.slice(0, 4);
+    if (!mine.length && !hits.length) return;
+    box.appendChild(el("div", "none", "목록에 있는 음식이에요 · 누르면 칼로리 · 탄단지까지 바로 담겨요"));
+    mine.forEach(function(x){ box.appendChild(myRow(x)); });
+    hits.forEach(function(x){ box.appendChild(foundButton({name:x[0], unit:x[1], kcal:x[2], carb:x[3], prot:x[4], fat:x[5]}, x[1])); });
   });
   // 사진은 올리기 전에 줄여서 용량을 아낀다
   $("photo").addEventListener("change", function(e){
