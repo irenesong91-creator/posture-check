@@ -179,8 +179,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="media.js?v=1"></script>
-<script src="track.js?v=12151754"></script>
-<script src="app.js?v=12151754"></script>
+<script src="track.js?v=12151800"></script>
+<script src="app.js?v=12151800"></script>
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
@@ -543,7 +543,7 @@
   function onPick(e){
     var files = Array.prototype.slice.call(e.target.files || []); e.target.value = "";
     if (!files.length || mBusy || !member) return;
-    mBusy = true; mBusyShow(true); var done = 0, problems = [];
+    mBusy = true; mBusyShow(true); var done = 0, problems = [], tag = cur && cur.name ? {n:cur.name} : {};
     var next = function(i){
       if (i >= files.length){ mBusy = false; mBusyShow(false); drawMedia(); mNote(problems.length ? problems.join(" ") : done + "개를 올렸어요.", problems.length ? "var(--bad)" : "var(--good)"); return; }
       var f = files[i];
@@ -559,11 +559,11 @@
             var src = small ? body.type : f.type + f.name, type = /quicktime|\.mov$/i.test(src) ? "video/quicktime" : /webm/i.test(src) ? "video/webm" : "video/mp4";
             var path = member.id + "/l-" + id + "." + (type === "video/quicktime" ? "mov" : type === "video/webm" ? "webm" : "mp4");
             mNote(label + " 화면을 닫지 마세요.");
-            return App.uploadMedia(path, body, type).then(function(){ media.push({p:path, t:"video"}); });
+            return App.uploadMedia(path, body, type).then(function(){ media.push(Object.assign({p:path, t:"video"}, tag)); });
           });
       } else {
         var path2 = member.id + "/l-" + id + ".jpg";
-        job = M.shrinkImage(f).then(function(b){ return App.uploadMedia(path2, b, "image/jpeg"); }).then(function(){ media.push(Object.assign({p:path2, t:"image"}, f._track || {})); });
+        job = M.shrinkImage(f).then(function(b){ return App.uploadMedia(path2, b, "image/jpeg"); }).then(function(){ media.push(Object.assign({p:path2, t:"image"}, tag, f._track || {})); });
       }
       job.then(function(){ done++; save(); }, function(err){ problems.push("「" + f.name + "」을 올리지 못했어요. " + ((err && err.message) || "")); }).then(function(){ next(i + 1); });
     };

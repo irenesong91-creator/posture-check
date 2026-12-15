@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0e1013">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<title>사진 · 영상 모아보기</title>
+<style>
+  :root{ --bg:#0e1013; --panel:#171a1f; --line:#262b33; --text:#eef1f4; --muted:#8b94a1; --accent:#c8f251; --bad:#f2675a; --good:#5ad28c; --warm:#f5b84a; }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:720px;margin:0 auto;padding:12px 14px 80px}
+  .hidden{display:none!important}
+  button,select{font:inherit;touch-action:manipulation}
+  .top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+  .top a{color:var(--muted);text-decoration:none;font-weight:700;font-size:14px;padding:10px 4px;flex:none}
+  .top h1{font-size:19px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.02em}
+  .top h1 small{font-size:12.5px;color:var(--muted);font-weight:600;margin-left:6px;letter-spacing:0}
+  .seg{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:10px}
+  .seg button{flex:1;border:0;background:transparent;color:var(--muted);font-weight:700;font-size:14.5px;border-radius:10px;min-height:42px;cursor:pointer}
+  .seg button.on{background:var(--accent);color:#10130a}
+  .chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px;scrollbar-width:none} .chips::-webkit-scrollbar{display:none}
+  .chips button{flex:none;border:1px solid var(--line);background:transparent;color:var(--text);font-weight:700;font-size:14px;border-radius:999px;padding:0 14px;min-height:40px;cursor:pointer;white-space:nowrap}
+  .chips button small{color:var(--muted);font-weight:600;margin-left:4px}
+  .chips button.on{background:rgba(200,242,81,.14);border-color:var(--accent);color:var(--accent)} .chips button.on small{color:var(--accent)}
+  .note{color:var(--muted);font-size:12.5px;line-height:1.55;margin:0 2px 12px;word-break:keep-all}
+  .grp{margin-bottom:18px}
+  .grp h2{font-size:17px;margin:0 2px 8px;letter-spacing:-.02em;display:flex;align-items:baseline;gap:6px} .grp h2 small{font-size:12.5px;color:var(--muted);font-weight:600}
+  .it{display:grid;grid-template-columns:132px minmax(0,1fr);gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px;margin-bottom:8px}
+  .th{position:relative;width:132px;height:132px;border-radius:12px;overflow:hidden;background:#0f1215;border:1px solid #2a2f37;padding:0;cursor:pointer;color:var(--accent);font-weight:800;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+  .th img{width:100%;height:100%;object-fit:cover;display:block}
+  .th .pl{font-size:30px;line-height:1} .th.gone{color:var(--muted);font-weight:600;font-size:12.5px;cursor:default}
+  .inf{min-width:0;display:flex;flex-direction:column;gap:6px}
+  .dt{font-size:14.5px;font-weight:800} .dt small{font-size:12px;color:var(--muted);font-weight:600;margin-left:6px}
+  .memo{background:rgba(245,184,74,.08);border:1px solid #5a4516;border-radius:10px;padding:7px 9px;font-size:13.5px;line-height:1.5;word-break:keep-all}
+  .memo small{display:block;color:var(--warm);font-size:11px;font-weight:700;margin-bottom:1px}
+  .nomemo{color:var(--muted);font-size:12.5px}
+  .acts{display:flex;gap:6px;margin-top:auto;flex-wrap:wrap}
+  .acts a,.acts select{display:inline-flex;align-items:center;justify-content:center;min-height:40px;border-radius:10px;font-weight:700;font-size:13.5px;text-decoration:none}
+  .acts a{background:var(--accent);color:#10130a;padding:0 14px}
+  .acts select{background:#0f1216;border:1px solid var(--line);color:var(--text);padding:0 8px;max-width:100%;min-width:0;flex:1}
+  .empty{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:28px 16px;text-align:center;color:var(--muted);font-size:14px;line-height:1.6}
+  .view{position:fixed;inset:0;z-index:50;background:#07080a;display:flex;flex-direction:column}
+  .vbar{display:flex;align-items:center;gap:8px;padding:10px 12px;flex:none}
+  .vbar b{flex:1;min-width:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .vbar b small{color:var(--muted);font-weight:600;font-size:12.5px;margin-left:6px}
+  .vbar button,.vbar a{flex:none;min-height:42px;border-radius:10px;font-weight:700;font-size:14px;padding:0 14px;display:inline-flex;align-items:center;text-decoration:none;cursor:pointer}
+  .vbar button{background:transparent;border:1px solid var(--line);color:var(--text)} .vbar a{background:var(--accent);color:#10130a}
+  .vmain{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:0 8px}
+  .vmain img,.vmain video{max-width:100%;max-height:100%;border-radius:10px}
+  .vfoot{flex:none;padding:10px 14px 18px;display:flex;align-items:flex-start;gap:8px}
+  .vfoot .memo{flex:1;max-height:22vh;overflow:auto} .vfoot .nomemo{flex:1;text-align:center;padding:10px 0}
+  .vfoot button{flex:none;width:46px;min-height:46px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--text);font-size:18px;font-weight:800;cursor:pointer} .vfoot button:disabled{opacity:.3}
+  @media (max-width:360px){ .it{grid-template-columns:108px minmax(0,1fr)} .th{width:108px;height:108px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a id="back" href="diet.html">← 돌아가기</a><h1>사진 · 영상<small id="who"></small></h1></div>
+  <div class="seg" id="kind" role="tablist" aria-label="종류">
+    <button type="button" data-k="all" class="on">전체</button><button type="button" data-k="image">사진</button><button type="button" data-k="video">영상</button>
+  </div>
+  <div class="chips" id="chips" aria-label="운동 종목"></div>
+  <div class="note" id="note"></div>
+  <div id="list"><div class="empty">불러오는 중…</div></div>
+</div>
+<div class="view hidden" id="view" role="dialog" aria-label="크게 보기">
+  <div class="vbar"><button type="button" id="vClose">닫기</button><b id="vTitle"></b><a id="vSave" href="#">저장</a></div>
+  <div class="vmain" id="vMain"></div>
+  <div class="vfoot"><button type="button" id="vPrev" aria-label="이전">‹</button><div id="vMemo"></div><button type="button" id="vNext" aria-label="다음">›</button></div>
+</div>
+<script src="vendor/supabase.js"></script>
+<script src="app.js?v=12151800"></script>
+<script>
+(function(){
+  function $(id){ return document.getElementById(id); }
+  function el(tag, cls, text){ var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  var NONE = "종목 미지정";
+  var member = null, trainer = false, items = [], urls = {}, kind = "all", pick = "", shown = [], vi = -1;
+  function md(s){ var a = String(s || "").split("-"); return a.length === 3 ? Number(a[1]) + "/" + Number(a[2]) : ""; }
+  function wd(s){ var d = new Date(s + "T00:00:00"); return isNaN(d) ? "" : "일월화수목금토".charAt(d.getDay()); }
+  // 한 수업 기록 안의 종목 이름들 (보조 줄은 뺀다)
+  function namesOf(d){
+    var out = [];
+    (d.sel || Object.keys(d.ex || {})).forEach(function(k){ ((d.ex || {})[k] || []).forEach(function(x){ var n = String(x.name || "").trim(); if (n && !x.sub && out.indexOf(n) < 0) out.push(n); }); });
+    return out;
+  }
+  // 그 수업에서 그 종목에 적은 메모 (세트 메모 + 종목 메모)
+  function memosOf(d, name){
+    var out = [];
+    Object.keys(d.ex || {}).forEach(function(k){ ((d.ex || {})[k] || []).forEach(function(x){
+      if (x.sub || String(x.name || "").trim() !== name) return;
+      if (Array.isArray(x.memos)) x.memos.forEach(function(t, i){ t = String(t || "").trim(); if (t) out.push((i + 1) + "세트 · " + t); });
+      var nt = String(x.note || "").trim(); if (nt && out.indexOf(nt) < 0) out.push(nt);
+    }); });
+    return out;
+  }
+  function build(programs){
+    items = [];
+    (programs || []).forEach(function(p){
+      var d = p.data || {}, names = namesOf(d);
+      (Array.isArray(d.media) ? d.media : []).forEach(function(x){
+        if (!x || !x.p) return;
+        var n = String(x.n || "").trim(); if (!n && names.length === 1) n = names[0];
+        items.push({p:x.p, t:x.t === "video" ? "video" : "image", name:n, date:p.workout_date, pid:p.id, names:names, memos:n ? memosOf(d, n) : [], track:x.k === "track"});
+      });
+    });
+  }
+  function fileName(it){
+    var ext = (/\.([a-z0-9]+)$/i.exec(it.p) || [0, it.t === "video" ? "mp4" : "jpg"])[1];
+    return [(member.name || "회원"), it.name || "수업", it.date].join("_").replace(/[\\/:*?"<>|\s]+/g, "") + "." + ext;
+  }
+  function saveHref(it){ var u = urls[it.p]; return u ? u + (u.indexOf("?") < 0 ? "?" : "&") + "download=" + encodeURIComponent(fileName(it)) : ""; }
+  function memoBox(it){
+    if (!it.memos.length) return el("div", "nomemo", it.name ? "이 종목에 적은 메모가 없어요." : "종목을 지정하면 메모가 함께 보여요.");
+    var b = el("div", "memo"); b.appendChild(el("small", null, "📝 수업 메모")); it.memos.forEach(function(t){ b.appendChild(el("div", null, t)); }); return b;
+  }
+  function drawChips(){
+    var box = $("chips"); box.textContent = "";
+    var pool = items.filter(function(it){ return kind === "all" || it.t === kind; }), cnt = {}, order = [];
+    pool.forEach(function(it){ var k = it.name || NONE; if (!(k in cnt)){ cnt[k] = 0; order.push(k); } cnt[k]++; });
+    order.sort(function(a, b){ return a === NONE ? 1 : b === NONE ? -1 : a.localeCompare(b, "ko"); });
+    if (pick && order.indexOf(pick) < 0) pick = "";
+    [""].concat(order).forEach(function(k){
+      var b = el("button", pick === k ? "on" : null, k || "전체"); b.type = "button"; b.appendChild(el("small", null, String(k ? cnt[k] : pool.length)));
+      b.addEventListener("click", function(){ pick = k; draw(); }); box.appendChild(b);
+    });
+    return order;
+  }
+  function draw(){
+    var order = drawChips(), box = $("list"); box.textContent = ""; shown = [];
+    Array.prototype.forEach.call($("kind").children, function(b){ b.classList.toggle("on", b.dataset.k === kind); });
+    if (!items.length){ box.appendChild(el("div", "empty", "아직 수업에서 올린 사진이나 영상이 없어요.")); return; }
+    var groups = pick ? [pick] : order;
+    if (!groups.length){ box.appendChild(el("div", "empty", kind === "video" ? "보관 중인 영상이 없어요." : "사진이 없어요.")); return; }
+    groups.forEach(function(g){
+      var rows = items.filter(function(it){ return (it.name || NONE) === g && (kind === "all" || it.t === kind); });
+      if (!rows.length) return;
+      var sec = el("div", "grp"), h = el("h2", null, g); h.appendChild(el("small", null, rows.length + "개")); sec.appendChild(h);
+      rows.forEach(function(it){
+        var idx = shown.push(it) - 1, card = el("div", "it"), u = urls[it.p];
+        var th = el("button", "th"); th.type = "button";
+        if (!u){ th.className = "th gone"; th.textContent = "불러올 수 없음"; th.disabled = true; }
+        else if (it.t === "video"){ th.appendChild(el("span", "pl", "▶")); th.appendChild(el("span", null, "영상 보기")); th.setAttribute("aria-label", g + " " + md(it.date) + " 영상 보기"); }
+        else { var im = document.createElement("img"); im.loading = "lazy"; im.decoding = "async"; im.src = u; im.alt = g + " " + md(it.date) + " 사진"; th.appendChild(im); }
+        if (u) th.addEventListener("click", function(){ open(idx); });
+        card.appendChild(th);
+        var inf = el("div", "inf"), dt = el("div", "dt", md(it.date) + " (" + wd(it.date) + ")"); dt.appendChild(el("small", null, it.track ? "궤적 사진" : it.t === "video" ? "영상" : "사진")); inf.appendChild(dt);
+        inf.appendChild(memoBox(it));
+        var acts = el("div", "acts");
+        if (u){ var a = el("a", null, "⬇ 저장"); a.href = saveHref(it); a.setAttribute("download", fileName(it)); acts.appendChild(a); }
+        if (trainer && it.names.length > 1){
+          var s = document.createElement("select"); s.setAttribute("aria-label", "운동 종목 지정");
+          var o0 = el("option", null, it.name ? "종목 바꾸기" : "종목 지정하기"); o0.value = ""; s.appendChild(o0);
+          it.names.forEach(function(n){ if (n === it.name) return; var o = el("option", null, n); o.value = n; s.appendChild(o); });
+          s.addEventListener("change", function(){ if (s.value) retag(it, s.value, s); });
+          acts.appendChild(s);
+        }
+        inf.appendChild(acts); card.appendChild(inf); sec.appendChild(card);
+      });
+      box.appendChild(sec);
+    });
+  }
+  // 종목을 지정하면 그 수업 기록의 사진 · 영상에 종목 이름을 적어 둔다
+  function retag(it, name, s){
+    s.disabled = true;
+    App.getProgram(it.pid).then(function(p){
+      var d = p.data || {}, hit = false;
+      (d.media || []).forEach(function(x){ if (x && x.p === it.p){ x.n = name; hit = true; } });
+      if (!hit) throw new Error("사진을 찾지 못했어요.");
+      return App.saveProgram(p.id, p.member_id, p.workout_date, d).then(function(){ it.name = name; it.memos = memosOf(d, name); draw(); });
+    }).then(null, function(e){ s.disabled = false; s.value = ""; $("note").textContent = (e && e.message) || "저장하지 못했어요. 다시 시도해 주세요."; $("note").style.color = "var(--bad)"; });
+  }
+  // ---------- 크게 보기 ----------
+  function open(i){
+    var it = shown[i]; if (!it) return; vi = i;
+    var main = $("vMain"); main.textContent = "";
+    var t = $("vTitle"); t.textContent = it.name || NONE; t.appendChild(el("small", null, md(it.date) + " (" + wd(it.date) + ")"));
+    if (it.t === "video"){ var v = document.createElement("video"); v.src = urls[it.p]; v.controls = true; v.playsInline = true; v.autoplay = true; v.muted = true; main.appendChild(v); }
+    else { var im = document.createElement("img"); im.src = urls[it.p]; im.alt = (it.name || "수업") + " 사진"; main.appendChild(im); }
+    var a = $("vSave"); a.href = saveHref(it); a.setAttribute("download", fileName(it));
+    var m = $("vMemo"); m.replaceWith(memoBox(it)); var nb = $("vPrev").nextElementSibling; nb.id = "vMemo";
+    $("vPrev").disabled = i <= 0; $("vNext").disabled = i >= shown.length - 1;
+    $("view").classList.remove("hidden"); document.body.style.overflow = "hidden";
+  }
+  function close(){ $("vMain").textContent = ""; $("view").classList.add("hidden"); document.body.style.overflow = ""; vi = -1; }
+  $("vClose").addEventListener("click", close);
+  $("vPrev").addEventListener("click", function(){ open(vi - 1); });
+  $("vNext").addEventListener("click", function(){ open(vi + 1); });
+  document.addEventListener("keydown", function(e){ if (vi < 0) return; if (e.key === "Escape") close(); else if (e.key === "ArrowLeft") open(vi - 1); else if (e.key === "ArrowRight") open(vi + 1); });
+  Array.prototype.forEach.call($("kind").children, function(b){ b.addEventListener("click", function(){ kind = b.dataset.k; draw(); }); });
+
+  function fail(t){ var box = $("list"); box.textContent = ""; box.appendChild(el("div", "empty", t)); }
+  function start(m, isTrainer){
+    member = m; trainer = isTrainer;
+    $("who").textContent = m.name || ""; $("back").href = "diet.html?m=" + encodeURIComponent(m.id) + "&tab=class";
+    $("note").textContent = "영상은 올린 지 7일이 지나면 자동으로 지워져요. 오래 두고 볼 영상은 「저장」으로 휴대폰에 받아 두세요. 사진은 계속 남아요.";
+    App.listPrograms(m.id).then(function(rows){
+      build(rows);
+      var paths = items.map(function(x){ return x.p; });
+      return (paths.length ? App.signMedia(paths).then(null, function(){ return {}; }) : Promise.resolve({})).then(function(u){ urls = u || {}; draw(); });
+    }).then(null, function(e){ fail((e && e.message) || "불러오지 못했어요. 새로고침해 주세요."); });
+  }
+  (function init(){
+    var mid = new URLSearchParams(location.search).get("m");
+    if (!App.ready) return fail("서버에 연결할 수 없어요. 새로고침해 주세요.");
+    App.session().then(function(s){
+      if (!s){ location.replace("diet.html"); return; }
+      var get = mid ? App.getMember(mid) : App.myFolder();
+      return get.then(function(m){ if (!m) return fail("회원 폴더를 찾지 못했어요."); start(m, m.trainer_id === s.user.id); }, function(){ fail("이 회원 폴더를 볼 권한이 없어요."); });
+    });
+  })();
+})();
+</script>
+</body>
+</html>

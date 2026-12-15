@@ -665,10 +665,10 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12151754"></script>
-<script src="keep.js?v=12151754"></script>
-<script src="change.js?v=12151754"></script>
-<script src="foods.js?v=12151754"></script>
+<script src="app.js?v=12151800"></script>
+<script src="keep.js?v=12151800"></script>
+<script src="change.js?v=12151800"></script>
+<script src="foods.js?v=12151800"></script>
 <script>
 (function(){
   "use strict";
@@ -1534,10 +1534,12 @@
       var xdone = res[2] || {}, firstCard = true;
       var rows = res[0], cby = res[1];
       box.textContent = "";
+      var gl = el("a", "btn ghost", "📷 사진 · 영상 모아보기 (운동별)"); gl.href = "gallery.html?m=" + encodeURIComponent(member.id); gl.style.cssText = "display:flex;width:100%;margin-bottom:8px;order:0";
+      if (mode !== "trainer" && rows.some(function(r){ return ((r.data || {}).media || []).length; })) box.appendChild(gl);
       if (mode === "trainer"){                       // 트레이너는 여기서 바로 수업 기록을 쓰러 간다
         App.setCurrent(member);
         var lv = el("a", "btn primary", "▶ 수업 시작 (수업 모드)"); lv.href = "live.html?m=" + encodeURIComponent(member.id); lv.style.cssText = "display:flex;width:100%;margin-bottom:8px;min-height:52px;font-size:16px"; box.appendChild(lv);
-        var w = el("a", "btn ghost", "+ 근육 모델로 수업 기록 작성"); w.href = "program.html?new=1"; w.style.cssText = "display:flex;width:100%;margin-bottom:12px"; box.appendChild(w);
+        var w = el("a", "btn ghost", "+ 근육 모델로 수업 기록 작성"); w.href = "program.html?new=1"; w.style.cssText = "display:flex;width:100%;margin-bottom:8px"; box.appendChild(w); gl.style.marginBottom = "12px"; box.appendChild(gl);
       }
       if (!rows.length){ box.appendChild(el("div", "card muted", mode === "trainer" ? "아직 수업 기록이 없어요. 위 버튼으로 오늘 수업을 기록하면 회원 앱에도 바로 보입니다." : "아직 수업 기록이 없어요. 트레이너가 수업 내용을 저장하면 여기에 나타납니다.")); return; }
       rows.forEach(function(r){
