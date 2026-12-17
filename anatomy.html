@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0e1013">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<title>근육 공부</title>
+<style>
+  :root{ --bg:#0e1013; --panel:#171a1f; --line:#262b33; --text:#eef1f4; --muted:#aab3bf; --accent:#c8f251; --prime:#f2675a; --syn:#f5a742; --stab:#4f8df7; }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:720px;margin:0 auto;padding:12px 14px 90px}
+  .hidden{display:none!important}
+  button,input{font:inherit;touch-action:manipulation}
+  .top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .top a{color:var(--muted);text-decoration:none;font-weight:700;font-size:14px;padding:10px 4px;flex:none}
+  .top h1{font-size:20px;margin:0;flex:1;letter-spacing:-.02em} .top h1 small{font-size:12.5px;color:var(--muted);font-weight:600;margin-left:6px}
+  .seg{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:10px}
+  .seg button{flex:1;border:0;background:transparent;color:var(--muted);font-weight:700;font-size:15px;border-radius:10px;min-height:44px;cursor:pointer}
+  .seg button.on{background:var(--accent);color:#10130a}
+  .stagebox{position:sticky;top:0;z-index:5;background:var(--bg);padding-bottom:8px}
+  #stage{position:relative;width:100%;height:40vh;min-height:250px;max-height:460px;border-radius:16px;overflow:hidden;border:1px solid var(--line);
+    background:radial-gradient(ellipse at 50% 35%,#232832 0%,#14171c 70%);touch-action:none;cursor:grab}
+  #stage canvas{display:block;width:100%;height:100%}
+  #stageLoad{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13.5px;pointer-events:none}
+  .views{position:absolute;left:8px;bottom:8px;display:flex;gap:6px}
+  .views button{min-height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:rgba(14,16,19,.8);color:var(--text);font-weight:700;font-size:13.5px;cursor:pointer}
+  .now{position:absolute;left:10px;top:8px;right:10px;font-size:15px;font-weight:800;pointer-events:none;text-shadow:0 1px 4px #000}
+  .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;font-weight:700;margin-top:8px;padding:0 2px}
+  .legend span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:currentColor}
+  .legend .p{color:var(--prime)} .legend .s{color:var(--syn)} .legend .t{color:var(--stab)} .legend span b{color:var(--text);font-weight:700}
+  .chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none} .chips::-webkit-scrollbar{display:none}
+  .chips button{flex:none;border:1px solid var(--line);background:transparent;color:var(--text);font-weight:700;font-size:14.5px;border-radius:999px;padding:0 15px;min-height:42px;cursor:pointer}
+  .chips button.on{background:var(--text);color:#0f1114;border-color:var(--text)}
+  #q{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:#0f1216;color:var(--text);padding:0 12px;font-size:16px;margin-bottom:8px}
+  .pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+  .pills button{min-height:44px;padding:0 13px;border-radius:12px;font-size:15px;font-weight:700;background:rgba(255,255,255,.03);border:1px solid var(--line);color:var(--text);cursor:pointer}
+  .pills button.on{border-color:var(--accent);background:rgba(200,242,81,.12);color:var(--accent)}
+  .pills .none{color:var(--muted);font-size:14px;padding:8px 2px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
+  .card h2{font-size:19px;margin:0 0 4px;letter-spacing:-.02em} .card h2 small{font-size:13px;color:var(--muted);font-weight:600;margin-left:6px}
+  .tip{font-size:14px;line-height:1.55;color:#dfe4ea;background:rgba(200,242,81,.07);border:1px solid #3d4a1c;border-radius:10px;padding:9px 11px;margin-top:8px;word-break:keep-all}
+  .role{margin-top:14px} .role h3{font-size:14.5px;margin:0 0 6px;display:flex;align-items:center;gap:6px} .role h3 i{font-style:normal;font-size:12.5px;color:var(--muted);font-weight:600}
+  .role h3::before{content:"";width:12px;height:12px;border-radius:3px;background:currentColor;flex:none}
+  .role.p h3{color:var(--prime)} .role.s h3{color:var(--syn)} .role.t h3{color:var(--stab)}
+  .ms{display:flex;flex-wrap:wrap;gap:6px}
+  .ms button{min-height:42px;padding:0 12px;border-radius:10px;font-size:14.5px;font-weight:700;background:transparent;color:var(--text);cursor:pointer;border:1.5px solid var(--line)}
+  .role.p .ms button{border-color:rgba(242,103,90,.6)} .role.s .ms button{border-color:rgba(245,167,66,.6)} .role.t .ms button{border-color:rgba(79,141,247,.6)}
+  .ms button.on{background:var(--text);color:#0f1114;border-color:var(--text)}
+  .ms .none{color:var(--muted);font-size:14px;padding:8px 0}
+  .det h2 em{font-style:normal;font-size:12px;font-weight:800;border-radius:6px;padding:3px 7px;margin-left:8px;vertical-align:2px;color:#0f1114}
+  .det dl{margin:10px 0 0;display:grid;grid-template-columns:76px minmax(0,1fr);gap:0}
+  .det dt,.det dd{padding:10px 0;border-top:1px solid var(--line);margin:0;font-size:15px;line-height:1.55;word-break:keep-all}
+  .det dt{color:var(--accent);font-weight:800;font-size:14px}
+  .det .ex{margin-top:12px;font-size:13.5px;color:var(--muted);line-height:1.6} .det .ex b{color:var(--text)}
+  .det .ex button{background:transparent;border:0;color:var(--text);font-weight:700;font-size:14px;padding:4px 0;margin-right:10px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+  .foot{color:var(--muted);font-size:12.5px;line-height:1.6;margin-top:16px;word-break:keep-all}
+  .gate{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:30px 16px;text-align:center;color:var(--muted);font-size:15px;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a href="members.html">← 회원 목록</a><h1>근육 공부<small>트레이너 전용</small></h1></div>
+  <div class="gate" id="gate">확인하는 중…</div>
+  <div id="main" class="hidden">
+    <div class="seg" id="mode"><button type="button" data-m="ex" class="on">운동으로 보기</button><button type="button" data-m="mu">근육으로 보기</button></div>
+    <div class="stagebox">
+      <div id="stage">
+        <div id="stageLoad">인체 모델을 불러오는 중…</div>
+        <div class="now" id="now"></div>
+        <div class="views"><button type="button" data-view="0.45">앞</button><button type="button" data-view="3.6">뒤</button><button type="button" data-view="1.57">옆</button></div>
+      </div>
+      <div class="legend" id="legend"><span class="p"><b>주동근</b></span><span class="s"><b>협력근</b></span><span class="t"><b>안정근</b></span></div>
+    </div>
+    <div class="chips" id="parts"></div>
+    <input id="q" type="search" placeholder="운동 이름 찾기" autocomplete="off">
+    <div class="pills" id="list"></div>
+    <div id="out"></div>
+    <div class="foot">모델을 손가락으로 돌려 볼 수 있어요. 근육을 누르면 그 근육의 기시 · 정지 · 신경지배가 나와요.<br>
+      주동근 · 협력근 · 안정근 구분은 자세와 범위, 교재에 따라 조금씩 달라요. 일반 기능해부학 기준으로 정리했어요.<br>
+      3D 모델: Z-Anatomy · BodyParts3D (CC BY-SA 4.0)</div>
+  </div>
+</div>
+<script src="vendor/supabase.js"></script>
+<script src="app.js?v=12180856"></script>
+<script src="anatomy-data.js?v=12180856"></script>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "./vendor/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "./vendor/jsm/libs/meshopt_decoder.module.js";
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+const A = window.ANATOMY, MU = {}; A.muscles.forEach(m => { MU[m.id] = m; });
+const GROUPS = ["glute","quad","ham","adductor","calf","legs_etc","trap","lat","erector","back_etc","pec","delt_f","delt_m","delt_r","cuff","biceps","triceps","forearm","abs","oblique"];
+const ROLE = {p:{name:"주동근", sub:"움직임을 만드는 근육", color:"#f2675a"}, s:{name:"협력근", sub:"주동근을 돕는 근육", color:"#f5a742"}, t:{name:"안정근", sub:"관절 · 자세를 고정하는 근육", color:"#4f8df7"}};
+const state = {mode:"ex", part:"legs", ex:null, mu:null, q:""};
+
+// ---------- 3D 모델 ----------
+const stage = $("stage");
+const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true, preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); stage.insertBefore(renderer.domElement, stage.firstChild);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(26, 1, 0.1, 50);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x3a4050, 1.5));
+const keyL = new THREE.DirectionalLight(0xffffff, 1.9); keyL.position.set(1.4, 2.6, 3); scene.add(keyL);
+const rim = new THREE.DirectionalLight(0xbfd0ff, 0.8); rim.position.set(-2, 1.5, -3); scene.add(rim);
+const body = new THREE.Group(); scene.add(body);
+const IDLE = new THREE.Color(0x8d7f7e), HOT = new THREE.Color(0xffffff);
+const mat = {}; GROUPS.forEach(k => { mat[k] = new THREE.MeshStandardMaterial({color:IDLE.clone(), roughness:.55, metalness:0}); });
+const BONE = new THREE.MeshStandardMaterial({color:0xe9e3d6, roughness:.8, metalness:0});
+const OTHER = new THREE.MeshStandardMaterial({color:0x8d7f7e, roughness:.6, metalness:0});
+new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load("./models/body.glb", gltf => {
+  gltf.scene.traverse(o => { if (!o.isMesh) return; const n = (o.name || (o.parent && o.parent.name) || "").replace(/_\d+$/, ""); o.material = n === "bone" ? BONE : (mat[n] || OTHER); });
+  body.add(gltf.scene); window.__modelReady = true; $("stageLoad").remove();
+}, undefined, () => { window.__modelReady = "fallback"; $("stageLoad").textContent = "모델을 불러오지 못했어요. 아래 글로 공부할 수 있어요."; });
+let rotY = .45, rotX = 0, targetY = null, baseZ = 4.5, zoom = 1;
+function applyCam(){ zoom = Math.max(1, Math.min(3, zoom)); camera.position.set(0, .98, baseZ / zoom); camera.lookAt(0, .9, 0); camera.updateProjectionMatrix(); }
+function resize(){
+  const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
+  renderer.setSize(w, h, false); camera.aspect = w / h;
+  const fit = 1.02 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)); baseZ = Math.max(fit, fit * 0.62 / camera.aspect * 0.9); applyCam();
+}
+new ResizeObserver(resize).observe(stage); resize();
+(function frame(){
+  if (targetY !== null){ let d = targetY - rotY; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < .005){ rotY = targetY; targetY = null; } else rotY += d * .18; }
+  body.rotation.set(rotX, rotY, 0); renderer.render(scene, camera); requestAnimationFrame(frame);
+})();
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function pick(e){
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  body.updateMatrixWorld(true); ray.setFromCamera(ndc, camera);
+  const hits = ray.intersectObject(body, true); if (!hits.length) return null;
+  for (const hit of hits){ if (hit.distance - hits[0].distance > 0.03) break; const k = GROUPS.find(g => mat[g] === hit.object.material); if (k) return k; }
+  return null;
+}
+const pts = new Map(); let drag = null, downAt = null, pinch = 0;
+const dist = () => { const a = Array.from(pts.values()); return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1; };
+stage.addEventListener("pointerdown", e => {
+  if (e.target.closest && e.target.closest(".views")) return;
+  pts.set(e.pointerId, {x:e.clientX, y:e.clientY}); targetY = null; try{ stage.setPointerCapture(e.pointerId); }catch(_){}
+  if (pts.size === 2){ pinch = dist(); drag = null; downAt = null; return; }
+  downAt = {x:e.clientX, y:e.clientY, t:performance.now()}; drag = {x:e.clientX, y:e.clientY};
+});
+stage.addEventListener("pointermove", e => {
+  if (pts.has(e.pointerId)) pts.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if (pinch && pts.size >= 2){ const d = dist(); zoom *= d / pinch; pinch = d; applyCam(); return; }
+  if (!drag) return;
+  rotY += (e.clientX - drag.x) * .011; rotX = Math.max(-.35, Math.min(.35, rotX + (e.clientY - drag.y) * .005)); drag = {x:e.clientX, y:e.clientY};
+});
+stage.addEventListener("pointerup", e => {
+  pts.delete(e.pointerId); if (pinch){ if (pts.size < 2) pinch = 0; drag = null; downAt = null; return; }
+  const d = downAt; downAt = null; drag = null;
+  if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8 && performance.now() - d.t < 600){ const g = pick(e); if (g) tapGroup(g); }
+});
+stage.addEventListener("pointercancel", e => { pts.delete(e.pointerId); pinch = 0; drag = null; downAt = null; });
+stage.addEventListener("wheel", e => { e.preventDefault(); zoom *= e.deltaY < 0 ? 1.12 : 1 / 1.12; applyCam(); }, {passive:false});
+document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => { targetY = parseFloat(b.dataset.view); rotX = 0; }));
+
+// ---------- 화면 ----------
+const curEx = () => A.exercises.find(x => x.name === state.ex) || null;
+function roleOf(x, id){ return !x ? null : x.prime.includes(id) ? "p" : x.syn.includes(id) ? "s" : x.stab.includes(id) ? "t" : null; }
+// 모델 색: 운동이 있으면 역할 색(주동 > 협력 > 안정), 고른 근육은 밝게
+function paint(){
+  const x = state.mode === "ex" ? curEx() : null, col = {};
+  if (x) ["t","s","p"].forEach(r => { (r === "p" ? x.prime : r === "s" ? x.syn : x.stab).forEach(id => { const g = MU[id] && MU[id].g; if (g) col[g] = ROLE[r].color; }); });
+  const hot = state.mu && MU[state.mu] ? MU[state.mu].g : null;
+  GROUPS.forEach(g => {
+    const m = mat[g];
+    if (col[g]) m.color.set(col[g]); else if (!x && hot === g) m.color.set("#c8f251"); else m.color.copy(IDLE);
+    m.emissive.set(x && hot === g ? 0x555555 : 0x000000);
+  });
+  window.__paint = Object.assign({}, col, !x && hot ? {[hot]:"hot"} : {});
+}
+function face(part){ const v = {legs:.5, back:3.6, chest:.35, shoulder:.6, arms:.5, core:.3}[part]; if (v != null){ targetY = v; rotX = 0; } }
+function detail(m, x){
+  const c = el("div", "card det"), h = el("h2", null, m.name); h.appendChild(el("small", null, m.en));
+  const r = roleOf(x, m.id); if (r){ const t = el("em", null, ROLE[r].name); t.style.background = ROLE[r].color; h.appendChild(t); }
+  c.appendChild(h);
+  const dl = el("dl"); [["기시", m.origin], ["정지", m.insertion], ["신경지배", m.nerve], ["작용", m.action]].forEach(a => { dl.appendChild(el("dt", null, a[0])); dl.appendChild(el("dd", null, a[1])); });
+  c.appendChild(dl);
+  if (!m.g) c.appendChild(el("div", "ex", "이 근육은 3D 모델에 따로 표시되지 않아요 (가슴 옆, 갈비뼈 위에 있어요)."));
+  const used = A.exercises.filter(e => e.prime.includes(m.id));
+  if (used.length){
+    const u = el("div", "ex"); u.appendChild(el("b", null, "이 근육이 주동근인 운동")); u.appendChild(el("br"));
+    used.forEach(e => { const b = el("button", null, e.name); b.type = "button"; b.addEventListener("click", () => { state.mode = "ex"; state.part = e.part; state.ex = e.name; state.mu = null; state.q = ""; $("q").value = ""; draw(); face(e.part); window.scrollTo({top:0}); }); u.appendChild(b); });
+    c.appendChild(u);
+  }
+  return c;
+}
+function draw(){
+  Array.prototype.forEach.call($("mode").children, b => b.classList.toggle("on", b.dataset.m === state.mode));
+  $("legend").classList.toggle("hidden", state.mode !== "ex"); $("q").placeholder = state.mode === "ex" ? "운동 이름 찾기" : "근육 이름 찾기";
+  const pb = $("parts"); pb.textContent = "";
+  A.parts.forEach(p => { const b = el("button", state.part === p[0] ? "on" : null, p[1]); b.type = "button"; b.addEventListener("click", () => { state.part = p[0]; state.q = ""; $("q").value = ""; draw(); face(p[0]); }); pb.appendChild(b); });
+  const list = $("list"), out = $("out"); list.textContent = ""; out.textContent = "";
+  const q = state.q.replace(/\s+/g, "").toLowerCase(), hit = n => n.replace(/\s+/g, "").toLowerCase().indexOf(q) >= 0;
+  if (state.mode === "ex"){
+    const rows = A.exercises.filter(e => q ? hit(e.name) : e.part === state.part);
+    if (!rows.length) list.appendChild(el("div", "none", "찾는 운동이 없어요."));
+    rows.forEach(e => { const b = el("button", state.ex === e.name ? "on" : null, e.name); b.type = "button"; b.addEventListener("click", () => { state.ex = e.name; state.mu = null; draw(); face(e.part); }); list.appendChild(b); });
+    const x = curEx(); $("now").textContent = x ? x.name : "운동을 골라 주세요";
+    if (x){
+      const c = el("div", "card"), h = el("h2", null, x.name); h.appendChild(el("small", null, (A.parts.find(p => p[0] === x.part) || [])[1] || "")); c.appendChild(h);
+      if (x.tip) c.appendChild(el("div", "tip", x.tip));
+      [["p", x.prime], ["s", x.syn], ["t", x.stab]].forEach(a => {
+        const sec = el("div", "role " + a[0]), h3 = el("h3", null, ROLE[a[0]].name); h3.appendChild(el("i", null, ROLE[a[0]].sub)); sec.appendChild(h3);
+        const ms = el("div", "ms"); if (!a[1].length) ms.appendChild(el("div", "none", "뚜렷한 근육이 없어요."));
+        a[1].forEach(id => { const m = MU[id]; if (!m) return; const b = el("button", state.mu === id ? "on" : null, m.name); b.type = "button"; b.addEventListener("click", () => { state.mu = state.mu === id ? null : id; draw(); if (state.mu){ const d = document.querySelector(".det"); if (d) d.scrollIntoView({behavior:"smooth", block:"nearest"}); } }); ms.appendChild(b); });
+        sec.appendChild(ms); c.appendChild(sec);
+      });
+      out.appendChild(c);
+      if (state.mu && MU[state.mu]) out.appendChild(detail(MU[state.mu], x));
+      else out.appendChild(el("div", "foot", "근육 이름을 누르면 기시 · 정지 · 신경지배 · 작용이 나와요."));
+    }
+  } else {
+    const rows = A.muscles.filter(m => q ? hit(m.name) || hit(m.en) : m.part === state.part);
+    if (!rows.length) list.appendChild(el("div", "none", "찾는 근육이 없어요."));
+    rows.forEach(m => { const b = el("button", state.mu === m.id ? "on" : null, m.name); b.type = "button"; b.addEventListener("click", () => { state.mu = m.id; draw(); face(m.part); }); list.appendChild(b); });
+    const m = state.mu && MU[state.mu]; $("now").textContent = m ? m.name : "근육을 골라 주세요";
+    if (m) out.appendChild(detail(m, null));
+  }
+  paint();
+}
+// 모델에서 근육 묶음을 눌렀을 때
+function tapGroup(g){
+  const x = state.mode === "ex" ? curEx() : null;
+  let ids = A.muscles.filter(m => m.g === g).map(m => m.id); if (!ids.length) return;
+  if (x){ const inEx = ids.filter(id => roleOf(x, id)); if (inEx.length) ids = inEx; else { state.mode = "mu"; } }
+  const i = ids.indexOf(state.mu); state.mu = ids[(i + 1) % ids.length];          // 같은 자리를 또 누르면 그 묶음의 다음 근육
+  if (state.mode === "mu"){ state.part = MU[state.mu].part; state.q = ""; $("q").value = ""; }
+  draw();
+}
+Array.prototype.forEach.call($("mode").children, b => b.addEventListener("click", () => { state.mode = b.dataset.m; state.q = ""; $("q").value = ""; if (state.mode === "mu" && state.mu) state.part = MU[state.mu].part; draw(); }));
+$("q").addEventListener("input", function(){ state.q = this.value.trim(); draw(); });
+
+// ---------- 트레이너만 ----------
+function deny(t){ $("gate").textContent = t; }
+(function init(){
+  if (!window.App || !App.ready) return deny("서버에 연결할 수 없어요. 새로고침해 주세요.");
+  App.session().then(s => {
+    if (!s){ location.replace("members.html"); return; }
+    return App.trainerStatus().then(v => {
+      if (v !== "owner" && v !== "ok") return deny("트레이너만 볼 수 있는 화면이에요.");
+      $("gate").remove(); $("main").classList.remove("hidden"); resize(); draw();
+    });
+  }).then(null, () => deny("확인하지 못했어요. 새로고침해 주세요."));
+})();
+</script>
+</body>
+</html>
