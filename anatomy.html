@@ -97,20 +97,20 @@
     <input id="q" type="search" placeholder="운동 이름 찾기" autocomplete="off">
     <div class="pills" id="list"></div>
     <div id="out"></div>
-    <div class="foot">운동을 고르면 모델이 그 동작을 반복하고, 한 번 할 때마다 주동근 → 협력근 → 안정근 순서로 색이 더해져요. 아래 버튼으로 한 단계에 멈춰 볼 수 있어요.<br>모델을 손가락으로 돌려 볼 수 있어요. 근육을 누르면 그 근육의 기시 · 정지 · 신경지배가 나와요.<br>
+    <div class="foot">운동을 고르면 모델이 그 동작을 반복하고, 한 번 할 때마다 주동근 → 협력근 → 안정근 순서로 색이 더해져요. 아래 버튼으로 한 단계에 멈춰 볼 수 있어요.<br>모델은 좌우로 끌어 돌리고, 두 손가락으로 벌려 확대해요. 확대한 뒤 위아래로 끌면 보는 자리가 위아래로 움직여요. 근육을 누르면 그 근육의 기시 · 정지 · 신경지배가 나와요.<br>
       주동근 · 협력근 · 안정근 구분은 자세와 범위, 교재에 따라 조금씩 달라요. 일반 기능해부학 기준으로 정리했어요.<br>
       3D 모델: Z-Anatomy · BodyParts3D (CC BY-SA 4.0)</div>
   </div>
 </div>
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=12181834"></script>
-<script src="anatomy-motion.js?v=12181834"></script>
-<script src="anatomy-data.js?v=12181834"></script>
+<script src="app.js?v=12181839"></script>
+<script src="anatomy-motion.js?v=12181839"></script>
+<script src="anatomy-data.js?v=12181839"></script>
 <script type="module">
 import * as THREE from "three";
 import { GLTFLoader } from "./vendor/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "./vendor/jsm/libs/meshopt_decoder.module.js";
-import { buildRig, solve, mix, apply, pointOf, handOf } from "./rig.js?v=12181834";
+import { buildRig, solve, mix, apply, pointOf, handOf } from "./rig.js?v=12181839";
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const A = window.ANATOMY, MU = {}; A.muscles.forEach(m => { MU[m.id] = m; });
@@ -202,18 +202,25 @@ function pick(e){
   return null;
 }
 const pts = new Map(); let drag = null, downAt = null, pinch = 0;
+const midY = () => { const a = Array.from(pts.values()); return (a[0].y + a[1].y) / 2; }; let pinchY = 0;
+// 확대한 상태에서 위아래로 끌면 모델을 기울이지 않고 보는 자리를 위아래로 옮긴다
+function panBy(px){
+  const f = Math.min(1, (1 - 1 / zoom) / .45); if (f <= 0) return;
+  const vis = 2 * (baseZ * camFar / zoom) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  focusY = Math.max(.02, Math.min(1.78, focusY + px / stage.clientHeight * vis / f)); applyCam();
+}
 const dist = () => { const a = Array.from(pts.values()); return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1; };
 stage.addEventListener("pointerdown", e => {
   if (e.target.closest && e.target.closest(".views")) return;
   pts.set(e.pointerId, {x:e.clientX, y:e.clientY}); targetY = null; try{ stage.setPointerCapture(e.pointerId); }catch(_){}
-  zoomTo = null; if (pts.size === 2){ pinch = dist(); drag = null; downAt = null; return; }
+  zoomTo = null; if (pts.size === 2){ pinch = dist(); pinchY = midY(); drag = null; downAt = null; return; }
   downAt = {x:e.clientX, y:e.clientY, t:performance.now()}; drag = {x:e.clientX, y:e.clientY};
 });
 stage.addEventListener("pointermove", e => {
   if (pts.has(e.pointerId)) pts.set(e.pointerId, {x:e.clientX, y:e.clientY});
-  if (pinch && pts.size >= 2){ const d = dist(); zoom *= d / pinch; pinch = d; applyCam(); return; }
+  if (pinch && pts.size >= 2){ const d = dist(), y = midY(); zoom *= d / pinch; pinch = d; applyCam(); panBy(y - pinchY); pinchY = y; return; }
   if (!drag) return;
-  rotY += (e.clientX - drag.x) * .011; rotX = Math.max(-.35, Math.min(.35, rotX + (e.clientY - drag.y) * .005)); drag = {x:e.clientX, y:e.clientY};
+  rotY += (e.clientX - drag.x) * .011; rotX = 0; panBy(e.clientY - drag.y); drag = {x:e.clientX, y:e.clientY};
 });
 stage.addEventListener("pointerup", e => {
   pts.delete(e.pointerId); if (pinch){ if (pts.size < 2) pinch = 0; drag = null; downAt = null; return; }
