@@ -31,6 +31,15 @@
   .views{position:absolute;left:8px;bottom:8px;display:flex;gap:6px}
   .views button{min-height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:rgba(14,16,19,.8);color:var(--text);font-weight:700;font-size:13.5px;cursor:pointer}
   .now{position:absolute;left:10px;top:8px;right:10px;font-size:15px;font-weight:800;pointer-events:none;text-shadow:0 1px 4px #000}
+  .lb{position:absolute;left:0;top:0;padding:4px 8px;border-radius:999px;font-size:12.5px;font-weight:800;color:#0b0d10;white-space:nowrap;pointer-events:none;transform:translate(-50%,-150%);box-shadow:0 2px 8px rgba(0,0,0,.5)}
+  #lbO{background:#4fd3ff} #lbI{background:#ff6fb5}
+  .easy{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:4px 12px;background:rgba(255,255,255,.025)}
+  .easy .st{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:start;padding:11px 0;border-top:1px solid var(--line)} .easy .st:first-child{border-top:0}
+  .easy .st i{font-style:normal;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;color:#0b0d10}
+  .easy .st b{display:block;font-size:13px;color:var(--muted);font-weight:700;margin-bottom:2px} .easy .st span{font-size:16.5px;line-height:1.5;font-weight:600;word-break:keep-all}
+  .easy .o i{background:#4fd3ff} .easy .i i{background:#ff6fb5} .easy .a i{background:var(--accent)}
+  .how{font-size:13.5px;color:var(--muted);line-height:1.55;margin-top:8px;word-break:keep-all}
+  .det h4{font-size:13.5px;color:var(--muted);margin:16px 0 0;font-weight:700}
   .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;font-weight:700;margin-top:8px;padding:0 2px}
   .legend span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:currentColor}
   .legend .p{color:var(--prime)} .legend .s{color:var(--syn)} .legend .t{color:var(--stab)} .legend span b{color:var(--text);font-weight:700}
@@ -73,7 +82,8 @@
       <div id="stage">
         <div id="stageLoad">인체 모델을 불러오는 중…</div>
         <div class="now" id="now"></div>
-        <div class="views"><button type="button" data-view="0.45">앞</button><button type="button" data-view="3.6">뒤</button><button type="button" data-view="1.57">옆</button></div>
+        <div class="lb hidden" id="lbO">① 시작</div><div class="lb hidden" id="lbI">② 끝</div>
+        <div class="views"><button type="button" id="zAll" class="hidden">전체 보기</button><button type="button" data-view="0.45">앞</button><button type="button" data-view="3.6">뒤</button><button type="button" data-view="1.57">옆</button></div>
       </div>
       <div class="legend" id="legend"><span class="p"><b>주동근</b></span><span class="s"><b>협력근</b></span><span class="t"><b>안정근</b></span></div>
     </div>
@@ -87,8 +97,8 @@
   </div>
 </div>
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=12180856"></script>
-<script src="anatomy-data.js?v=12180856"></script>
+<script src="app.js?v=12180925"></script>
+<script src="anatomy-data.js?v=12180925"></script>
 <script type="module">
 import * as THREE from "three";
 import { GLTFLoader } from "./vendor/jsm/loaders/GLTFLoader.js";
@@ -115,10 +125,51 @@ const BONE = new THREE.MeshStandardMaterial({color:0xe9e3d6, roughness:.8, metal
 const OTHER = new THREE.MeshStandardMaterial({color:0x8d7f7e, roughness:.6, metalness:0});
 new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load("./models/body.glb", gltf => {
   gltf.scene.traverse(o => { if (!o.isMesh) return; const n = (o.name || (o.parent && o.parent.name) || "").replace(/_\d+$/, ""); o.material = n === "bone" ? BONE : (mat[n] || OTHER); });
-  body.add(gltf.scene); window.__modelReady = true; $("stageLoad").remove();
+  body.add(gltf.scene); window.__body = body; window.__modelReady = true; $("stageLoad").remove();
 }, undefined, () => { window.__modelReady = "fallback"; $("stageLoad").textContent = "모델을 불러오지 못했어요. 아래 글로 공부할 수 있어요."; });
-let rotY = .45, rotX = 0, targetY = null, baseZ = 4.5, zoom = 1;
-function applyCam(){ zoom = Math.max(1, Math.min(3, zoom)); camera.position.set(0, .98, baseZ / zoom); camera.lookAt(0, .9, 0); camera.updateProjectionMatrix(); }
+let rotY = .45, rotX = 0, targetY = null, baseZ = 4.5, zoom = 1, zoomTo = null, focusY = .94;
+function applyCam(){
+  zoom = Math.max(1, Math.min(3.2, zoom));
+  const cy = .9 + (focusY - .9) * Math.min(1, (1 - 1 / zoom) / .45);            // 확대할수록 고른 근육 높이로 화면 가운데를 옮긴다
+  camera.position.set(0, cy + .08 / zoom, baseZ / zoom); camera.lookAt(0, cy, 0); camera.updateProjectionMatrix();
+  $("zAll").classList.toggle("hidden", zoom < 1.05);
+}
+// ---------- 기시 → 정지 길 ----------
+const guide = new THREE.Group(); body.add(guide);
+const nd = c => new THREE.MeshBasicMaterial({color:c, depthTest:false, depthWrite:false, transparent:true});
+const G_TUBE = nd(0xffffff), G_O = nd(0x4fd3ff), G_I = nd(0xff6fb5), G_DOT = nd(0xfff27a), G_RING = nd(0x0b0d10);
+const SEG = 48, RAD = 6; let lines = [], ends = null, gStart = 0;
+const v3 = a => new THREE.Vector3(a[0], a[1], a[2]);
+function ball(p, r, m, order){ const b = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), m); b.position.copy(p); b.renderOrder = order; guide.add(b); return b; }
+function setGuide(m){
+  guide.children.slice().forEach(c => { guide.remove(c); c.geometry.dispose(); }); lines = []; ends = null;
+  $("lbO").classList.add("hidden"); $("lbI").classList.add("hidden");
+  if (!m || !m.path) return null;
+  let sum = new THREE.Vector3(), n = 0;
+  m.path.forEach(line => {
+    const pts = line.map(v3), curve = pts.length > 2 ? new THREE.CatmullRomCurve3(pts, false, "catmullrom", .5) : new THREE.LineCurve3(pts[0], pts[1]);
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, SEG, .0055, RAD, false), G_TUBE); tube.renderOrder = 10; guide.add(tube);
+    ball(pts[0], .019, G_RING, 11); ball(pts[0], .015, G_O, 12);
+    lines.push({curve, tube, dot:ball(pts[0], .011, G_DOT, 14)});
+    pts.forEach(p => { sum.add(p); n++; });
+  });
+  const last = m.path[m.path.length - 1], endP = v3(last[last.length - 1]);
+  ball(endP, .021, G_RING, 11); ball(endP, .017, G_I, 13);
+  ends = {o:v3(m.path[0][0]), i:endP}; gStart = performance.now();
+  return sum.multiplyScalar(1 / n);
+}
+window.__guide = () => ({lines:lines.length, shown:!!ends});
+const prj = new THREE.Vector3();
+function place(node, p){
+  prj.copy(p).applyMatrix4(body.matrixWorld).project(camera);
+  node.style.left = ((prj.x + 1) / 2 * stage.clientWidth) + "px"; node.style.top = ((1 - prj.y) / 2 * stage.clientHeight) + "px"; node.classList.remove("hidden");
+}
+function tickGuide(){
+  if (!ends) return;
+  const t = ((performance.now() - gStart) % 3400) / 3400, k = window.__gHold ? 1 : Math.min(1, t / .62), e = k * k * (3 - 2 * k);      // 2초쯤 걸려 시작 → 끝, 잠깐 멈췄다가 다시
+  lines.forEach(l => { l.tube.geometry.setDrawRange(0, Math.max(1, Math.round(e * SEG)) * RAD * 6); l.dot.position.copy(l.curve.getPoint(e)); });
+  place($("lbO"), ends.o); if (e > .97) place($("lbI"), ends.i); else $("lbI").classList.add("hidden");
+}
 function resize(){
   const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
   renderer.setSize(w, h, false); camera.aspect = w / h;
@@ -127,7 +178,8 @@ function resize(){
 new ResizeObserver(resize).observe(stage); resize();
 (function frame(){
   if (targetY !== null){ let d = targetY - rotY; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < .005){ rotY = targetY; targetY = null; } else rotY += d * .18; }
-  body.rotation.set(rotX, rotY, 0); renderer.render(scene, camera); requestAnimationFrame(frame);
+  if (zoomTo !== null){ const d = zoomTo - zoom; if (Math.abs(d) < .01){ zoom = zoomTo; zoomTo = null; } else zoom += d * .14; applyCam(); }
+  body.rotation.set(rotX, rotY, 0); body.updateMatrixWorld(true); tickGuide(); renderer.render(scene, camera); requestAnimationFrame(frame);
 })();
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function pick(e){
@@ -143,7 +195,7 @@ const dist = () => { const a = Array.from(pts.values()); return Math.hypot(a[0].
 stage.addEventListener("pointerdown", e => {
   if (e.target.closest && e.target.closest(".views")) return;
   pts.set(e.pointerId, {x:e.clientX, y:e.clientY}); targetY = null; try{ stage.setPointerCapture(e.pointerId); }catch(_){}
-  if (pts.size === 2){ pinch = dist(); drag = null; downAt = null; return; }
+  zoomTo = null; if (pts.size === 2){ pinch = dist(); drag = null; downAt = null; return; }
   downAt = {x:e.clientX, y:e.clientY, t:performance.now()}; drag = {x:e.clientX, y:e.clientY};
 });
 stage.addEventListener("pointermove", e => {
@@ -159,6 +211,7 @@ stage.addEventListener("pointerup", e => {
 });
 stage.addEventListener("pointercancel", e => { pts.delete(e.pointerId); pinch = 0; drag = null; downAt = null; });
 stage.addEventListener("wheel", e => { e.preventDefault(); zoom *= e.deltaY < 0 ? 1.12 : 1 / 1.12; applyCam(); }, {passive:false});
+$("zAll").addEventListener("click", () => { zoomTo = 1; });
 document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => { targetY = parseFloat(b.dataset.view); rotX = 0; }));
 
 // ---------- 화면 ----------
@@ -176,11 +229,20 @@ function paint(){
   });
   window.__paint = Object.assign({}, col, !x && hot ? {[hot]:"hot"} : {});
 }
-function face(part){ const v = {legs:.5, back:3.6, chest:.35, shoulder:.6, arms:.5, core:.3}[part]; if (v != null){ targetY = v; rotX = 0; } }
+function face(part){ if (shownGuide) return; const v = {legs:.5, back:3.6, chest:.35, shoulder:.6, arms:.5, core:.3}[part]; if (v != null){ targetY = v; rotX = 0; } }
 function detail(m, x){
   const c = el("div", "card det"), h = el("h2", null, m.name); h.appendChild(el("small", null, m.en));
   const r = roleOf(x, m.id); if (r){ const t = el("em", null, ROLE[r].name); t.style.background = ROLE[r].color; h.appendChild(t); }
   c.appendChild(h);
+  if (m.easy){
+    const ez = el("div", "easy");
+    [["o", "①", "여기서 시작해요 (기시)", m.easy[0]], ["i", "②", "여기에 붙어요 (정지)", m.easy[1]], ["a", "③", "근육이 줄어들면", m.easy[2]]].forEach(a => {
+      const st = el("div", "st " + a[0]); st.appendChild(el("i", null, a[1])); const t = el("div"); t.appendChild(el("b", null, a[2])); t.appendChild(el("span", null, a[3])); st.appendChild(t); ez.appendChild(st);
+    });
+    c.appendChild(ez);
+    c.appendChild(el("div", "how", m.path ? "위 모델에서 하늘색 점(①)에서 분홍색 점(②)까지 선이 따라가요. 근육은 고무줄처럼 줄어들면서 ②를 ① 쪽으로 당겨요." : "근육은 고무줄처럼 줄어들면서 ②를 ① 쪽으로 당겨요."));
+    c.appendChild(el("h4", null, "전문 용어로 보기"));
+  }
   const dl = el("dl"); [["기시", m.origin], ["정지", m.insertion], ["신경지배", m.nerve], ["작용", m.action]].forEach(a => { dl.appendChild(el("dt", null, a[0])); dl.appendChild(el("dd", null, a[1])); });
   c.appendChild(dl);
   if (!m.g) c.appendChild(el("div", "ex", "이 근육은 3D 모델에 따로 표시되지 않아요 (가슴 옆, 갈비뼈 위에 있어요)."));
@@ -225,7 +287,13 @@ function draw(){
     if (m) out.appendChild(detail(m, null));
   }
   paint();
+  const gm = state.mu && MU[state.mu] ? MU[state.mu] : null;
+  if ((gm ? gm.id : null) !== shownGuide){
+    shownGuide = gm ? gm.id : null; const mid = setGuide(gm);
+    if (mid){ targetY = gm.view != null ? gm.view : -Math.atan2(mid.x, mid.z); rotX = 0; focusY = mid.y; zoomTo = 1.9; } else if (!gm) zoomTo = 1;
+  }
 }
+let shownGuide = null;
 // 모델에서 근육 묶음을 눌렀을 때
 function tapGroup(g){
   const x = state.mode === "ex" ? curEx() : null;
