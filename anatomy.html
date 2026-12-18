@@ -43,6 +43,10 @@
   .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;font-weight:700;margin-top:8px;padding:0 2px}
   .legend span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:currentColor}
   .legend .p{color:var(--prime)} .legend .s{color:var(--syn)} .legend .t{color:var(--stab)} .legend span b{color:var(--text);font-weight:700}
+  .legend span.off{opacity:.3}
+  .stg{display:flex;gap:6px;margin-top:8px}
+  .stg button{flex:1;min-height:42px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--text);font-weight:700;font-size:13.5px;cursor:pointer;padding:0 4px;white-space:nowrap}
+  .stg button.on{background:var(--text);color:#0f1114;border-color:var(--text)} .stg button.pp{flex:none;width:52px;font-size:15px}
   .chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none} .chips::-webkit-scrollbar{display:none}
   .chips button{flex:none;border:1px solid var(--line);background:transparent;color:var(--text);font-weight:700;font-size:14.5px;border-radius:999px;padding:0 15px;min-height:42px;cursor:pointer}
   .chips button.on{background:var(--text);color:#0f1114;border-color:var(--text)}
@@ -86,23 +90,26 @@
         <div class="views"><button type="button" id="zAll" class="hidden">전체 보기</button><button type="button" data-view="0.45">앞</button><button type="button" data-view="3.6">뒤</button><button type="button" data-view="1.57">옆</button></div>
       </div>
       <div class="legend" id="legend"><span class="p"><b>주동근</b></span><span class="s"><b>협력근</b></span><span class="t"><b>안정근</b></span></div>
+      <div class="stg hidden" id="stg"><button type="button" data-s="0" class="on">자동</button><button type="button" data-s="1">주동근만</button><button type="button" data-s="2">+ 협력근</button><button type="button" data-s="3">전체</button><button type="button" class="pp" id="pp" aria-label="멈춤">❚❚</button></div>
     </div>
     <div class="chips" id="parts"></div>
     <input id="q" type="search" placeholder="운동 이름 찾기" autocomplete="off">
     <div class="pills" id="list"></div>
     <div id="out"></div>
-    <div class="foot">모델을 손가락으로 돌려 볼 수 있어요. 근육을 누르면 그 근육의 기시 · 정지 · 신경지배가 나와요.<br>
+    <div class="foot">운동을 고르면 모델이 그 동작을 반복하고, 한 번 할 때마다 주동근 → 협력근 → 안정근 순서로 색이 더해져요. 아래 버튼으로 한 단계에 멈춰 볼 수 있어요.<br>모델을 손가락으로 돌려 볼 수 있어요. 근육을 누르면 그 근육의 기시 · 정지 · 신경지배가 나와요.<br>
       주동근 · 협력근 · 안정근 구분은 자세와 범위, 교재에 따라 조금씩 달라요. 일반 기능해부학 기준으로 정리했어요.<br>
       3D 모델: Z-Anatomy · BodyParts3D (CC BY-SA 4.0)</div>
   </div>
 </div>
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=12180925"></script>
-<script src="anatomy-data.js?v=12180925"></script>
+<script src="app.js?v=12181227"></script>
+<script src="anatomy-motion.js?v=12181227"></script>
+<script src="anatomy-data.js?v=12181227"></script>
 <script type="module">
 import * as THREE from "three";
 import { GLTFLoader } from "./vendor/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "./vendor/jsm/libs/meshopt_decoder.module.js";
+import { buildRig, solve, mix, apply, pointOf, handOf } from "./rig.js?v=12181227";
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const A = window.ANATOMY, MU = {}; A.muscles.forEach(m => { MU[m.id] = m; });
@@ -123,15 +130,16 @@ const IDLE = new THREE.Color(0x8d7f7e), HOT = new THREE.Color(0xffffff);
 const mat = {}; GROUPS.forEach(k => { mat[k] = new THREE.MeshStandardMaterial({color:IDLE.clone(), roughness:.55, metalness:0}); });
 const BONE = new THREE.MeshStandardMaterial({color:0xe9e3d6, roughness:.8, metalness:0});
 const OTHER = new THREE.MeshStandardMaterial({color:0x8d7f7e, roughness:.6, metalness:0});
+let rig = null;
 new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load("./models/body.glb", gltf => {
-  gltf.scene.traverse(o => { if (!o.isMesh) return; const n = (o.name || (o.parent && o.parent.name) || "").replace(/_\d+$/, ""); o.material = n === "bone" ? BONE : (mat[n] || OTHER); });
-  body.add(gltf.scene); window.__body = body; window.__modelReady = true; $("stageLoad").remove();
+  rig = buildRig(gltf.scene, n => n === "bone" ? BONE : (mat[n] || OTHER)); body.add(rig.group);
+  window.__body = body; window.__modelReady = true; $("stageLoad").remove(); setMotion();
 }, undefined, () => { window.__modelReady = "fallback"; $("stageLoad").textContent = "모델을 불러오지 못했어요. 아래 글로 공부할 수 있어요."; });
-let rotY = .45, rotX = 0, targetY = null, baseZ = 4.5, zoom = 1, zoomTo = null, focusY = .94;
+let rotY = .45, rotX = 0, targetY = null, baseZ = 4.5, zoom = 1, zoomTo = null, focusY = .94, camBase = .9, camFar = 1;
 function applyCam(){
   zoom = Math.max(1, Math.min(3.2, zoom));
-  const cy = .9 + (focusY - .9) * Math.min(1, (1 - 1 / zoom) / .45);            // 확대할수록 고른 근육 높이로 화면 가운데를 옮긴다
-  camera.position.set(0, cy + .08 / zoom, baseZ / zoom); camera.lookAt(0, cy, 0); camera.updateProjectionMatrix();
+  const cy = camBase + (focusY - camBase) * Math.min(1, (1 - 1 / zoom) / .45);            // 확대할수록 고른 근육 높이로 화면 가운데를 옮긴다
+  camera.position.set(0, cy + .08 / zoom, baseZ * camFar / zoom); camera.lookAt(0, cy, 0); camera.updateProjectionMatrix();
   $("zAll").classList.toggle("hidden", zoom < 1.05);
 }
 // ---------- 기시 → 정지 길 ----------
@@ -176,11 +184,12 @@ function resize(){
   const fit = 1.02 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)); baseZ = Math.max(fit, fit * 0.62 / camera.aspect * 0.9); applyCam();
 }
 new ResizeObserver(resize).observe(stage); resize();
-(function frame(){
+function frame(){
   if (targetY !== null){ let d = targetY - rotY; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < .005){ rotY = targetY; targetY = null; } else rotY += d * .18; }
   if (zoomTo !== null){ const d = zoomTo - zoom; if (Math.abs(d) < .01){ zoom = zoomTo; zoomTo = null; } else zoom += d * .14; applyCam(); }
-  body.rotation.set(rotX, rotY, 0); body.updateMatrixWorld(true); tickGuide(); renderer.render(scene, camera); requestAnimationFrame(frame);
-})();
+  body.rotation.set(rotX, rotY, 0); body.updateMatrixWorld(true); tickMotion(); tickGuide(); renderer.render(scene, camera); requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function pick(e){
   const r = renderer.domElement.getBoundingClientRect();
@@ -214,13 +223,66 @@ stage.addEventListener("wheel", e => { e.preventDefault(); zoom *= e.deltaY < 0 
 $("zAll").addEventListener("click", () => { zoomTo = 1; });
 document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => { targetY = parseFloat(b.dataset.view); rotX = 0; }));
 
+// ---------- 동작 ----------
+const REST = solve({}), PERIOD = 3400, UP = new THREE.Vector3(0, 1, 0);
+const props = new THREE.Group(); body.add(props);
+const PM = new THREE.MeshStandardMaterial({color:0x343a44, roughness:.7}), PS = new THREE.MeshStandardMaterial({color:0xc9ced6, roughness:.35, metalness:.6}), PP = new THREE.MeshStandardMaterial({color:0x22262d, roughness:.6});
+let mo = null, moT = 0, moLast = 0, paused = false, stageSel = 0, stNow = 3, posed = false, live = [];
+const cyl = (r, len, m) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 18), m); props.add(c); return c; };
+function along(mesh, a, b){ mesh.position.copy(a).add(b).multiplyScalar(.5); const d = b.clone().sub(a); if (d.lengthSq() < 1e-8) d.set(1, 0, 0); mesh.quaternion.setFromUnitVectors(UP, d.normalize()); }
+function barbell(plates){
+  const rod = cyl(.013, 1, PS), ends = plates ? [cyl(.11, .035, PP), cyl(.11, .035, PP)] : [];
+  return (a, b) => { const d = b.clone().sub(a), len = Math.max(d.length(), .3), u = d.lengthSq() < 1e-8 ? new THREE.Vector3(1, 0, 0) : d.clone().normalize(), ext = plates ? Math.max(.22, (1.5 - len) / 2) : .12;
+    const p = a.clone().addScaledVector(u, -ext), q = b.clone().addScaledVector(u, ext); along(rod, p, q); rod.scale.set(1, p.distanceTo(q), 1);
+    if (plates){ along(ends[0], p.clone().addScaledVector(u, .05), p.clone().addScaledVector(u, .085)); along(ends[1], q.clone().addScaledVector(u, -.085), q.clone().addScaledVector(u, -.05)); } };
+}
+function dumbbell(side){
+  const h = cyl(.014, .2, PS), e1 = cyl(.045, .05, PP), e2 = cyl(.045, .05, PP), ax = new THREE.Vector3(0, 0, 1);
+  return () => { const c = handOf(rig, side), a = c.clone().addScaledVector(ax, -.1), b = c.clone().addScaledVector(ax, .1); along(h, a, b);
+    along(e1, a.clone().addScaledVector(ax, -.025), a.clone().addScaledVector(ax, .025)); along(e2, b.clone().addScaledVector(ax, -.025), b.clone().addScaledVector(ax, .025)); };
+}
+function setMotion(){
+  props.children.slice().forEach(c => { props.remove(c); c.geometry.dispose(); }); live = []; mo = null; camBase = .9; camFar = 1;
+  if (!rig) return;
+  const x = state.mode === "ex" && !state.mu ? curEx() : null, m = x && window.MOTION && window.MOTION[x.name];
+  $("stg").classList.toggle("hidden", !m);
+  if (!m){ apply(rig, REST, null); posed = false; stNow = 3; applyCam(); return; }
+  const A = solve(m.a), B = solve(m.b || m.a); let anchor = null;
+  apply(rig, A, null); if (m.plant){ anchor = {what:m.plant, at:pointOf(rig, m.plant)}; if (m.plant === "foot") anchor.at.y = .085; apply(rig, A, anchor); }
+  const at = {}; ["chest","root"].forEach(n => { at[n] = new THREE.Vector3().setFromMatrixPosition(rig.bones[n].matrixWorld); rig.group.worldToLocal(at[n]); });
+  let lo = 9, hi = -9, rad = 0; const v = new THREE.Vector3();
+  const see = (bone, x0, y0, z0) => { v.set(x0, y0, z0).applyMatrix4(rig.bones[bone].matrixWorld); rig.group.worldToLocal(v); lo = Math.min(lo, v.y); hi = Math.max(hi, v.y); rad = Math.max(rad, Math.hypot(v.x, v.z)); };
+  [A, B].forEach(P => { apply(rig, P, anchor); see("head", 0, .24, 0); see("root", 0, 0, 0); ["L","R"].forEach(sd => { const sx = sd === "L" ? 1 : -1; see("fore" + sd, .07 * sx, -.4, .08); see("foot" + sd, 0, -.08, .16); see("shin" + sd, 0, 0, 0); see("fore" + sd, 0, 0, 0); }); });
+  (m.box || []).forEach(b => { const g = new THREE.Mesh(new THREE.BoxGeometry(b[3], b[4], b[5]), PM); g.position.set(b[0], b[1], b[2]); if (b[7]) g.position.add(at[b[7]]); if (b[6]) g.rotation.x = b[6] * Math.PI / 180; props.add(g); lo = Math.min(lo, g.position.y - b[4] / 2); rad = Math.max(rad, Math.abs(g.position.z) + b[5] / 2); });
+  lo = Math.min(lo, 0); camBase = (lo + hi) / 2 + .02; camFar = Math.max(1, (hi - lo + .22) / 1.86, (2 * rad + .25) / (1.86 * camera.aspect));
+  if (m.prop === "bar" || m.prop === "rod"){ const f = barbell(m.prop === "bar"); live.push(() => f(handOf(rig, "R"), handOf(rig, "L"))); }
+  if (m.prop === "barBack"){ const f = barbell(true), a = new THREE.Vector3(), b = new THREE.Vector3(); live.push(() => { a.set(-.2, .36, -.085).applyMatrix4(rig.bones.chest.matrixWorld); b.set(.2, .36, -.085).applyMatrix4(rig.bones.chest.matrixWorld); f(rig.group.worldToLocal(a.clone()), rig.group.worldToLocal(b.clone())); }); }
+  if (m.prop === "db" || m.prop === "dbL") live.push(dumbbell("L")); if (m.prop === "db") live.push(dumbbell("R"));
+  mo = {m, A, B, anchor}; moT = 0; moLast = 0; stNow = stageSel || 1; if (m.v != null){ targetY = m.v; rotX = 0; }
+  zoom = 1; zoomTo = null; applyCam(); pose(0); paint();
+}
+function pose(k){ apply(rig, k <= 0 ? mo.A : k >= 1 ? mo.B : mix(mo.A, mo.B, k), mo.anchor); live.forEach(f => f()); posed = true; }
+function tickMotion(){
+  if (!mo) return;
+  const now = performance.now(); if (!moLast) moLast = now; if (!paused) moT += Math.min(100, now - moLast); moLast = now;
+  const t = window.__moT != null ? window.__moT : moT, c = (t % PERIOD) / PERIOD, r = c < .42 ? c / .42 : c < .52 ? 1 : c < .94 ? 1 - (c - .52) / .42 : 0;
+  const st = stageSel || (Math.floor(t / PERIOD) % 3) + 1; if (st !== stNow){ stNow = st; paint(); }
+  pose(mo.m.still ? 0 : r * r * (3 - 2 * r));
+}
+Array.prototype.forEach.call(document.querySelectorAll("#stg [data-s]"), b => b.addEventListener("click", () => { stageSel = Number(b.dataset.s); if (stageSel){ stNow = stageSel; } paint(); }));
+$("pp").addEventListener("click", function(){ paused = !paused; this.textContent = paused ? "▶" : "❚❚"; this.setAttribute("aria-label", paused ? "재생" : "멈춤"); });
+window.__motion = () => ({on:!!mo, stage:stNow, far:Math.round(camFar * 100) / 100, props:props.children.length});
+
 // ---------- 화면 ----------
 const curEx = () => A.exercises.find(x => x.name === state.ex) || null;
 function roleOf(x, id){ return !x ? null : x.prime.includes(id) ? "p" : x.syn.includes(id) ? "s" : x.stab.includes(id) ? "t" : null; }
 // 모델 색: 운동이 있으면 역할 색(주동 > 협력 > 안정), 고른 근육은 밝게
 function paint(){
   const x = state.mode === "ex" ? curEx() : null, col = {};
-  if (x) ["t","s","p"].forEach(r => { (r === "p" ? x.prime : r === "s" ? x.syn : x.stab).forEach(id => { const g = MU[id] && MU[id].g; if (g) col[g] = ROLE[r].color; }); });
+  const show = mo ? (stNow >= 3 ? "pst" : stNow === 2 ? "ps" : "p") : "pst";
+  Array.prototype.forEach.call(document.querySelectorAll("#stg [data-s]"), b => b.classList.toggle("on", Number(b.dataset.s) === stageSel));
+  [["p", ".legend .p"], ["s", ".legend .s"], ["t", ".legend .t"]].forEach(a => document.querySelector(a[1]).classList.toggle("off", show.indexOf(a[0]) < 0));
+  if (x) ["t","s","p"].forEach(r => { if (show.indexOf(r) < 0) return; (r === "p" ? x.prime : r === "s" ? x.syn : x.stab).forEach(id => { const g = MU[id] && MU[id].g; if (g) col[g] = ROLE[r].color; }); });
   const hot = state.mu && MU[state.mu] ? MU[state.mu].g : null;
   GROUPS.forEach(g => {
     const m = mat[g];
@@ -229,7 +291,7 @@ function paint(){
   });
   window.__paint = Object.assign({}, col, !x && hot ? {[hot]:"hot"} : {});
 }
-function face(part){ if (shownGuide) return; const v = {legs:.5, back:3.6, chest:.35, shoulder:.6, arms:.5, core:.3}[part]; if (v != null){ targetY = v; rotX = 0; } }
+function face(part){ if (shownGuide || mo) return; const v = {legs:.5, back:3.6, chest:.35, shoulder:.6, arms:.5, core:.3}[part]; if (v != null){ targetY = v; rotX = 0; } }
 function detail(m, x){
   const c = el("div", "card det"), h = el("h2", null, m.name); h.appendChild(el("small", null, m.en));
   const r = roleOf(x, m.id); if (r){ const t = el("em", null, ROLE[r].name); t.style.background = ROLE[r].color; h.appendChild(t); }
@@ -286,6 +348,8 @@ function draw(){
     const m = state.mu && MU[state.mu]; $("now").textContent = m ? m.name : "근육을 골라 주세요";
     if (m) out.appendChild(detail(m, null));
   }
+  const mk = (state.mode === "ex" && !state.mu && state.ex) || "";
+  if (mk !== shownMotion){ shownMotion = mk; setMotion(); }
   paint();
   const gm = state.mu && MU[state.mu] ? MU[state.mu] : null;
   if ((gm ? gm.id : null) !== shownGuide){
@@ -293,7 +357,7 @@ function draw(){
     if (mid){ targetY = gm.view != null ? gm.view : -Math.atan2(mid.x, mid.z); rotX = 0; focusY = mid.y; zoomTo = 1.9; } else if (!gm) zoomTo = 1;
   }
 }
-let shownGuide = null;
+let shownGuide = null, shownMotion = "";
 // 모델에서 근육 묶음을 눌렀을 때
 function tapGroup(g){
   const x = state.mode === "ex" ? curEx() : null;
