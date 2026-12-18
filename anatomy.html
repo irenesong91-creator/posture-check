@@ -103,14 +103,14 @@
   </div>
 </div>
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=12181839"></script>
-<script src="anatomy-motion.js?v=12181839"></script>
-<script src="anatomy-data.js?v=12181839"></script>
+<script src="app.js?v=12181953"></script>
+<script src="anatomy-motion.js?v=12181953"></script>
+<script src="anatomy-data.js?v=12181953"></script>
 <script type="module">
 import * as THREE from "three";
 import { GLTFLoader } from "./vendor/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "./vendor/jsm/libs/meshopt_decoder.module.js";
-import { buildRig, solve, mix, apply, pointOf, handOf } from "./rig.js?v=12181839";
+import { buildRig, solve, mix, apply, pointOf, handOf } from "./rig.js?v=12181953";
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const A = window.ANATOMY, MU = {}; A.muscles.forEach(m => { MU[m.id] = m; });

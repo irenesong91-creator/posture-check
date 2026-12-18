@@ -686,10 +686,10 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12181839"></script>
-<script src="keep.js?v=12181839"></script>
-<script src="change.js?v=12181839"></script>
-<script src="foods.js?v=12181839"></script>
+<script src="app.js?v=12181953"></script>
+<script src="keep.js?v=12181953"></script>
+<script src="change.js?v=12181953"></script>
+<script src="foods.js?v=12181953"></script>
 <script>
 (function(){
   "use strict";
@@ -2255,7 +2255,7 @@
   function selfRestore(){
     var k = selfKey(); if (!k) return;
     try { var d = JSON.parse(localStorage.getItem(k) || "null"); if (!d || Date.now() - d.at > 3 * 864e5){ localStorage.removeItem(k); return; }      // 사흘이 지난 건 버린다
-      if (Array.isArray(d.rows) && d.rows.length) selfRows = d.rows.slice(0, 20).map(function(r){ return {name:String(r.name || ""), kg:String(r.kg || ""), reps:String(r.reps || ""), sets:String(r.sets || ""), u:r.u === "lb" ? "lb" : "kg", sub:!!r.sub}; });
+      if (Array.isArray(d.rows) && d.rows.length) selfRows = d.rows.slice(0, 60).map(function(r){ return {name:String(r.name || ""), kg:String(r.kg || ""), reps:String(r.reps || ""), sets:String(r.sets || ""), u:r.u === "lb" ? "lb" : "kg", sub:!!r.sub}; });
       if (Array.isArray(d.cardio)) selfCardio = d.cardio.slice(0, 6).map(function(c){ return {t:CARDIO[c.t] ? c.t : "walk", min:String(c.min || ""), lv:c.lv === 0 || c.lv === 2 ? c.lv : 1, kcalM:String(c.kcalM || ""), spd:String(c.spd || ""), inc:String(c.inc || "")}; });
       if (d.note && !$("selfNote").value) $("selfNote").value = String(d.note).slice(0, 200);
       drawSelfRows(); drawCardio(); if (selfCardio.length) cardioWeight(); if (mode !== "trainer") say("smsg", "적던 내용을 다시 불러왔어요.", "var(--muted)");
@@ -2348,11 +2348,11 @@
         card.appendChild(line);
       });
       var more = el("button", "ghost more", "+ 무게 · 횟수가 다른 세트 추가"); more.type = "button";
-      more.addEventListener("click", function(){ if (selfRows.length >= 20) return; var last = selfRows[g[g.length - 1]], n = selfBlank(); n.sub = true; n.u = last.u; selfRows.splice(g[g.length - 1] + 1, 0, n); drawSelfRows(); selfKeep(); var ins = box.querySelectorAll(".wx")[gi].querySelectorAll(".wg:last-of-type input"); if (ins[0]) ins[0].focus(); });
+      more.addEventListener("click", function(){ if (selfRows.length >= 60){ say("smsg", "한 번에 60줄까지 적을 수 있어요. 여기까지 먼저 올리고 이어서 적어 주세요.", "var(--carb)"); return; } var last = selfRows[g[g.length - 1]], n = selfBlank(); n.sub = true; n.u = last.u; selfRows.splice(g[g.length - 1] + 1, 0, n); drawSelfRows(); selfKeep(); var ins = box.querySelectorAll(".wx")[gi].querySelectorAll(".wg:last-of-type input"); if (ins[0]) ins[0].focus(); });
       card.appendChild(more); box.appendChild(card);
     });
   }
-  $("selfAddRow").addEventListener("click", function(){ if (selfRows.length >= 20) return; selfRows.push(selfBlank()); drawSelfRows(); var c = $("selfRows").querySelectorAll(".wx"), ins = c[c.length - 1].querySelector(".nm"); if (ins) ins.focus(); });
+  $("selfAddRow").addEventListener("click", function(){ if (selfRows.length >= 60){ say("smsg", "한 번에 60줄까지 적을 수 있어요. 여기까지 먼저 올리고 이어서 적어 주세요.", "var(--carb)"); return; } selfRows.push(selfBlank()); drawSelfRows(); var c = $("selfRows").querySelectorAll(".wx"), ins = c[c.length - 1].querySelector(".nm"); if (ins) ins.focus(); });
   drawSelfRows();
   $("selfNote").addEventListener("input", selfKeep);
   function selfItemText(x){
@@ -2368,7 +2368,7 @@
     var items = selfRows.filter(function(r){ return [r.name, r.kg, r.reps, r.sets].some(function(v){ return String(v || "").trim(); }); }).map(function(r){ return {name:(r.name || "").trim() || "운동", kg:String(r.kg || "").trim(), reps:String(r.reps || "").trim(), sets:String(r.sets || "").trim(), u:r.u === "lb" ? "lb" : "kg", sub:!!r.sub}; });
     var lastNm = "운동"; items.forEach(function(it, i){ if (it.sub && i > 0) it.name = lastNm; else { delete it.sub; lastNm = it.name; } });      // 세트만 적은 줄은 윗줄 종목 이름을 물려받는다
     selfCardio.forEach(function(c){ var m = cnum(c.min), k = cardioKcal(c); if (!(m > 0) && !k) return; var it = {name:CARDIO[c.t][0].replace(/ \(.*\)$/, ""), cardio:true, min:m > 0 ? String(Math.round(m)) : "", lv:LVN[c.lv]}; if (SPD[c.t]){ if (cnum(c.spd) > 0){ it.spd = String(cnum(c.spd)); delete it.lv; } if (cnum(c.inc) > 0) it.inc = String(cnum(c.inc)); } if (k){ it.kcal = String(k); if (!(cnum(c.kcalM) > 0)) it.est = true; } items.push(it); });
-    items = planItems().concat(items).slice(0, 40);      // 「내가 계획한 운동」에서 체크한 세트가 먼저 들어간다
+    items = planItems().concat(items).slice(0, 100);      // 「내가 계획한 운동」에서 체크한 세트가 먼저 들어간다
     var note = $("selfNote").value.trim();
     if (!selfBlob && !items.length && !note){ say("smsg", "무게 · 횟수 · 세트 중 하나라도 적거나, 메모나 사진을 남겨주세요.", "var(--carb)"); return; }
     selfBusy = true; say("smsg", "올리는 중…");
