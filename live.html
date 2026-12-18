@@ -103,6 +103,11 @@
   .rest small{color:var(--warm);font-weight:700;font-size:12.5px;flex:none} .rest b{flex:1;font-size:24px;color:var(--warm);font-variant-numeric:tabular-nums;letter-spacing:.01em}
   .rest button{flex:none;min-height:36px;padding:4px 12px;font-size:12.5px;color:var(--muted)}
   .rest.long b{color:var(--bad)}
+  #anBtn{position:fixed;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:60;width:56px;height:56px;border-radius:50%;border:2px solid var(--accent);background:#171a1f;color:var(--accent);font-weight:800;font-size:12.5px;line-height:1.15;box-shadow:0 4px 14px rgba(0,0,0,.55);cursor:pointer;touch-action:none;padding:0}
+  #anView{position:fixed;inset:0;z-index:90;background:#0e1013;display:flex;flex-direction:column}
+  #anView .anb{flex:none;display:flex;align-items:center;gap:8px;padding:8px 10px 8px 14px;border-bottom:1px solid var(--line)} #anView .anb b{flex:1;font-size:16px}
+  #anView .anb button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--text);font-weight:700;font-size:14.5px;cursor:pointer}
+  #anView iframe{flex:1;width:100%;border:0;background:#0e1013}
   .bfb{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px}
   .bfx{width:100%;max-width:400px;max-height:calc(100vh - 32px);overflow:auto;background:#1d2127;border:1px solid #2f3540;border-radius:18px;padding:18px 16px 14px;box-shadow:0 12px 40px rgba(0,0,0,.6)}
   .bfx h2{font-size:17px;margin:0 0 2px} .bfx .sub{color:var(--muted);font-size:12.5px;margin-bottom:10px}
@@ -179,8 +184,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="media.js?v=1"></script>
-<script src="track.js?v=12181227"></script>
-<script src="app.js?v=12181227"></script>
+<script src="track.js?v=12181834"></script>
+<script src="app.js?v=12181834"></script>
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
@@ -666,6 +671,30 @@
       });
     });
   }).then(null, function(e){ note("회원 정보를 불러오지 못했어요. 회원 화면에서 다시 들어와 주세요.", true); });
+})();
+</script>
+<button type="button" id="anBtn" aria-label="근육 보기">근육<br>보기</button>
+<div id="anView" class="hidden" role="dialog" aria-label="근육 공부"><div class="anb"><b>근육 보기</b><button type="button" id="anClose">✕ 닫기</button></div></div>
+<script>
+// 수업을 기록하다가 근육(기시 · 정지 · 동작)을 바로 보여주는 떠 있는 버튼. 닫으면 기록하던 화면 그대로 돌아온다
+(function(){
+  var btn = document.getElementById("anBtn"), view = document.getElementById("anView"), moved = false, start = null;
+  function open(){
+    var nm = document.getElementById("eName"), on = nm && !document.getElementById("panel").classList.contains("hidden") ? (nm.textContent || "").trim() : "";
+    var f = document.createElement("iframe"); f.title = "근육 공부"; f.src = "anatomy.html?embed=1" + (on ? "&ex=" + encodeURIComponent(on) : "");
+    view.appendChild(f); view.classList.remove("hidden"); document.body.style.overflow = "hidden";
+  }
+  function close(){ var f = view.querySelector("iframe"); if (f) f.remove(); view.classList.add("hidden"); document.body.style.overflow = ""; }
+  // 손가락으로 끌어 자리를 옮길 수 있다 (입력 칸을 가릴 때)
+  btn.addEventListener("pointerdown", function(e){ start = {x:e.clientX, y:e.clientY, l:btn.offsetLeft, t:btn.offsetTop}; moved = false; try{ btn.setPointerCapture(e.pointerId); }catch(_){} });
+  btn.addEventListener("pointermove", function(e){
+    if (!start) return; var dx = e.clientX - start.x, dy = e.clientY - start.y; if (!moved && Math.hypot(dx, dy) < 8) return; moved = true;
+    btn.style.left = Math.max(4, Math.min(window.innerWidth - 60, start.l + dx)) + "px"; btn.style.top = Math.max(4, Math.min(window.innerHeight - 60, start.t + dy)) + "px"; btn.style.right = "auto"; btn.style.bottom = "auto";
+  });
+  btn.addEventListener("pointerup", function(){ var m = moved; start = null; if (!m) open(); });
+  btn.addEventListener("pointercancel", function(){ start = null; });
+  btn.addEventListener("keydown", function(e){ if (e.key === "Enter" || e.key === " "){ e.preventDefault(); open(); } });
+  document.getElementById("anClose").addEventListener("click", close);
 })();
 </script>
 </body>

@@ -73,6 +73,7 @@
   .det .ex{margin-top:12px;font-size:13.5px;color:var(--muted);line-height:1.6} .det .ex b{color:var(--text)}
   .det .ex button{background:transparent;border:0;color:var(--text);font-weight:700;font-size:14px;padding:4px 0;margin-right:10px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
   .foot{color:var(--muted);font-size:12.5px;line-height:1.6;margin-top:16px;word-break:keep-all}
+  body.embed .top{display:none} body.embed .wrap{padding-top:8px}
   .gate{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:30px 16px;text-align:center;color:var(--muted);font-size:15px;line-height:1.6}
 </style>
 </head>
@@ -102,19 +103,20 @@
   </div>
 </div>
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=12181227"></script>
-<script src="anatomy-motion.js?v=12181227"></script>
-<script src="anatomy-data.js?v=12181227"></script>
+<script src="app.js?v=12181834"></script>
+<script src="anatomy-motion.js?v=12181834"></script>
+<script src="anatomy-data.js?v=12181834"></script>
 <script type="module">
 import * as THREE from "three";
 import { GLTFLoader } from "./vendor/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "./vendor/jsm/libs/meshopt_decoder.module.js";
-import { buildRig, solve, mix, apply, pointOf, handOf } from "./rig.js?v=12181227";
+import { buildRig, solve, mix, apply, pointOf, handOf } from "./rig.js?v=12181834";
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const A = window.ANATOMY, MU = {}; A.muscles.forEach(m => { MU[m.id] = m; });
 const GROUPS = ["glute","quad","ham","adductor","calf","legs_etc","trap","lat","erector","back_etc","pec","delt_f","delt_m","delt_r","cuff","biceps","triceps","forearm","abs","oblique"];
 const ROLE = {p:{name:"주동근", sub:"움직임을 만드는 근육", color:"#f2675a"}, s:{name:"협력근", sub:"주동근을 돕는 근육", color:"#f5a742"}, t:{name:"안정근", sub:"관절 · 자세를 고정하는 근육", color:"#4f8df7"}};
+if (new URLSearchParams(location.search).get("embed")) document.body.classList.add("embed");
 const state = {mode:"ex", part:"legs", ex:null, mu:null, q:""};
 
 // ---------- 3D 모델 ----------
@@ -378,6 +380,12 @@ function deny(t){ $("gate").textContent = t; }
     if (!s){ location.replace("members.html"); return; }
     return App.trainerStatus().then(v => {
       if (v !== "owner" && v !== "ok") return deny("트레이너만 볼 수 있는 화면이에요.");
+      const qs = new URLSearchParams(location.search), want = (qs.get("ex") || "").replace(/\s+/g, "").toLowerCase();
+      if (want){                                       // 수업 모드에서 열었을 때: 지금 기록 중인 종목과 이름이 맞는 운동을 바로 연다
+        const nm = e => e.name.replace(/\(.*?\)/g, "").replace(/\s+/g, "").toLowerCase();
+        const hit = A.exercises.find(e => nm(e) === want) || A.exercises.find(e => want.indexOf(nm(e)) >= 0 || nm(e).indexOf(want) >= 0);
+        if (hit){ state.ex = hit.name; state.part = hit.part; }
+      }
       $("gate").remove(); $("main").classList.remove("hidden"); resize(); draw();
     });
   }).then(null, () => deny("확인하지 못했어요. 새로고침해 주세요."));
