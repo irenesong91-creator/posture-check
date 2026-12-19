@@ -103,6 +103,29 @@
   .rest small{color:var(--warm);font-weight:700;font-size:12.5px;flex:none} .rest b{flex:1;font-size:24px;color:var(--warm);font-variant-numeric:tabular-nums;letter-spacing:.01em}
   .rest button{flex:none;min-height:36px;padding:4px 12px;font-size:12.5px;color:var(--muted)}
   .rest.long b{color:var(--bad)}
+  #linkBtn{width:100%;min-height:46px;margin:2px 0 10px;border:1.5px dashed var(--accent);color:var(--accent);background:transparent;font-weight:800;font-size:15px;border-radius:12px}
+  .gtag{display:inline-block;background:var(--accent);color:#10130a;font-weight:800;font-size:12.5px;border-radius:999px;padding:4px 10px;white-space:nowrap}
+  #gPick{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;background:rgba(255,255,255,.02)}
+  #gPick .gh{display:flex;align-items:center;gap:8px;margin-bottom:8px} #gPick .gh b{flex:1;font-size:16px}
+  #gQ{width:100%;min-height:48px;font-size:16px;border-color:var(--accent)}
+  #gPick .hd{font-size:12.5px;color:var(--muted);font-weight:700;margin:12px 2px 2px}
+  #gPick .pk{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:4px 4px;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;font-size:15.5px;font-weight:700;text-align:left;color:var(--text)}
+  #gPick .pk u{text-decoration:none;width:24px;height:24px;border-radius:7px;border:1.5px solid #3a4150;flex:none;display:flex;align-items:center;justify-content:center;font-size:14px;color:#10130a}
+  #gPick .pk.on u{background:var(--accent);border-color:var(--accent)} #gPick .pk small{margin-left:auto;color:var(--muted);font-size:12.5px;font-weight:600;white-space:nowrap}
+  #gPick .rule{font-size:12.5px;line-height:1.7;color:var(--muted);background:rgba(200,242,81,.06);border:1px solid #3d4a1c;border-radius:12px;padding:9px 11px;margin:10px 0}
+  #gPick .rule b{color:var(--text)} #gGo{width:100%;min-height:52px;font-size:16px}
+  #gPanel .gx{border-left:3px solid var(--accent);padding-left:10px;margin-bottom:4px}
+  #gPanel .gx .ex{display:flex;align-items:center;gap:8px;margin-bottom:6px} #gPanel .gx .ex em{font-style:normal;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#10130a;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center;flex:none}
+  #gPanel .gx .ex b{font-size:16.5px;flex:1;min-width:0} #gPanel .gx .ex small{font-size:12px;color:var(--muted);white-space:nowrap}
+  #gPanel .gin{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  #gPanel .gin .step input{font-size:21px} #gPanel .gin .step .rl{display:flex;align-items:center;padding:0 10px;font-size:13px;color:var(--muted);border-left:1px solid var(--line)}
+  #gPanel .arrow{text-align:center;color:var(--accent);font-size:12.5px;font-weight:700;margin:4px 0 8px}
+  #gDone{width:100%;min-height:54px;font-size:17px;margin-top:8px}
+  #gRest{display:flex;align-items:center;gap:10px;background:#12160a;border:1px solid #3d4a1c;border-radius:12px;padding:9px 12px;font-size:13.5px;margin-top:8px;color:var(--muted)} #gRest b{color:var(--accent);font-size:18px;margin-left:auto;font-variant-numeric:tabular-nums}
+  #gRounds .rd{display:grid;grid-template-columns:56px 1fr 36px;gap:8px;padding:9px 0;border-top:1px solid var(--line);font-size:14px;align-items:center;font-variant-numeric:tabular-nums} #gRounds .rd:first-child{border-top:0}
+  #gRounds .rd b{color:var(--accent);font-size:13px} #gRounds .rd span{line-height:1.7} #gRounds .rd u{text-decoration:none;white-space:nowrap;display:inline-block;margin-right:8px} #gRounds .rd i{font-style:normal;color:var(--muted);font-size:12.5px;margin:0 4px 0 2px} #gRounds .rd em{font-style:normal;color:var(--muted);font-size:12px;display:block}
+  #gRounds .rd button{min-height:36px;width:36px;padding:0;color:var(--muted);font-size:17px}
+  #gUn{min-height:40px;padding:0 12px;font-size:13.5px;color:var(--accent);border-color:rgba(200,242,81,.5)}
   #anBtn{position:fixed;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:60;width:56px;height:56px;border-radius:50%;border:2px solid var(--accent);background:#171a1f;color:var(--accent);font-weight:800;font-size:12.5px;line-height:1.15;box-shadow:0 4px 14px rgba(0,0,0,.55);cursor:pointer;touch-action:none;padding:0}
   #anView{position:fixed;inset:0;z-index:90;background:#0e1013;display:flex;flex-direction:column}
   #anView .anb{flex:none;display:flex;align-items:center;gap:8px;padding:8px 10px 8px 14px;border-bottom:1px solid var(--line)} #anView .anb b{flex:1;font-size:16px}
@@ -163,6 +186,14 @@
       <div class="tpick hidden" id="pTrk2">찍어 둔 영상으로 측정하기<input type="file" id="tIn2" accept="video/*" aria-label="궤적을 측정할 영상을 갤러리에서 고르기"></div>
       <div id="pMsg" class="muted" style="margin:-4px 0 10px;min-height:0"></div>
       <div id="eRec"></div>
+      <button type="button" id="linkBtn">🔗 다른 종목과 묶기</button>
+      <div id="gPick" class="hidden">
+        <div class="gh"><b>같이 할 종목 고르기</b><span class="gtag" id="gKind"></span></div>
+        <input id="gQ" type="search" maxlength="30" placeholder="종목 이름 찾기 · 초성도 돼요 (ㄹㄱ)" aria-label="같이 할 종목 찾기" autocomplete="off" enterkeyhint="search">
+        <div id="gList"></div>
+        <div class="rule"><b>2종목 · 같은 부위</b> → 컴파운드세트<br><b>2종목 · 다른 부위</b> → 슈퍼세트<br><b>3종목</b> → 트라이세트　<b>4종목 이상</b> → 자이언트세트</div>
+        <button type="button" class="primary" id="gGo">묶어서 시작</button>
+      </div>
       <div class="seg" id="eEq" role="group" aria-label="무게 종류"></div>
       <div class="inp">
         <div><label for="kg">무게</label><div class="step"><button type="button" id="kgDn" aria-label="무게 줄이기">−</button><input id="kg" type="text" inputmode="decimal" maxlength="6" placeholder="-"><button type="button" id="kgU" class="u" aria-label="무게 단위">kg</button><button type="button" id="kgUp" aria-label="무게 늘리기">+</button></div></div>
@@ -178,14 +209,24 @@
     </div>
   </div>
 </div>
+<div id="gPanel" class="hidden"><div>
+  <div class="card">
+    <div class="ename"><h2 id="gName"></h2><button id="gUn" type="button">묶기 풀기</button><button id="gToList" type="button">← 종목 목록</button></div>
+    <div class="muted" id="gNow" style="font-weight:700;margin-bottom:10px"></div>
+    <div id="gEx"></div>
+    <button class="primary" id="gDone" type="button">라운드 완료</button>
+    <div id="gRest"><span id="gRestMsg">휴식은 라운드가 끝난 뒤에만 시작해요</span><b id="gRestT"></b></div>
+  </div>
+  <div class="card" id="gRoundsCard"><div id="gRounds"></div></div>
+</div></div>
 <div class="foot hidden" id="foot"><div class="in">
   <div class="cam" id="camBtn" role="button" aria-label="동작 사진 찍기">📷<input type="file" id="mIn" accept="image/*" capture="environment" aria-label="동작 사진 바로 찍기"></div>
   <div class="sum" id="sum"></div><button class="primary" id="endBtn" type="button">수업 끝</button></div></div>
 
 <script src="vendor/supabase.js"></script>
 <script src="media.js?v=1"></script>
-<script src="track.js?v=12181953"></script>
-<script src="app.js?v=12181953"></script>
+<script src="track.js?v=12191042"></script>
+<script src="app.js?v=12191042"></script>
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
@@ -229,6 +270,7 @@
   var member = null, today = ymd(new Date()), list = [], part = "하체", editing = false;
   var prog = {id:null, data:{}}, log = [];          // log: 오늘 한 것 [{name, m, eq, u, note, also, sets:[{kg, reps}]}]
   var hist = {}, cur = null, lastU = "kg", media = [], query = "";
+  var GK = {compound:"컴파운드세트", super:"슈퍼세트", tri:"트라이세트", giant:"자이언트세트"};
 
   // ---------- 지난 기록: 종목 이름별 최고 기록과 가장 최근 수업 ----------
   function toKg(v, u){ return u === "lb" ? v * 0.45359237 : v; }
@@ -265,6 +307,7 @@
         if (!(r.sub && e)){ e = {name:r.name, m:k, eq:EQ[r.eq] ? r.eq : "plate", u:r.u === "lb" ? "lb" : "kg", note:r.note || "", also:r.also || [], sets:[]}; out.push(e); }
         var n = Math.max(1, Math.min(20, parseInt(r.sets, 10) || 1)), u = r.u === "lb" ? "lb" : "kg";
         for (var i = 0; i < n; i++){ var st0 = {kg:String(r.kg || ""), reps:String(r.reps || ""), u:u}; if (r.add && r.add.n > 0) st0.add = {n:+r.add.n, w:+r.add.w || 0}; e.sets.push(st0); }
+        if (!r.sub && r.grp && r.grp.id) e.grp = {id:String(r.grp.id), k:GK[r.grp.k] ? r.grp.k : "super", i:+r.grp.i || 0, s:Math.max(0, +r.grp.s || 0)};
         if (!r.sub && Array.isArray(r.rests)) e._rests = r.rests;
         if (!r.sub && Array.isArray(r.memos)) e._memos = r.memos;
         if (!r.sub && Array.isArray(r.drops)) e._drops = r.drops;
@@ -286,6 +329,7 @@
         if (last && last.kg === s.kg && last.reps === s.reps && last.u === (s.u || e.u) && adKey(last.add) === adKey(s.add)) last.sets = String((+last.sets) + 1);
         else { rows.push({name:e.name, kg:s.kg, reps:s.reps, sets:"1", u:s.u || e.u, eq:e.eq, note:rows.length ? "" : (e.note || ""), also:(e.also || []).slice(), sub:rows.length > 0}); if (s.add && s.add.n > 0) rows[rows.length - 1].add = {n:s.add.n, w:s.add.w}; }      // add: 스택에 꽂은 보조 추 (kg 에는 이미 더해져 있다)
       });
+      if (e.grp) rows[0].grp = {id:e.grp.id, k:e.grp.k, i:e.grp.i, s:e.grp.s};      // 묶음 세트(컴파운드 · 슈퍼 · 트라이 · 자이언트): 같은 id 끼리 한 묶음, s = 묶기 전에 따로 한 세트 수
       if (e.sets.some(function(s){ return s.rest > 0; })) rows[0].rests = e.sets.map(function(s){ return s.rest > 0 ? s.rest : 0; });      // 세트 앞에 쉰 시간(초)
       if (e.sets.some(function(s){ return s.drops && s.drops.length; })) rows[0].drops = e.sets.map(function(s){ return s.drops || []; });      // 세트별 드랍 (회원에게도 보인다)
       if (e.sets.some(function(s){ return s.memo; })) rows[0].memos = e.sets.map(function(s){ return s.memo || ""; });      // 세트별 메모 (회원에게도 보인다)
@@ -325,10 +369,11 @@
     items.forEach(function(x){
       var e = entry(x.name), n = e ? e.sets.length : 0, h = hist[norm(x.name)];
       var b = el("button", n ? "done" : null); b.type = "button"; b.appendChild(document.createTextNode(x.name));
-      b.appendChild(el("small", null, (qn ? x.part + " · " : "") + (n ? "오늘 " + n + "세트" : h && h.best ? "최고 " + setText(h.best.kg, h.best.u, h.best.reps) : "기록 없음")));
+      b.appendChild(el("small", null, (e && e.grp ? "🔗 " + GK[e.grp.k] + " · " : "") + (qn ? x.part + " · " : "") + (n ? "오늘 " + n + "세트" : h && h.best ? "최고 " + setText(h.best.kg, h.best.u, h.best.reps) : "기록 없음")));
       if (editing){ var rm = el("span", "rm", "×"); rm.setAttribute("aria-hidden", "true"); b.appendChild(rm); b.setAttribute("aria-label", x.name + " 목록에서 빼기"); }
       b.addEventListener("click", function(){
         if (editing){ list = list.filter(function(y){ return y !== x; }); saveList(); drawParts(); drawGrid(); return; }
+        if (e && e.grp){ openGroup(e.grp.id); return; }
         openEx(x);
       });
       box.appendChild(b);
@@ -347,7 +392,7 @@
       var b = el("button"); b.type = "button"; b.appendChild(document.createTextNode(e.name));
       var kinds = {}; e.sets.forEach(function(s){ var t = setText(s.kg, s.u || e.u, s.reps); kinds[t] = (kinds[t] || 0) + 1; });
       b.appendChild(el("span", null, Object.keys(kinds).map(function(t){ return t + (kinds[t] > 1 ? " × " + kinds[t] + "세트" : ""); }).join(" / ")));
-      b.addEventListener("click", function(){ openEx({name:e.name, part:part, m:e.m}); });
+      b.addEventListener("click", function(){ if (e.grp){ openGroup(e.grp.id); return; } openEx({name:e.name, part:part, m:e.m}); });
       box.appendChild(b);
     });
     drawSum();
@@ -373,7 +418,8 @@
   function openEx(x){
     var e = entry(x.name), h = hist[norm(x.name)];
     cur = e || {name:x.name, m:x.m || guessM(x.part, x.name), eq:(h && EQ[h.eq] ? h.eq : guessEq(x.name)), u:lastU, note:"", also:[], sets:[], fresh:true};
-    $("pick").classList.add("hidden"); $("panel").classList.remove("hidden"); $("eName").textContent = cur.name; editing = false; note("");
+    $("pick").classList.add("hidden"); $("gPanel").classList.add("hidden"); $("panel").classList.remove("hidden"); $("eName").textContent = cur.name; editing = false; note("");
+    $("gPick").classList.add("hidden"); $("linkBtn").classList.remove("hidden");
     var rec = $("eRec"); rec.textContent = "";
     if (h && (h.best || h.last)){
       var g = el("div", "rec");
@@ -489,6 +535,7 @@
     $("rest").classList.toggle("hidden", !on); $("rest").classList.toggle("long", on && sec >= 180);
     if (on) $("restT").textContent = mmss(sec);
     var rt = $("sum").querySelector(".rt"); if (rt) rt.textContent = on ? "휴식 " + mmss(sec) : "";
+    $("gRestT").textContent = on ? mmss(sec) : ""; $("gRestMsg").textContent = on ? "휴식 중" : "휴식은 라운드가 끝난 뒤에만 시작해요";
   }
   setInterval(restTick, 1000);
   $("restOff").addEventListener("click", function(){
@@ -512,6 +559,107 @@
     if (took) st.rest = took;      // 같은 종목의 앞 세트 뒤에 쉰 시간만 적는다 (종목을 바꾸는 시간은 빼고)
     cur.sets.push(st); restStart();
     drawSets(); save();
+  });
+  // ---------- 묶음 세트: 여러 종목을 쉬지 않고 이어서 하는 것. 한 화면에서 라운드 단위로 기록한다 ----------
+  $("panel").parentNode.appendChild($("gPanel"));      // 종목 화면과 같은 자리에 놓는다
+  var CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+  function cho(t){ var o = ""; for (var i = 0; i < t.length; i++){ var c = t.charCodeAt(i) - 0xAC00; o += c >= 0 && c < 11172 ? CHO.charAt(Math.floor(c / 588)) : t.charAt(i); } return o; }
+  function partOf(name){ var k = norm(name), x = list.filter(function(y){ return norm(y.name) === k; })[0]; return x ? x.part : null; }
+  function kindOf(names){ var n = names.length; if (n >= 4) return "giant"; if (n === 3) return "tri"; var a = partOf(names[0]), b = partOf(names[1]); return a && a === b ? "compound" : "super"; }
+  function members(id){ return log.filter(function(e){ return e.grp && e.grp.id === id; }).sort(function(a, b){ return a.grp.i - b.grp.i; }); }
+  var gSel = [], gCur = null, gU = {};
+  function drawPick(){
+    var names = [cur.name].concat(gSel), box = $("gList"), qn = norm($("gQ").value), myPart = partOf(cur.name); box.textContent = "";
+    $("gKind").textContent = gSel.length ? GK[kindOf(names)] : "종목을 골라 주세요"; $("gKind").style.opacity = gSel.length ? "" : ".45";
+    $("gGo").textContent = gSel.length ? names.length + "종목 묶어서 시작" : "묶어서 시작"; $("gGo").disabled = !gSel.length;
+    var pool = list.filter(function(x){ return norm(x.name) !== norm(cur.name); });
+    if (qn) pool = pool.filter(function(x){ var n = norm(x.name); return n.indexOf(qn) >= 0 || cho(n).indexOf(qn) >= 0; });
+    var seen = {}; pool = pool.filter(function(x){ var k = norm(x.name); if (seen[k]) return false; seen[k] = 1; return true; }).sort(function(a, b){ return a.name.localeCompare(b.name, "ko"); });
+    var row = function(x, sub){
+      var on = gSel.indexOf(x.name) >= 0, b = el("button", "pk" + (on ? " on" : "")); b.type = "button"; b.setAttribute("aria-pressed", on ? "true" : "false");
+      b.appendChild(el("u", null, on ? "✓" : "")); b.appendChild(document.createTextNode(x.name));
+      var h = hist[norm(x.name)], e2 = entry(x.name);
+      b.appendChild(el("small", null, e2 && e2.grp ? "다른 묶음에 있음" : sub ? x.part : h && h.last ? "지난 수업 " + setText(h.last.rows[0].kg, h.last.rows[0].u) : "기록 없음"));
+      b.addEventListener("click", function(){
+        if (e2 && e2.grp){ note("「" + x.name + "」은(는) 이미 다른 묶음에 들어 있어요.", true); return; }
+        var i = gSel.indexOf(x.name); if (i >= 0) gSel.splice(i, 1); else { if (gSel.length >= 5){ note("한 번에 6종목까지 묶을 수 있어요.", true); return; } gSel.push(x.name); } note(""); drawPick();
+      });
+      box.appendChild(b);
+    };
+    var picked = pool.filter(function(x){ return gSel.indexOf(x.name) >= 0; }), same = pool.filter(function(x){ return x.part === myPart; }), other = pool.filter(function(x){ return x.part !== myPart; });
+    if (qn){ if (!pool.length) box.appendChild(el("div", "hd", "찾는 종목이 없어요.")); pool.forEach(function(x){ row(x, true); }); return; }
+    if (same.length){ box.appendChild(el("div", "hd", (myPart || "") + " · 같은 부위")); same.forEach(function(x){ row(x); }); }
+    var oth = other.filter(function(x){ return gSel.indexOf(x.name) >= 0; });
+    box.appendChild(el("div", "hd", "다른 부위는 위 칸에서 검색해 주세요" + (oth.length ? "" : " (예: ㄹㄱㅋ → 레그컬)"))); oth.forEach(function(x){ row(x, true); });
+  }
+  $("linkBtn").addEventListener("click", function(){ var open = $("gPick").classList.contains("hidden"); $("gPick").classList.toggle("hidden", !open); if (open){ gSel = []; $("gQ").value = ""; drawPick(); } });
+  $("gQ").addEventListener("input", drawPick);
+  $("gQ").addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); this.blur(); } });
+  $("gGo").addEventListener("click", function(){
+    if (!gSel.length) return;
+    var names = [cur.name].concat(gSel), id = Math.random().toString(36).slice(2, 8), k = kindOf(names);
+    names.forEach(function(n, i){
+      var e = entry(n);
+      if (!e){ var x = list.filter(function(y){ return norm(y.name) === norm(n); })[0] || {name:n, part:part}, h = hist[norm(n)];
+        e = norm(n) === norm(cur.name) ? cur : {name:x.name, m:x.m || guessM(x.part, x.name), eq:(h && EQ[h.eq] ? h.eq : guessEq(x.name)), u:lastU, note:"", also:[], sets:[]};
+        delete e.fresh; log.push(e); }
+      e.grp = {id:id, k:k, i:i, s:e.sets.length};
+    });
+    restStop(); openGroup(id); save();
+  });
+  function gSeed(e){ var h = hist[norm(e.name)], ls = e.sets[e.sets.length - 1]; return ls || (h && h.last && h.last.rows[0]) || null; }
+  function openGroup(id){
+    var ms = members(id); if (ms.length < 2){ ms.forEach(function(e){ delete e.grp; }); drawParts(); drawGrid(); return; }
+    gCur = id; cur = null; $("pick").classList.add("hidden"); $("panel").classList.add("hidden"); $("gPanel").classList.remove("hidden"); editing = false; note("");
+    $("gName").textContent = GK[ms[0].grp.k] || "묶음 세트";
+    var box = $("gEx"); box.textContent = ""; gU = {};
+    ms.forEach(function(e, i){
+      var sd = gSeed(e), h = hist[norm(e.name)], u = sd && sd.u === "lb" ? "lb" : sd && sd.u === "kg" ? "kg" : e.u; gU[i] = u;
+      var gx = el("div", "gx"), hd = el("div", "ex"); hd.appendChild(el("em", null, String(i + 1))); hd.appendChild(el("b", null, e.name));
+      hd.appendChild(el("small", null, h && h.last ? "지난 " + setText(h.last.rows[0].kg, h.last.rows[0].u, h.last.rows[0].reps) : "첫 기록")); gx.appendChild(hd);
+      var gin = el("div", "gin"), a = el("div", "step"), b = el("div", "step"), kg = el("input"), ub = el("button", "u" + (u === "lb" ? " lb" : ""), u), rp = el("input");
+      kg.type = rp.type = "text"; kg.inputMode = "decimal"; rp.inputMode = "numeric"; kg.maxLength = 6; rp.maxLength = 4; kg.placeholder = rp.placeholder = "-"; kg.className = "gkg"; rp.className = "grp";
+      kg.value = sd ? sd.kg || "" : ""; rp.value = sd ? sd.reps || "" : ""; kg.setAttribute("aria-label", e.name + " 무게"); rp.setAttribute("aria-label", e.name + " 횟수"); ub.type = "button"; ub.setAttribute("aria-label", e.name + " 무게 단위");
+      ub.addEventListener("click", function(){ gU[i] = gU[i] === "lb" ? "kg" : "lb"; lastU = gU[i]; ub.textContent = gU[i]; ub.className = "u" + (gU[i] === "lb" ? " lb" : ""); });
+      [kg, rp].forEach(function(n){ n.addEventListener("focus", function(){ n.select(); }); });
+      a.appendChild(kg); a.appendChild(ub); b.appendChild(rp); b.appendChild(el("span", "rl", "회")); gin.appendChild(a); gin.appendChild(b); gx.appendChild(gin); box.appendChild(gx);
+      if (i < ms.length - 1) box.appendChild(el("div", "arrow", "↓ 쉬지 않고 바로"));
+    });
+    drawRounds(); window.scrollTo(0, 0);
+  }
+  function rounds(ms){ return Math.max.apply(null, ms.map(function(e){ return Math.max(0, e.sets.length - e.grp.s); })); }
+  function drawRounds(){
+    var ms = members(gCur), n = rounds(ms), box = $("gRounds"); box.textContent = "";
+    $("gNow").textContent = (n + 1) + "라운드 기록 중 · " + ms.length + "종목"; $("gDone").textContent = (n + 1) + "라운드 완료"; $("gRoundsCard").classList.toggle("hidden", !n);
+    for (var r = 0; r < n; r++){ (function(r){
+      var row = el("div", "rd"), sp = el("span"); row.appendChild(el("b", null, (r + 1) + "라운드"));
+      ms.forEach(function(e, i){ var st = e.sets[e.grp.s + r]; var one = el("u"); one.appendChild(el("i", null, "①②③④⑤⑥".charAt(i))); one.appendChild(document.createTextNode(st ? setText(st.kg, st.u || e.u, st.reps) : "-")); sp.appendChild(one); sp.appendChild(document.createTextNode(" ")); });
+      var first = ms[0].sets[ms[0].grp.s + r]; if (first && first.rest > 0) sp.appendChild(el("em", null, "앞 라운드 뒤 휴식 " + mmss(first.rest)));
+      row.appendChild(sp);
+      var x = el("button", null, "×"); x.type = "button"; x.setAttribute("aria-label", (r + 1) + "라운드 지우기");
+      x.addEventListener("click", function(){ ms.forEach(function(e){ if (e.sets.length > e.grp.s + r) e.sets.splice(e.grp.s + r, 1); }); drawRounds(); save(); });
+      row.appendChild(x); box.appendChild(row);
+    })(r); }
+    drawSum();
+  }
+  $("gDone").addEventListener("click", function(){
+    var ms = members(gCur), kgs = $("gEx").querySelectorAll(".gkg"), rps = $("gEx").querySelectorAll(".grp"), vals = [], any = false;
+    ms.forEach(function(e, i){ var w = num(kgs[i].value), rp = num(rps[i].value); vals.push([w, rp]); if (w != null || rp != null) any = true; });
+    if (!any){ note("무게나 횟수를 적어주세요.", true); return; }
+    note(""); var n = rounds(ms), took = n ? restTake() : 0;
+    ms.forEach(function(e, i){
+      while (e.sets.length < e.grp.s + n) e.sets.push({kg:"", reps:"", u:gU[i]});      // 라운드 번호가 어긋나지 않게 빈 칸을 채운다
+      var st = {kg:vals[i][0] == null || vals[i][0] === 0 ? "" : fmt(vals[i][0]), reps:vals[i][1] == null || vals[i][1] === 0 ? "" : fmt(vals[i][1]), u:gU[i]}; if (i === 0 && took) st.rest = took;
+      e.u = gU[i]; e.sets.push(st);
+    });
+    restStart(); drawRounds(); save();
+  });
+  function leaveGroup(){ gCur = null; $("gPanel").classList.add("hidden"); $("pick").classList.remove("hidden"); drawParts(); drawGrid(); }
+  $("gToList").addEventListener("click", leaveGroup);
+  var unArm = false;
+  $("gUn").addEventListener("click", function(){
+    if (!unArm){ unArm = true; this.textContent = "한 번 더 누르면 풀려요"; var b = this; setTimeout(function(){ unArm = false; b.textContent = "묶기 풀기"; }, 3000); return; }
+    unArm = false; this.textContent = "묶기 풀기"; members(gCur).forEach(function(e){ delete e.grp; }); save(); leaveGroup();      // 기록한 세트는 종목마다 그대로 남는다
   });
   $("toList").addEventListener("click", function(){ $("panel").classList.add("hidden"); $("pick").classList.remove("hidden"); cur = null; drawParts(); drawGrid(); });
 
