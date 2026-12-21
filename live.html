@@ -225,8 +225,8 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="media.js?v=1"></script>
-<script src="track.js?v=12191042"></script>
-<script src="app.js?v=12191042"></script>
+<script src="track.js?v=12220812"></script>
+<script src="app.js?v=12220812"></script>
 <script>
 (function(){
   var $ = function(id){ return document.getElementById(id); };
@@ -745,7 +745,7 @@
     var wk = function(s){ return md(s) + "(" + "일월화수목금토"[dt(s).getDay()] + ")"; };
     var from = last ? last.workout_date : ymdOf(new Date(dt(today).getTime() - 7 * 864e5)), cap = ymdOf(new Date(dt(today).getTime() - 21 * 864e5)); if (from < cap) from = cap;      // 지난 수업이 오래됐으면 최근 3주만
     var none = function(){ return []; };
-    Promise.all([App.listWorkoutLogs(m.id, dt(from).toISOString()).then(null, none), App.listRoutineLogs(m.id, from).then(null, none), App.mealItemsRange(m.id, from, today).then(null, none), App.listCond(m.id, from).then(null, none)]).then(function(r){
+    Promise.all([App.listWorkoutLogs(m.id, dt(from).toISOString()).then(null, none), App.listRoutineLogs(m.id, from).then(null, none), App.mealItemsRange(m.id, from, today).then(null, none), App.listCond(m.id, from).then(null, none), App.listInbody(m.id).then(null, none)]).then(function(r){
       if (member !== m) return;
       var back = el("div", "bfb"), box = el("div", "bfx"); back.setAttribute("role", "dialog"); back.setAttribute("aria-modal", "true"); back.setAttribute("aria-label", "수업 전 확인");
       box.appendChild(el("h2", null, m.name + " 회원 · 수업 전 확인")); box.appendChild(el("div", "sub", last ? "지난 수업(" + wk(last.workout_date) + ") 이후의 기록이에요." : "최근 일주일 기록이에요."));
@@ -779,6 +779,9 @@
       if (!said) c.appendChild(el("div", "v no", "남긴 메모나 컨디션 체크가 없어요."));
       // 4) 식단: 기록한 날만 평균
       var by = {}; r[2].forEach(function(x){ var t = by[x.eaten_on] = by[x.eaten_on] || {k:0, c:0, p:0, f:0}; (x.items || []).forEach(function(i){ var q = +i.qty || 1; t.k += (+i.kcal || 0) * q; t.c += (+i.carb || 0) * q; t.p += (+i.prot || 0) * q; t.f += (+i.fat || 0) * q; }); });
+      var ibs = r[4] || [], ibLast = ibs.length ? String(ibs[ibs.length - 1].measured_on) : "";      // 인바디를 잰 지 한 달이 넘었으면 다시 잴 때라고 알려준다
+      if (ibLast){ var mo = dt(today); mo.setMonth(mo.getMonth() - 1); if (ibLast <= ymdOf(mo)){ var ie = row("인바디"), iv = el("div", "v"); iv.appendChild(el("b", null, "다시 잴 때예요")); iv.style.color = "var(--warm)"; ie.appendChild(iv);
+        ie.appendChild(el("div", "d", "마지막 측정 " + wk(ibLast) + " · " + Math.round((dt(today) - dt(ibLast)) / 864e5) + "일 지났어요")); } }
       var dd = Object.keys(by).filter(function(y){ return by[y].k > 0 && y < today; }), e = row("식단");      // 오늘은 아직 덜 먹었을 테니 뺀다
       if (!dd.length) e.appendChild(el("div", "v no", "식단 기록이 없어요."));
       else {

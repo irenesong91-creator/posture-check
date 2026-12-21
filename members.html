@@ -89,6 +89,10 @@
   .chip.fb{background:var(--accent);color:#10130a}
   .inv{display:flex;align-items:center;gap:6px;padding:9px 0;border-top:1px solid var(--line)} .inv:first-child{margin-top:8px}
   .inv span{flex:1;min-width:0} .inv b{display:block;font-size:13.5px} .inv small{display:block;color:var(--muted);font-size:12px;word-break:break-all}
+  #ibDue{border:1px solid #5a4516;background:rgba(245,184,74,.07);border-radius:14px;padding:10px 12px;margin:0 0 10px}
+  #ibDue h3{margin:0 0 2px;font-size:14.5px;color:var(--warm)} #ibDue h3 small{color:var(--muted);font-weight:600;font-size:12.5px;margin-left:6px}
+  #ibDue a{display:flex;align-items:center;gap:8px;padding:9px 2px;border-top:1px solid rgba(245,184,74,.18);color:var(--text);text-decoration:none;font-size:15px;font-weight:700} #ibDue a:first-of-type{border-top:0}
+  #ibDue a span{margin-left:auto;color:var(--muted);font-size:12.5px;font-weight:600;white-space:nowrap} #ibDue a i{font-style:normal;color:var(--warm);font-size:13px}
   .ordbar{display:flex;align-items:center;gap:8px;margin:0 0 10px;flex-wrap:wrap}
   .ordbar .seg{display:inline-flex;border:1px solid var(--line);border-radius:99px;overflow:hidden}
   .ordbar .seg button{border:0;border-radius:0;min-height:34px;padding:4px 14px;font-size:13px;background:transparent;color:var(--muted)}
@@ -196,6 +200,7 @@
       <div id="msg"></div>
     </div>
     <div class="ordbar hidden" id="findBar"><span id="findText" style="font-size:13.5px"></span><button type="button" class="ghost sm" id="findClear">전체 보기</button></div>
+    <div id="ibDue" class="hidden"></div>
     <div class="ordbar hidden" id="ordBar">
       <div class="seg" role="group" aria-label="회원 순서">
         <button type="button" id="ordName">가나다순</button><button type="button" id="ordMine">내 순서</button>
@@ -357,9 +362,9 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12191042"></script>
-<script src="keep.js?v=12191042"></script>
-<script src="change.js?v=12191042"></script>
+<script src="app.js?v=12220812"></script>
+<script src="keep.js?v=12220812"></script>
+<script src="change.js?v=12220812"></script>
 <script>
 (function(){
   "use strict";
@@ -505,6 +510,18 @@
       // 인바디 흐름: 가장 최근 두 번을 비교한다 (최근 측정이 7일 안일 때만 표시)
       var ibBy = {}, weekAgo = new Date(d0); weekAgo.setDate(weekAgo.getDate() - 7); weekAgo = ymd(weekAgo);
       (b.trend || []).forEach(function(r){ if (by[r.member_id] && (r.smm != null || r.fat_pct != null)) (ibBy[r.member_id] = ibBy[r.member_id] || []).push(r); });
+      // 인바디 다시 재기: 마지막 측정이 한 달 지난 관리 회원을 목록 위에 모아 보여준다
+      (function(){
+        var lastIb = {}, mo = new Date(d0); mo.setMonth(mo.getMonth() - 1); mo = ymd(mo);
+        (b.trend || []).forEach(function(r){ var k = String(r.measured_on || ""); if (by[r.member_id] && k > (lastIb[r.member_id] || "")) lastIb[r.member_id] = k; });
+        var due = Object.keys(lastIb).filter(function(id){ return !by[id].ended_at && lastIb[id] <= mo; }).sort(function(x, y){ return lastIb[x] < lastIb[y] ? -1 : 1; }), box = $("ibDue");
+        box.textContent = ""; box.classList.toggle("hidden", !due.length); if (!due.length) return;
+        var h = el("h3", null, "⏰ 인바디 다시 잴 회원"); h.appendChild(el("small", null, due.length + "명 · 잰 지 한 달이 지났어요")); box.appendChild(h);
+        due.forEach(function(id){
+          var p = lastIb[id].split("-"), days = Math.round((new Date(d0.getFullYear(), d0.getMonth(), d0.getDate()) - new Date(+p[0], +p[1] - 1, +p[2])) / 864e5);
+          var a = el("a"); a.href = "diet.html?m=" + encodeURIComponent(id) + "&tab=inbody"; a.appendChild(document.createTextNode(by[id].name)); a.appendChild(el("span", null, "마지막 " + (+p[1]) + "/" + (+p[2]) + " · " + days + "일 지남")); a.appendChild(el("i", null, "›")); box.appendChild(a);
+        });
+      })();
       function trendOf(id){
         var a = ibBy[id] || [], cur = a[a.length - 1], prev = a[a.length - 2];
         if (!cur || !prev || String(cur.measured_on) < weekAgo) return null;
