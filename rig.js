@@ -74,6 +74,13 @@ export function buildRig(gltfScene, mat){
   return {group, bones, skeleton, meshes};
 }
 
+// 선 자세 기준의 한 점이 지금 자세에서 어디에 있는지 (근육의 기시 · 정지 선이 동작을 따라가게)
+const _m = new THREE.Matrix4(), _v = new THREE.Vector3();
+export function skinPoint(rig, name, p){
+  const w = weights(name, p.x, p.y, p.z), out = new THREE.Vector3(); let sum = 0;
+  Object.keys(w).forEach(k => { _m.multiplyMatrices(rig.bones[k].matrixWorld, rig.skeleton.boneInverses[BONES.indexOf(k)]); out.addScaledVector(_v.copy(p).applyMatrix4(_m), w[k]); sum += w[k]; });
+  return rig.group.worldToLocal(out.multiplyScalar(1 / (sum || 1)));
+}
 const D = Math.PI / 180, e = new THREE.Euler(), inv = new THREE.Quaternion(), DOWN = new THREE.Vector3(0, -1, 0), dv = new THREE.Vector3();
 export const HAND = new THREE.Vector3(.062, -.30, .075);          // 팔꿈치(아래팔 뼈) 기준 손 가운데
 const SIDE = ["arm","fore","thigh","shin","foot"];
