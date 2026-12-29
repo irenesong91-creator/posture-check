@@ -209,7 +209,7 @@
       <span id="ordMsg" class="muted" style="font-size:12px"></span>
     </div>
     <div id="folders"></div>
-    <div class="ailine" id="aiLine">
+    <div class="ailine hidden" id="aiLine">
       <span id="aiText">AI 사진 분석</span>
       <button class="ghost sm" id="aiEdit" type="button" style="flex:none">크레딧 설정</button>
     </div>
@@ -362,9 +362,9 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="install.js" defer></script>
-<script src="app.js?v=12241852"></script>
-<script src="keep.js?v=12241852"></script>
-<script src="change.js?v=12241852"></script>
+<script src="app.js?v=12291010"></script>
+<script src="keep.js?v=12291010"></script>
+<script src="change.js?v=12291010"></script>
 <script>
 (function(){
   "use strict";
@@ -602,7 +602,9 @@
   App.wirePush($("pushBtn"), $("pushMsg"), {on:"알림 켜짐", off:"알림 꺼짐"});
   // ---------- AI 크레딧 (추정) ----------
   function usd(v){ v = Number(v) || 0; return v.toFixed(v > 0 && v < 10 || (v * 100) % 1 > 0.0001 ? 3 : 2); }   // 한 번에 1센트도 안 들어서 소수 셋째 자리까지 보여준다
+  // 결제 안내와 남은 크레딧은 관리자(앱 주인)에게만 보인다. 다른 트레이너에게는 아예 부르지 않는다
   function loadAi(){
+    if (role !== "owner"){ ["aiWarn","aiLine","aiForm"].forEach(function(id){ $(id).classList.add("hidden"); }); return; }
     App.aiStatus().then(function(s){
       var warn = $("aiWarn"); warn.classList.add("hidden");
       if (!s){ $("aiLine").classList.add("hidden"); return; }

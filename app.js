@@ -170,7 +170,7 @@
           if (!d || r.error) throw new Error("사진을 분석하지 못했어요. 잠시 뒤 다시 시도하거나 음식을 직접 담아주세요.");
           App.aiCheck();
           if (d.error) throw new Error({limit:App.AI_LIMIT_MSG + " 음식은 검색하거나 직접 입력해 주세요.", ended:"사진 분석을 쓸 수 없어요. 음식은 검색하거나 직접 입력해 주세요.", need_member:"화면을 새로고침한 뒤 다시 시도해 주세요.", not_configured:"사진 분석이 아직 설정되지 않았어요. 음식을 직접 담아주세요.", bad_key:"사진 분석 키가 올바르지 않아요. 트레이너에게 알려주세요.",
-            billing_or_request:"사진 분석을 쓸 수 없는 상태예요(크레딧 또는 설정 확인 필요). 음식을 직접 담아주세요.", not_food:"음식 사진으로 보이지 않아요.",
+            billing_or_request:"지금은 사진 분석을 쓸 수 없어요. 음식을 직접 담아주세요.", not_food:"음식 사진으로 보이지 않아요.",
             unreadable:"사진에서 음식을 알아보지 못했어요. 음식을 직접 담아주세요."}[d.error] || "사진을 분석하지 못했어요. 음식을 직접 담아주세요.");
           return d.items || [];
         });
@@ -264,7 +264,7 @@
           if (!d || r.error) throw new Error("사진을 읽지 못했어요. 잠시 뒤 다시 시도하거나 직접 적어주세요.");
           App.aiCheck();
           if (d.error) throw new Error({limit:App.AI_LIMIT_MSG + " 수치는 직접 적어주세요.", ended:"자동 읽기를 쓸 수 없어요. 수치를 직접 적어주세요.", need_member:"화면을 새로고침한 뒤 다시 시도해 주세요.", not_configured:"자동 읽기가 아직 설정되지 않았어요. 수치를 직접 적어주세요.", bad_key:"자동 읽기 키가 올바르지 않아요. 트레이너에게 알려주세요.",
-            billing_or_request:"자동 읽기를 쓸 수 없는 상태예요(크레딧 또는 설정 확인 필요). 수치를 직접 적어주세요.", not_inbody:"인바디 결과지로 보이지 않아요. 용지 전체가 나오게 다시 찍어주세요.",
+            billing_or_request:"지금은 자동 읽기를 쓸 수 없어요. 수치를 직접 적어주세요.", not_inbody:"인바디 결과지로 보이지 않아요. 용지 전체가 나오게 다시 찍어주세요.",
             unreadable:"수치를 읽지 못했어요. 밝은 곳에서 용지 전체가 나오게 다시 찍어주세요."}[d.error] || "사진을 읽지 못했어요. 직접 적어주세요.");
           return d.values || {};
         });
