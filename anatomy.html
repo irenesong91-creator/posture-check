@@ -31,8 +31,12 @@
   .views{position:absolute;left:8px;bottom:8px;display:flex;gap:6px}
   .views button{min-height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:rgba(14,16,19,.8);color:var(--text);font-weight:700;font-size:13.5px;cursor:pointer}
   .views{flex-wrap:wrap;right:8px}
-  #dragMode{position:absolute;right:8px;top:8px;min-height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:rgba(14,16,19,.8);color:var(--text);font-weight:700;font-size:13.5px;cursor:pointer}
-  #dragMode.pan{border-color:var(--accent);color:var(--accent)}
+  #bigBtn,.pad button{border-radius:10px;border:1px solid var(--line);background:rgba(14,16,19,.8);color:var(--text);font-weight:700;cursor:pointer}
+  #bigBtn{position:absolute;right:8px;top:8px;min-height:40px;padding:0 12px;font-size:13.5px} #bigBtn.on{border-color:var(--accent);color:var(--accent)}
+  .pad{position:absolute;right:8px;top:56px;display:flex;flex-direction:column;gap:6px} .pad button{width:48px;height:40px;padding:0;font-size:19px;line-height:1} .pad button.t{font-size:12px;letter-spacing:-.03em}
+  .hint{font-size:12.5px;color:var(--muted);margin:7px 2px 0;line-height:1.5;word-break:keep-all}
+  #zMus{border-color:var(--accent)!important;color:var(--accent)!important}
+  .stagebox.big{position:fixed;inset:0;z-index:60;padding:8px;display:flex;flex-direction:column} .stagebox.big #stage{flex:1;height:auto;min-height:0;max-height:none}
   .now{right:120px!important}
   .now{position:absolute;left:10px;top:8px;right:10px;font-size:15px;font-weight:800;pointer-events:none;text-shadow:0 1px 4px #000}
   .lb{position:absolute;left:0;top:0;padding:4px 8px;border-radius:999px;font-size:12.5px;font-weight:800;color:#0b0d10;white-space:nowrap;pointer-events:none;transform:translate(-50%,-150%);box-shadow:0 2px 8px rgba(0,0,0,.5)}
@@ -92,30 +96,32 @@
         <div id="stageLoad">인체 모델을 불러오는 중…</div>
         <div class="now" id="now"></div>
         <div class="lb hidden" id="lbO">① 시작</div><div class="lb hidden" id="lbI">② 끝</div>
-        <button type="button" id="dragMode" aria-pressed="false">🔄 돌리기</button>
-        <div class="views"><button type="button" id="zAll">처음</button><button type="button" data-view="0.45">앞</button><button type="button" data-view="3.6">뒤</button><button type="button" data-view="1.57">옆</button><button type="button" data-view="0.2" data-tilt="1.45">위</button><button type="button" data-view="0.2" data-tilt="-1.3">아래</button></div>
+        <button type="button" id="bigBtn" aria-pressed="false">⛶ 크게</button>
+        <div class="pad" role="group" aria-label="모델 보기 조절"><button type="button" data-z="1.35" aria-label="확대">＋</button><button type="button" data-z="0.74" aria-label="축소">－</button><button type="button" class="t" data-t="0.4" aria-label="조금 더 위에서 보기">위에서</button><button type="button" class="t" data-t="-0.4" aria-label="조금 더 아래에서 보기">밑에서</button></div>
+        <div class="views"><button type="button" id="zAll">처음</button><button type="button" id="zMus" class="hidden">🎯 근육</button><button type="button" data-view="0">앞</button><button type="button" data-view="3.1416">뒤</button><button type="button" data-view="-1.5708">왼쪽</button><button type="button" data-view="1.5708">오른쪽</button></div>
       </div>
       <div class="legend" id="legend"><span class="p"><b>주동근</b></span><span class="s"><b>협력근</b></span><span class="t"><b>안정근</b></span></div>
       <div class="stg hidden" id="stg"><button type="button" data-s="0" class="on">자동</button><button type="button" data-s="1">주동근만</button><button type="button" data-s="2">+ 협력근</button><button type="button" data-s="3">전체</button><button type="button" class="pp" id="pp" aria-label="멈춤">❚❚</button></div>
+      <div class="hint">옆으로 끌면 돌아가고, 위아래로 끌면 몸을 따라 위아래로 움직여요. 두 손가락으로 벌리면 커져요.</div>
     </div>
     <div class="chips" id="parts"></div>
     <input id="q" type="search" placeholder="운동 이름 찾기" autocomplete="off">
     <div class="pills" id="list"></div>
     <div id="out"></div>
-    <div class="foot">운동을 고르면 모델이 그 동작을 반복하고, 한 번 할 때마다 주동근 → 협력근 → 안정근 순서로 색이 더해져요. 아래 버튼으로 한 단계에 멈춰 볼 수 있어요.<br>모델은 한 손가락으로 끌어 어느 방향으로든 돌리고(위 · 아래에서도 볼 수 있어요), 두 손가락으로 벌려 확대하거나 끌어서 자리를 옮겨요. 오른쪽 위 버튼을 「✋ 옮기기」로 바꾸면 한 손가락으로도 옮길 수 있어요. 근육을 누르면 그 근육의 기시 · 정지 · 신경지배가 나와요.<br>
+    <div class="foot">운동을 고르면 모델이 그 동작을 반복하고, 한 번 할 때마다 주동근 → 협력근 → 안정근 순서로 색이 더해져요. 아래 버튼으로 한 단계에 멈춰 볼 수 있어요.<br>모델이 엉뚱한 곳에 가 있으면 「처음」이나 「🎯 근육」을 누르면 돌아와요. 근육을 누르면 그 근육의 기시 · 정지 · 신경지배가 나와요.<br>
       주동근 · 협력근 · 안정근 구분은 자세와 범위, 교재에 따라 조금씩 달라요. 일반 기능해부학 기준으로 정리했어요.<br>
       3D 모델: Z-Anatomy · BodyParts3D (CC BY-SA 4.0)</div>
   </div>
 </div>
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=12291010"></script>
-<script src="anatomy-motion.js?v=12291010"></script>
-<script src="anatomy-data.js?v=12291010"></script>
+<script src="app.js?v=01020141"></script>
+<script src="anatomy-motion.js?v=01020141"></script>
+<script src="anatomy-data.js?v=01020141"></script>
 <script type="module">
 import * as THREE from "three";
 import { GLTFLoader } from "./vendor/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "./vendor/jsm/libs/meshopt_decoder.module.js";
-import { buildRig, solve, mix, apply, pointOf, handOf, skinPoint } from "./rig.js?v=12291010";
+import { buildRig, solve, mix, apply, pointOf, handOf, skinPoint } from "./rig.js?v=01020141";
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const A = window.ANATOMY, MU = {}; A.muscles.forEach(m => { MU[m.id] = m; });
@@ -149,7 +155,12 @@ function applyCam(){
   zoom = Math.max(.8, Math.min(4.5, zoom));
   camera.position.set(0, LOOK + .08 / zoom, baseZ * camFar / zoom); camera.lookAt(0, LOOK, 0); camera.updateProjectionMatrix();
 }
-function goHome(){ tgtTo = new THREE.Vector3(0, camBase, 0); zoomTo = 1; targetX = 0; }
+function goHome(){ tgtTo = new THREE.Vector3(0, camBase, 0); zoomTo = 1; targetX = 0; targetY = mo && mo.m.v != null ? mo.m.v : .45; }
+// 고른 근육이 가운데에 오게 (길을 잃었을 때 돌아오는 버튼)
+function goMuscle(){
+  if (!ends) return; const gm = MU[state.mu]; tgtTo = ends.o.clone().add(ends.i).multiplyScalar(.5); zoomTo = 1.9; targetX = 0;
+  targetY = mo ? (mo.m.v != null ? mo.m.v : rotY) : gm && gm.view != null ? gm.view : rotY;
+}
 // ---------- 기시 → 정지 길 ----------
 const guide = new THREE.Group(); body.add(guide);
 const nd = c => new THREE.MeshBasicMaterial({color:c, depthTest:false, depthWrite:false, transparent:true});
@@ -218,27 +229,33 @@ function pick(e){
 const pts = new Map(); let drag = null, downAt = null, pinch = 0;
 const midY = () => { const a = Array.from(pts.values()); return (a[0].y + a[1].y) / 2; }; let pinchY = 0;
 // 보는 자리 옮기기: 끈 만큼 모델이 화면에서 따라 움직인다 (돌려 놓은 방향 그대로)
-const _q = new THREE.Quaternion(), _d = new THREE.Vector3(); let dragMode = "rot";
+const _q = new THREE.Quaternion(), _d = new THREE.Vector3(); let axis = null;
 function panBy(dx, dy){
   const s = 2 * (baseZ * camFar / zoom) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / stage.clientHeight;
   _d.set(dx * s, -dy * s, 0).applyQuaternion(_q.copy(pivot.quaternion).invert()); tgt.sub(_d); tgtTo = null;
-  tgt.x = Math.max(-.7, Math.min(.7, tgt.x)); tgt.z = Math.max(-.7, Math.min(.7, tgt.z)); tgt.y = Math.max(-.1, Math.min(2.1, tgt.y));
+  hold();
 }
+function hold(){ const r = mo ? .9 : .4; tgt.x = Math.max(-r, Math.min(r, tgt.x)); tgt.z = Math.max(-r, Math.min(r, tgt.z)); tgt.y = Math.max(.05, Math.min(1.75, tgt.y)); }      // 모델이 화면 밖으로 사라지지 않게
+// 한 손가락 위아래: 기울이지 않고 몸을 따라 위아래로만 움직인다
+function slide(dy){ tgtTo = null; tgt.y += dy * 2 * (baseZ * camFar / zoom) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / stage.clientHeight; hold(); }
 const midX = () => { const a = Array.from(pts.values()); return (a[0].x + a[1].x) / 2; }; let pinchX = 0;
 const dist = () => { const a = Array.from(pts.values()); return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1; };
 stage.addEventListener("pointerdown", e => {
   if (e.target.closest && e.target.closest(".views")) return;
-  if (e.target.closest && e.target.closest("#dragMode")) return;
+  if (e.target.closest && e.target.closest("#bigBtn, .pad")) return;
   pts.set(e.pointerId, {x:e.clientX, y:e.clientY}); targetY = null; targetX = null; try{ stage.setPointerCapture(e.pointerId); }catch(_){}
   zoomTo = null; if (pts.size === 2){ pinch = dist(); pinchY = midY(); pinchX = midX(); drag = null; downAt = null; return; }
-  downAt = {x:e.clientX, y:e.clientY, t:performance.now()}; drag = {x:e.clientX, y:e.clientY};
+  axis = null; downAt = {x:e.clientX, y:e.clientY, t:performance.now()}; drag = {x:e.clientX, y:e.clientY};
 });
 stage.addEventListener("pointermove", e => {
   if (pts.has(e.pointerId)) pts.set(e.pointerId, {x:e.clientX, y:e.clientY});
   if (pinch && pts.size >= 2){ const d = dist(), y = midY(), x = midX(); zoom *= d / pinch; pinch = d; applyCam(); panBy(x - pinchX, y - pinchY); pinchY = y; pinchX = x; return; }
   if (!drag) return;
+  if (!axis){                                          // 처음 움직인 쪽으로 정하고, 손을 뗄 때까지 그 방향만 따른다 (비스듬히 끌려도 엉키지 않게)
+    const ax = Math.abs(e.clientX - drag.x), ay = Math.abs(e.clientY - drag.y); if (Math.max(ax, ay) < 8) return; axis = ax >= ay ? "x" : "y"; drag = {x:e.clientX, y:e.clientY}; return;
+  }
   const mx = e.clientX - drag.x, my = e.clientY - drag.y; drag = {x:e.clientX, y:e.clientY};
-  if (dragMode === "pan") panBy(mx, my); else { rotY += mx * .011; rotX = Math.max(-1.5, Math.min(1.5, rotX + my * .009)); }      // 위아래로 끌면 위 · 아래에서 내려다보듯 기울어진다
+  if (axis === "x") rotY += mx * .011; else slide(my);
 });
 stage.addEventListener("pointerup", e => {
   pts.delete(e.pointerId); if (pinch){ if (pts.size < 2) pinch = 0; drag = null; downAt = null; return; }
@@ -249,8 +266,11 @@ stage.addEventListener("pointercancel", e => { pts.delete(e.pointerId); pinch = 
 stage.addEventListener("wheel", e => { e.preventDefault(); zoom *= e.deltaY < 0 ? 1.12 : 1 / 1.12; applyCam(); }, {passive:false});
 $("zAll").addEventListener("click", goHome);
 document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => { targetY = parseFloat(b.dataset.view); targetX = parseFloat(b.dataset.tilt || "0"); }));
-$("dragMode").addEventListener("click", function(){ dragMode = dragMode === "rot" ? "pan" : "rot"; this.textContent = dragMode === "rot" ? "🔄 돌리기" : "✋ 옮기기"; this.classList.toggle("pan", dragMode === "pan"); this.setAttribute("aria-pressed", dragMode === "pan" ? "true" : "false"); });
-window.__view = () => ({rotX:Math.round(rotX * 100) / 100, rotY:Math.round(rotY * 100) / 100, zoom:Math.round(zoom * 100) / 100, tgt:tgt.toArray().map(v => Math.round(v * 100) / 100), mode:dragMode});
+document.querySelectorAll(".pad [data-z]").forEach(b => b.addEventListener("click", () => { zoomTo = Math.max(.8, Math.min(4.5, (zoomTo || zoom) * parseFloat(b.dataset.z))); }));
+document.querySelectorAll(".pad [data-t]").forEach(b => b.addEventListener("click", () => { targetX = Math.max(-1.2, Math.min(1.2, (targetX !== null ? targetX : rotX) + parseFloat(b.dataset.t))); }));
+$("zMus").addEventListener("click", goMuscle);
+$("bigBtn").addEventListener("click", function(){ const on = document.querySelector(".stagebox").classList.toggle("big"); this.classList.toggle("on", on); this.textContent = on ? "✕ 작게" : "⛶ 크게"; this.setAttribute("aria-pressed", on ? "true" : "false"); document.body.style.overflow = on ? "hidden" : ""; });
+window.__view = () => ({rotX:Math.round(rotX * 100) / 100, rotY:Math.round(rotY * 100) / 100, zoom:Math.round(zoom * 100) / 100, tgt:tgt.toArray().map(v => Math.round(v * 100) / 100)});
 
 // ---------- 동작 ----------
 const REST = solve({}), PERIOD = 3400, UP = new THREE.Vector3(0, 1, 0);
@@ -384,7 +404,7 @@ function draw(){
   if ((gm ? gm.id : null) !== shownGuide){
     shownGuide = gm ? gm.id : null; const mid = setGuide(gm);
     if (mid && autoView){ targetY = gm.view != null ? gm.view : -Math.atan2(mid.x, mid.z); targetX = 0; tgtTo = mid.clone(); zoomTo = 1.9; }      // 목록에서 근육을 골랐을 때만 그 근육 쪽으로 돌린다. 모델이나 운동 화면에서 고르면 보던 화면 그대로 선만 나온다
-    autoView = false;
+    autoView = false; $("zMus").classList.toggle("hidden", !ends);
   }
 }
 let shownGuide = null, shownMotion = "", autoView = false;
